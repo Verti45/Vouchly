@@ -37,7 +37,7 @@ import {
   Pause,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ContentItem } from "@/types/database";
+import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import type {
   AnnotationLine,
@@ -80,6 +80,17 @@ interface DemoFeedItem extends ContentItem {
   previous_feedback?: string;
   last_feedback?: string;
 }
+
+type PlatformFilter = "all" | SocialPlatform;
+
+const PLATFORM_TABS: { id: PlatformFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram" },
+  { id: "youtube", label: "YouTube" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "blog", label: "Blog" },
+];
 
 const INK_COLOR_OPTIONS = [
   { label: "Amber", value: "#f59e0b" },
@@ -160,6 +171,24 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
       "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
   },
+  {
+    id: "preview-5",
+    client_id: "client-1",
+    title: "Winter Skincare Routine — Blog Hero & Article",
+    caption:
+      "Long-form SEO blog post covering 5 winter hydration myths + product links for the website.",
+    platform: "blog",
+    planned_post_date: "2026-12-15",
+    status: "pending",
+    current_version_id: "ver-5",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=900&q=80",
+    version_number: 1,
+  },
 ];
 
 const SWIPE_THRESHOLD = 110;
@@ -167,6 +196,7 @@ const SWIPE_THRESHOLD = 110;
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("feed");
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>(INITIAL_FEED_ITEMS);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [confirmApproveItem, setConfirmApproveItem] =
@@ -245,13 +275,17 @@ export function ClientFeedClient() {
   }, [activeTool]);
 
   // Prioritize resubmitted (fixed) posts at the top of the review feed
-  const pendingItems = items
+  const allPendingItems = items
     .filter((item) => item.status === "pending" || item.status === "resubmitted")
     .sort((a, b) => {
       if (a.status === "resubmitted" && b.status !== "resubmitted") return -1;
       if (b.status === "resubmitted" && a.status !== "resubmitted") return 1;
       return 0;
     });
+  const pendingItems =
+    platformFilter === "all"
+      ? allPendingItems
+      : allPendingItems.filter((item) => item.platform === platformFilter);
   const approvedItems = items.filter((item) => item.status === "approved");
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
@@ -469,10 +503,44 @@ export function ClientFeedClient() {
       </header>
 
       {activeTab === "feed" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-1">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-1">
+          {/* Platform / Channel Classification Tabs */}
+          <div className="mb-2 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-1">
+            {PLATFORM_TABS.map((tab) => {
+              const count =
+                tab.id === "all"
+                  ? allPendingItems.length
+                  : allPendingItems.filter((i) => i.platform === tab.id).length;
+              const isSelected = platformFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setPlatformFilter(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    isSelected
+                      ? "border-amber-400/60 bg-amber-400 text-zinc-950"
+                      : "border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                      isSelected
+                        ? "bg-zinc-950/20 text-zinc-950"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* Skippable 3-step quick guide for non-techy clients */}
           {showQuickGuide && currentItem && (
-            <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-[11px]">
+            <div className="mb-2 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-2.5 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-zinc-200">
                   3 Easy Steps to Review
@@ -515,7 +583,7 @@ export function ClientFeedClient() {
             </div>
           )}
 
-          <section className="my-2 flex flex-1 flex-col justify-center">
+          <section className="flex min-h-0 flex-1 flex-col">
             {currentItem ? (
               <motion.article
                 key={currentItem.id}
@@ -525,7 +593,7 @@ export function ClientFeedClient() {
                 dragElastic={0.45}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.98 }}
-                className={`relative rounded-3xl border border-zinc-800 bg-zinc-900/85 p-3.5 shadow-2xl ${
+                className={`relative flex min-h-0 flex-1 flex-col rounded-3xl border border-zinc-800 bg-zinc-900/85 p-3.5 shadow-2xl ${
                   activeTool
                     ? "cursor-default"
                     : "cursor-grab active:cursor-grabbing"
@@ -544,7 +612,7 @@ export function ClientFeedClient() {
                 >
                   CHANGES
                 </motion.div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-2">
                   <span className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
                     {currentItem.platform}
                   </span>
@@ -562,10 +630,10 @@ export function ClientFeedClient() {
                   </div>
                 </div>
 
-                {/* Preview frame with real demo image/video + inline Konva canvas + Messenger-style right tool rail */}
+                {/* Preview frame uses flex-1 min-h-0 so the card header, ... More row, Mic, and Nav are NEVER cropped */}
                 <div
                   ref={previewRef}
-                  className="relative mt-3 aspect-[4/5] max-h-[48dvh] w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
+                  className="relative mt-2.5 min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
                 >
                   {currentItem.media_type === "video" ? (
                     <video
@@ -720,7 +788,7 @@ export function ClientFeedClient() {
                 </div>
 
                 {/* Compact 1-line caption + "... more" button (opens full details & previous feedback sheet) */}
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="mt-2.5 flex shrink-0 items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     {currentItem.caption && (
                       <p className="truncate text-xs text-zinc-300">
@@ -1000,7 +1068,7 @@ export function ClientFeedClient() {
                     key={item.id}
                     className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex shrink-0 items-center justify-between gap-2">
                       <p className="truncate text-xs font-medium text-zinc-100">
                         {item.title}
                       </p>
