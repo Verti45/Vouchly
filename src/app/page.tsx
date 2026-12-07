@@ -7,7 +7,7 @@ export default function HomePage() {
       <div className="w-full max-w-md space-y-8 text-center">
         <div className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3.5 py-1.5 text-xs font-medium text-amber-400">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>SwipeApprove</span>
+          <span>Vouchly</span>
         </div>
 
         <div className="space-y-3">

@@ -147,7 +147,7 @@ export function ImageAnnotatorModal({
   return (
     <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-zinc-950 text-zinc-50">
       {/* Top bar */}
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3">
+      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3.5">
         <div className="min-w-0 pr-3">
           <h2 className="text-sm font-semibold text-zinc-50">
             Draw &amp; Request Changes
@@ -353,7 +353,7 @@ export function ImageAnnotatorModal({
       {/* Bottom feedback & submit bar */}
       <form
         onSubmit={handleSubmit}
-        className="mx-auto w-full max-w-xl shrink-0 space-y-2.5 border-t border-zinc-800/80 bg-zinc-950 px-4 py-3"
+        className="mx-auto w-full max-w-xl shrink-0 space-y-3 border-t border-zinc-800/80 bg-zinc-950 px-4 py-4"
       >
         <div className="relative">
           <textarea

@@ -103,10 +103,10 @@ function InviteAcceptContent() {
 
   return (
     <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-zinc-950 px-6 py-16 text-zinc-50">
-      <div className="w-full max-w-sm space-y-5 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-7 text-center shadow-2xl">
+      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-6 text-center shadow-2xl sm:p-8">
         <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs font-medium text-amber-400">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>SwipeApprove Invite</span>
+          <span>Vouchly Invite</span>
         </div>
 
         {(status === "checking" || status === "accepting") && (

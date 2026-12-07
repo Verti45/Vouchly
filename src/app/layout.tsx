@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SwipeApprove — Upload. Review. Swipe. Approve.",
+  title: "Vouchly — Upload. Review. Swipe. Approve.",
   description:
     "Mobile-first social media content approval platform for marketing agencies and their clients.",
 };

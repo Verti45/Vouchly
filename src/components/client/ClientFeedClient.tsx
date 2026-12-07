@@ -650,20 +650,20 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 px-4 pt-4 pb-3 text-zinc-50 transition-all ${
+      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 p-4 text-zinc-50 transition-all ${
         activeTab === "approved" && approvedItems.length > 0
           ? "max-w-5xl"
           : "max-w-md"
       }`}
     >
-      <header className="flex shrink-0 items-center justify-end pb-2">
-        <span className="text-xs text-zinc-400">
+      <header className="flex shrink-0 items-center justify-end pb-3">
+        <span className="text-xs font-medium text-zinc-400">
           {pendingItems.length} left to review
         </span>
       </header>
 
       {activeTab === "feed" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-1">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Platform / Channel Classification Tabs (swipe/drag + mouse-wheel horizontal scroll, hidden scrollbar) */}
           <div
             ref={tabsScrollRef}
@@ -697,7 +697,7 @@ export function ClientFeedClient() {
                 e.currentTarget.scrollLeft += e.deltaY;
               }
             }}
-            className="mb-2 flex shrink-0 cursor-grab touch-pan-x items-center gap-2 overflow-x-auto pb-0.5 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mb-3 flex shrink-0 cursor-grab touch-pan-x items-center gap-2 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {PLATFORM_TABS.map((tab) => {
               const count =
@@ -747,19 +747,19 @@ export function ClientFeedClient() {
               <div
                 aria-busy="true"
                 aria-label="Loading review feed"
-                className="flex min-h-0 flex-1 animate-pulse flex-col rounded-3xl border border-zinc-800 bg-zinc-900/75 p-3.5"
+                className="flex min-h-0 flex-1 animate-pulse flex-col gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4"
               >
                 <div className="flex shrink-0 items-center justify-between">
                   <div className="h-6 w-20 rounded-lg bg-zinc-800" />
                   <div className="h-6 w-20 rounded-full bg-zinc-800" />
                 </div>
-                <div className="mt-2.5 min-h-0 flex-1 rounded-2xl bg-zinc-800/70" />
-                <div className="mt-2.5 flex shrink-0 items-center justify-between gap-2">
-                  <div className="space-y-1.5 flex-1">
+                <div className="min-h-0 flex-1 rounded-2xl bg-zinc-800/70" />
+                <div className="flex shrink-0 items-center justify-between gap-3">
+                  <div className="flex-1 space-y-2">
                     <div className="h-3.5 w-3/4 rounded bg-zinc-800" />
                     <div className="h-3 w-1/3 rounded bg-zinc-800/80" />
                   </div>
-                  <div className="h-7 w-16 rounded-full bg-zinc-800" />
+                  <div className="h-8 w-16 rounded-full bg-zinc-800" />
                 </div>
               </div>
             ) : currentItem ? (
@@ -771,7 +771,7 @@ export function ClientFeedClient() {
                 dragElastic={0.45}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.98 }}
-                className={`relative flex min-h-0 flex-1 flex-col rounded-3xl border border-zinc-800 bg-zinc-900/85 p-3.5 shadow-2xl ${
+                className={`relative flex min-h-0 flex-1 flex-col gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/85 p-4 shadow-2xl ${
                   activeTool
                     ? "cursor-default"
                     : "cursor-grab active:cursor-grabbing"
@@ -811,7 +811,7 @@ export function ClientFeedClient() {
                 {/* Preview frame uses flex-1 min-h-0 so the card header, ... More row, Mic, and Nav are NEVER cropped */}
                 <div
                   ref={previewRef}
-                  className="relative mt-2.5 min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
+                  className="relative min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
                 >
                   {/* 1. Video preview (YouTube & TikTok only) */}
                   {(currentItem.platform === "tiktok" ||
@@ -905,7 +905,7 @@ export function ClientFeedClient() {
                           className="h-full w-full select-none object-cover"
                         />
                       </div>
-                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-12">
+                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
                         <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
                           <span>Blog Article</span>
                           <span className="text-zinc-600">·</span>
@@ -934,11 +934,11 @@ export function ClientFeedClient() {
                   ) : currentItem.platform === "linkedin" ? (
                     /* 3. Authentic LinkedIn Post preview */
                     <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
-                      <div className="flex shrink-0 items-center gap-2.5 px-3.5 pt-3.5 pb-2">
+                      <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
                           {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
                         </div>
-                        <div className="min-w-0 pr-10">
+                        <div className="min-w-0 pr-14">
                           <p className="truncate text-xs font-semibold text-zinc-100">
                             {currentItem.brand_name ?? "Brand Page"}
                           </p>
@@ -947,7 +947,7 @@ export function ClientFeedClient() {
                           </p>
                         </div>
                       </div>
-                      <div className="shrink-0 px-3.5 pb-2.5 pr-12">
+                      <div className="shrink-0 px-4 pb-3 pr-16">
                         <p className="text-xs font-semibold text-zinc-100">
                           {currentItem.title}
                         </p>
@@ -1080,7 +1080,7 @@ export function ClientFeedClient() {
                 </div>
 
                 {/* Compact 1-line caption + "... more" button (opens full details & previous feedback sheet) */}
-                <div className="mt-2.5 flex shrink-0 items-center justify-between gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {currentItem.caption && (
                       <p className="truncate text-xs text-zinc-300">
@@ -1178,7 +1178,7 @@ export function ClientFeedClient() {
       {activeTab === "feed" && currentItem && (
         <div
           ref={micControlsRef}
-          className="mt-2 flex shrink-0 flex-col items-center gap-1.5"
+          className="flex shrink-0 flex-col items-center gap-2 pt-3"
         >
           {(voice.isListening || voice.fullText || voice.error) && (
             <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-center text-xs">
@@ -1345,24 +1345,26 @@ export function ClientFeedClient() {
           </div>
 
           {/* Waiting on Agency (Disapproved -> Resubmit tracker) */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
             <div className="flex items-center justify-between">
-              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-300">
+              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
                 <Clock className="h-3.5 w-3.5 text-red-400" />
-                <span>Waiting on Agency ({waitingOnAgencyItems.length})</span>
+                <span>Waiting on Agency</span>
               </h2>
+              <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
+                {waitingOnAgencyItems.length}
+              </span>
             </div>
             {waitingOnAgencyItems.length === 0 ? (
-              <p className="mt-2 text-xs text-zinc-500">
-                Disapproved posts appear here while the agency works on fixes.
-                Once resubmitted, they return to the top of your Feed.
+              <p className="mt-2.5 text-xs text-zinc-500">
+                No posts waiting for fixes right now.
               </p>
             ) : (
               <div className="mt-3 space-y-2.5">
                 {waitingOnAgencyItems.map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3"
+                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
                   >
                     <div className="flex shrink-0 items-center justify-between gap-2">
                       <p className="truncate text-xs font-medium text-zinc-100">
@@ -1371,17 +1373,17 @@ export function ClientFeedClient() {
                       <StatusBadge status={item.status} />
                     </div>
                     {item.last_feedback && (
-                      <p className="mt-1 text-[11px] text-zinc-400">
+                      <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-400">
                         {item.last_feedback}
                       </p>
                     )}
                     <button
                       type="button"
                       onClick={() => simulateAgencyResubmit(item.id)}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-3 py-1.5 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25"
                     >
                       <RefreshCw className="h-3 w-3" />
-                      <span>Simulate Agency Fix (Resubmit v{item.version_number + 1})</span>
+                      <span>Simulate Fix (v{item.version_number + 1})</span>
                     </button>
                   </div>
                 ))}
@@ -1389,65 +1391,57 @@ export function ClientFeedClient() {
             )}
           </div>
 
-          {/* Review Preferences */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 space-y-3.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
-              Review Preferences
+          {/* Review Preferences (clean single-line rows) */}
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              Preferences
             </h2>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-zinc-200">
-                  Video Autoplay Sound
-                </p>
-                <p className="text-[11px] text-zinc-500">
-                  Default audio state for reels in your feed
-                </p>
+            <div className="mt-3 divide-y divide-zinc-800/80">
+              <div className="flex items-center justify-between py-3 first:pt-1">
+                <span className="text-sm font-medium text-zinc-100">
+                  Video Sound
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsMuted((m) => !m)}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
+                >
+                  {isMuted ? (
+                    <>
+                      <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Muted</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Unmuted</span>
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsMuted((m) => !m)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3 py-1 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
-              >
-                {isMuted ? (
-                  <>
-                    <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Muted</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="h-3.5 w-3.5 text-amber-400" />
-                    <span>Unmuted</span>
-                  </>
-                )}
-              </button>
-            </div>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-medium text-zinc-200">
-                  Doodle &amp; Text Ink
-                </p>
-                <p className="text-[11px] text-zinc-500">
-                  Color used when marking up content
-                </p>
-              </div>
-              <div className="flex items-center gap-2.5">
-                {INK_COLOR_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setInkColor(opt.value)}
-                    aria-label={`Ink color ${opt.label}`}
-                    title={opt.label}
-                    style={{ backgroundColor: opt.value }}
-                    className={`h-9 w-9 rounded-full transition ${
-                      inkColor === opt.value
-                        ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
-                        : "opacity-60 hover:opacity-100"
-                    }`}
-                  />
-                ))}
+              <div className="flex items-center justify-between py-3 last:pb-0">
+                <span className="text-sm font-medium text-zinc-100">
+                  Ink Color
+                </span>
+                <div className="flex items-center gap-2.5">
+                  {INK_COLOR_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setInkColor(opt.value)}
+                      aria-label={`Ink color ${opt.label}`}
+                      title={opt.label}
+                      style={{ backgroundColor: opt.value }}
+                      className={`h-7 w-7 rounded-full transition ${
+                        inkColor === opt.value
+                          ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
+                          : "opacity-65 hover:opacity-100"
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -1464,7 +1458,7 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      <nav className="mx-auto mt-2 grid w-full max-w-md shrink-0 grid-cols-4 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-1.5">
+      <nav className="mx-auto mt-3 grid w-full max-w-md shrink-0 grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-2">
         <button
           type="button"
           onClick={() => setActiveTab("feed")}
