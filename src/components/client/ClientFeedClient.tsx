@@ -77,6 +77,9 @@ interface DemoFeedItem extends ContentItem {
   version_number: number;
   previous_feedback?: string;
   last_feedback?: string;
+  brand_name?: string;
+  read_time?: string;
+  blog_excerpt?: string[];
 }
 
 type PlatformFilter = "all" | SocialPlatform;
@@ -156,7 +159,7 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     client_id: "client-1",
     title: "Q4 Brand Refresh — Studio Spotlight",
     caption:
-      "Behind-the-scenes visual for LinkedIn announcing the new packaging rollout.",
+      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette. Proud of the team behind this launch!",
     platform: "linkedin",
     planned_post_date: "2026-12-12",
     status: "pending",
@@ -168,11 +171,12 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     media_url:
       "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
+    brand_name: "GlowLab Skincare",
   },
   {
     id: "preview-5",
     client_id: "client-1",
-    title: "Winter Skincare Routine — Blog Hero & Article",
+    title: "5 Winter Hydration Myths Every Skincare Routine Should Drop",
     caption:
       "Long-form SEO blog post covering 5 winter hydration myths + product links for the website.",
     platform: "blog",
@@ -186,6 +190,13 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     media_url:
       "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
+    brand_name: "glowlab.com/blog",
+    read_time: "4 min read",
+    blog_excerpt: [
+      "Cold air strips moisture faster than most people realize — and heavier creams alone aren't always the answer.",
+      "1. Layering a humectant serum on damp skin locks in 2x more hydration before you seal it with moisturizer.",
+      "2. Skipping SPF in winter still exposes your skin barrier to UVA rays that accelerate dryness.",
+    ],
   },
 ];
 
@@ -205,6 +216,7 @@ export function ClientFeedClient() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -578,85 +590,199 @@ export function ClientFeedClient() {
                   ref={previewRef}
                   className="relative mt-2.5 min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
                 >
-                  {currentItem.media_type === "video" ? (
-                    <video
-                      ref={videoRef}
-                      key={currentItem.media_url}
-                      src={currentItem.media_url}
-                      poster={currentItem.poster_url}
-                      autoPlay
-                      loop
-                      muted={isMuted}
-                      playsInline
-                      className="pointer-events-none h-full w-full object-cover"
-                    />
+                  {/* 1. Video preview (YouTube & TikTok only) */}
+                  {(currentItem.platform === "tiktok" ||
+                    currentItem.platform === "youtube") &&
+                  currentItem.media_type === "video" ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        key={currentItem.media_url}
+                        src={currentItem.media_url}
+                        poster={currentItem.poster_url}
+                        autoPlay
+                        loop
+                        muted={isMuted}
+                        playsInline
+                        className="pointer-events-none h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
+                            v{currentItem.version_number}
+                          </span>
+                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
+                            {currentItem.platform === "tiktok"
+                              ? "TikTok Reel"
+                              : "YouTube Short"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
+                          {currentItem.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
+                          {activeTool === "draw"
+                            ? "Doodle mode · Speak into the mic while drawing"
+                            : activeTool === "text"
+                            ? "Text mode · Tap anywhere to place a note"
+                            : activeTool === "eraser"
+                            ? "Eraser · Drag over doodles or tap text"
+                            : "Swipe right to approve · Swipe left for changes"}
+                        </p>
+                      </div>
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="absolute top-3 left-3 z-20 flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={toggleVideoPlayback}
+                          aria-label={isPaused ? "Play video" : "Pause video"}
+                          title={isPaused ? "Play" : "Pause to annotate frame"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                        >
+                          {isPaused ? (
+                            <Play className="h-3.5 w-3.5 fill-current" />
+                          ) : (
+                            <Pause className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsMuted((m) => !m)}
+                          aria-label={isMuted ? "Unmute video" : "Mute video"}
+                          title={isMuted ? "Unmute" : "Mute"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                        >
+                          {isMuted ? (
+                            <VolumeX className="h-4 w-4" />
+                          ) : (
+                            <Volume2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </>
+                  ) : currentItem.platform === "blog" ? (
+                    /* 2. Authentic Blog Article preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
+                      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+                          {currentItem.brand_name ?? "yourbrand.com/blog"}
+                        </span>
+                      </div>
+                      <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-12">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                          <span>Blog Article</span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            {currentItem.read_time ?? "3 min read"}
+                          </span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            v{currentItem.version_number}
+                          </span>
+                        </div>
+                        <h3 className="text-base leading-snug font-bold text-zinc-50">
+                          {currentItem.title}
+                        </h3>
+                        <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                          {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
+                            (para, idx) => (
+                              <p key={idx} className="line-clamp-2">
+                                {para}
+                              </p>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : currentItem.platform === "linkedin" ? (
+                    /* 3. Authentic LinkedIn Post preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
+                      <div className="flex shrink-0 items-center gap-2.5 px-3.5 pt-3.5 pb-2">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                          {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 pr-10">
+                          <p className="truncate text-xs font-semibold text-zinc-100">
+                            {currentItem.brand_name ?? "Brand Page"}
+                          </p>
+                          <p className="text-[10px] text-zinc-400">
+                            Company Update · v{currentItem.version_number} · Public
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 px-3.5 pb-2.5 pr-12">
+                        <p className="text-xs font-semibold text-zinc-100">
+                          {currentItem.title}
+                        </p>
+                        {currentItem.caption && (
+                          <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                            {currentItem.caption}
+                          </p>
+                        )}
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                      <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
+                        <span>Like</span>
+                        <span>Comment</span>
+                        <span>Repost</span>
+                        <span>Send</span>
+                      </div>
+                    </div>
                   ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={currentItem.media_url}
-                      alt={currentItem.title}
-                      draggable={false}
-                      className="pointer-events-none h-full w-full select-none object-cover"
-                    />
-                  )}
-
-                  {/* Subtle bottom gradient + title overlay */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
-                        v{currentItem.version_number}
-                      </span>
-                      <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
-                        {currentItem.media_type === "video" ? "Video Reel" : "Photo Post"}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-white drop-shadow">
-                      {currentItem.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-300/90">
-                      {activeTool === "draw"
-                        ? "Doodle mode · Speak into the mic while drawing"
-                        : activeTool === "text"
-                        ? "Text mode · Tap anywhere to place a note"
-                        : activeTool === "eraser"
-                        ? "Eraser · Drag over doodles or tap text"
-                        : "Swipe right to approve · Swipe left for changes"}
-                    </p>
-                  </div>
-
-                  {/* Play/Pause & Mute/Unmute controls for video posts */}
-                  {currentItem.media_type === "video" && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="absolute top-3 left-3 z-20 flex items-center gap-1.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={toggleVideoPlayback}
-                        aria-label={isPaused ? "Play video" : "Pause video"}
-                        title={isPaused ? "Play" : "Pause to annotate frame"}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                      >
-                        {isPaused ? (
-                          <Play className="h-3.5 w-3.5 fill-current" />
-                        ) : (
-                          <Pause className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsMuted((m) => !m)}
-                        aria-label={isMuted ? "Unmute video" : "Mute video"}
-                        title={isMuted ? "Unmute" : "Mute"}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                      >
-                        {isMuted ? (
-                          <VolumeX className="h-4 w-4" />
-                        ) : (
-                          <Volume2 className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
+                    /* 4. Instagram / Photo Post preview */
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={currentItem.media_url}
+                        alt={currentItem.title}
+                        draggable={false}
+                        className="pointer-events-none h-full w-full select-none object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
+                            v{currentItem.version_number}
+                          </span>
+                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
+                            Photo Post
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
+                          {currentItem.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
+                          {activeTool === "draw"
+                            ? "Doodle mode · Speak into the mic while drawing"
+                            : activeTool === "text"
+                            ? "Text mode · Tap anywhere to place a note"
+                            : activeTool === "eraser"
+                            ? "Eraser · Drag over doodles or tap text"
+                            : "Swipe right to approve · Swipe left for changes"}
+                        </p>
+                      </div>
+                    </>
                   )}
 
                   <PreviewAnnotationCanvas
@@ -1080,7 +1206,7 @@ export function ClientFeedClient() {
           {/* Sign Out */}
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => setShowSignOutConfirm(true)}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -1219,6 +1345,51 @@ export function ClientFeedClient() {
                   </p>
                 </div>
               )}
+          </div>
+        </div>
+      )}
+
+      {showSignOutConfirm && (
+        <div
+          onClick={() => setShowSignOutConfirm(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3 text-red-400">
+              <LogOut className="h-5 w-5" />
+              <h2 className="text-base font-semibold text-zinc-50">
+                Sign Out?
+              </h2>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              Are you sure you want to sign out of{" "}
+              <span className="font-medium text-zinc-200">
+                {userProfile.email}
+              </span>
+              ? You&apos;ll need to sign in again with Google to review posts.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSignOutConfirm(false)}
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowSignOutConfirm(false);
+                  await handleSignOut();
+                }}
+                className="rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-400"
+              >
+                Sign Out
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -150,7 +150,7 @@ export function ImageAnnotatorModal({
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3">
         <div className="min-w-0 pr-3">
           <h2 className="text-sm font-semibold text-zinc-50">
-            Annotate &amp; Request Changes
+            Draw &amp; Request Changes
           </h2>
           <p className="truncate text-xs text-zinc-400">{title}</p>
         </div>
