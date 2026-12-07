@@ -23,7 +23,7 @@ export interface Profile {
   full_name: string | null;
   avatar_url: string | null;
   created_at: string;
-  updated_at?: string;
+  updated_at: string;
 }
 
 export interface AgencyMember {
@@ -31,6 +31,14 @@ export interface AgencyMember {
   agency_id: string;
   user_id: string;
   role: AgencyRole;
+  created_at: string;
+}
+
+export interface ClientWorkspace {
+  id: string;
+  agency_id: string;
+  name: string;
+  slug: string;
   created_at: string;
 }
 
@@ -42,14 +50,6 @@ export interface Client {
   created_by: string | null;
   created_at: string;
   updated_at: string;
-}
-
-export interface ClientWorkspace {
-  id: string;
-  agency_id: string;
-  name: string;
-  slug: string;
-  created_at: string;
 }
 
 export interface ClientMember {
@@ -74,6 +74,20 @@ export interface ClientInvitation {
   created_at: string;
 }
 
+export interface ContentItem {
+  id: string;
+  client_id: string;
+  title: string;
+  caption: string | null;
+  platform: SocialPlatform;
+  planned_post_date: string | null;
+  status: ContentStatus;
+  current_version_id: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Content {
   id: string;
   client_id: string;
@@ -89,27 +103,12 @@ export interface Content {
   updated_at: string;
 }
 
-export interface ContentItem {
-  id: string;
-  client_id: string;
-  title: string;
-  caption: string | null;
-  platform: SocialPlatform;
-  planned_post_date: string | null;
-  status: ContentStatus;
-  current_version_id: string | null;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-}
-
 export interface ContentVersion {
   id: string;
   content_id: string;
   version_number: number;
   media_path: string;
-  media_type: "image" | "video" | string;
-  caption?: string | null;
+  media_type: string;
   created_by: string | null;
   created_at: string;
 }

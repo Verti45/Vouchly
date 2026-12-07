@@ -39,6 +39,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
+import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -480,7 +481,11 @@ export function ClientFeedClient() {
   }
 
   return (
-    <main className="mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden bg-zinc-950 px-4 pt-4 pb-3 text-zinc-50">
+    <main
+      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 px-4 pt-4 pb-3 text-zinc-50 transition-all ${
+        activeTab === "approved" ? "max-w-5xl" : "max-w-md"
+      }`}
+    >
       <header className="flex shrink-0 items-center justify-end pb-2">
         <div className="flex items-center gap-2">
           <span className="text-xs text-zinc-400">
@@ -932,32 +937,10 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "approved" && (
-        <section className="my-4 flex-1 space-y-3 overflow-y-auto">
-          <h2 className="text-sm font-semibold text-zinc-200">
-            Approved Content ({approvedItems.length})
-          </h2>
-          {approvedItems.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center text-xs text-zinc-500">
-              No approved posts yet. Swipe right on a post in your Feed to
-              approve it.
-            </div>
-          ) : (
-            approvedItems.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium uppercase text-zinc-400">
-                    {item.platform}
-                  </span>
-                  <StatusBadge status={item.status} />
-                </div>
-                <p className="mt-2 font-medium text-zinc-100">{item.title}</p>
-              </div>
-            ))
-          )}
-        </section>
+        <ApprovedCalendar
+          items={approvedItems}
+          onGoToFeed={() => setActiveTab("feed")}
+        />
       )}
 
       {activeTab === "activity" && (
