@@ -120,6 +120,7 @@ export function AgencyDashboardClient() {
   const [activeProfile, setActiveProfile] =
     useState<AgencyAccountProfile | null>(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
   const [clients, setClients] = useState<ClientWorkspace[]>([]);
   const [selectedClientFilter, setSelectedClientFilter] = useState<string>("all");
@@ -1333,7 +1334,6 @@ export function AgencyDashboardClient() {
           </div>
         );
       })()}
-
       <EditAgencyProfileModal
         open={Boolean(editingProfile)}
         profile={editingProfile}
