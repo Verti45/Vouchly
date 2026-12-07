@@ -650,21 +650,28 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 p-4 text-zinc-50 transition-all ${
+      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-black px-4 pt-3 pb-2 text-white transition-all ${
         activeTab === "approved" && approvedItems.length > 0
           ? "max-w-5xl"
           : "max-w-md"
       }`}
     >
-      <header className="flex shrink-0 items-center justify-end pb-3">
-        <span className="text-xs font-medium text-zinc-400">
-          {pendingItems.length} left to review
+      {/* Minimal native top bar */}
+      <header className="flex shrink-0 items-center pb-2.5">
+        <span className="text-[15px] font-semibold tracking-tight text-white">
+          {activeTab === "feed"
+            ? "Review"
+            : activeTab === "approved"
+            ? "Approved"
+            : activeTab === "activity"
+            ? "Activity"
+            : "Profile"}
         </span>
       </header>
 
       {activeTab === "feed" && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* Platform / Channel Classification Tabs (swipe/drag + mouse-wheel horizontal scroll, hidden scrollbar) */}
+          {/* Clean editorial channel switcher (no heavy bordered boxes) */}
           <div
             ref={tabsScrollRef}
             onPointerDown={(e) => {
@@ -697,7 +704,7 @@ export function ClientFeedClient() {
                 e.currentTarget.scrollLeft += e.deltaY;
               }
             }}
-            className="mb-3 flex shrink-0 cursor-grab touch-pan-x items-center gap-2 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mb-3 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {PLATFORM_TABS.map((tab) => {
               const count =
@@ -721,22 +728,22 @@ export function ClientFeedClient() {
                       block: "nearest",
                     });
                   }}
-                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                     isSelected
-                      ? "border-amber-400/60 bg-amber-400 text-zinc-950"
-                      : "border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                      ? "bg-white text-black"
+                      : "bg-white/[0.06] text-neutral-400 hover:bg-white/[0.1] hover:text-white"
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
-                      isSelected
-                        ? "bg-zinc-950/20 text-zinc-950"
-                        : "bg-zinc-800 text-zinc-400"
-                    }`}
-                  >
-                    {count}
-                  </span>
+                  {count > 0 && (
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        isSelected ? "text-black/60" : "text-neutral-500"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -747,22 +754,19 @@ export function ClientFeedClient() {
               <div
                 aria-busy="true"
                 aria-label="Loading review feed"
-                className="flex min-h-0 flex-1 animate-pulse flex-col gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/75 p-4"
+                className="flex min-h-0 flex-1 animate-pulse flex-col overflow-hidden rounded-[28px] bg-[#121212]"
               >
-                <div className="flex shrink-0 items-center justify-between">
-                  <div className="h-6 w-20 rounded-lg bg-zinc-800" />
-                  <div className="h-6 w-20 rounded-full bg-zinc-800" />
-                </div>
-                <div className="min-h-0 flex-1 rounded-2xl bg-zinc-800/70" />
-                <div className="flex shrink-0 items-center justify-between gap-3">
+                <div className="min-h-0 flex-1 bg-white/[0.04]" />
+                <div className="flex items-center justify-between gap-3 p-4">
                   <div className="flex-1 space-y-2">
-                    <div className="h-3.5 w-3/4 rounded bg-zinc-800" />
-                    <div className="h-3 w-1/3 rounded bg-zinc-800/80" />
+                    <div className="h-3.5 w-2/3 rounded bg-white/[0.08]" />
+                    <div className="h-3 w-1/3 rounded bg-white/[0.05]" />
                   </div>
-                  <div className="h-8 w-16 rounded-full bg-zinc-800" />
+                  <div className="h-8 w-8 rounded-full bg-white/[0.08]" />
                 </div>
               </div>
             ) : currentItem ? (
+              /* Full-bleed native hero card (no nested outer bordered box) */
               <motion.article
                 key={currentItem.id}
                 style={{ x: dragX, rotate: cardRotate }}
@@ -770,8 +774,8 @@ export function ClientFeedClient() {
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.45}
                 onDragEnd={handleDragEnd}
-                whileDrag={{ scale: 0.98 }}
-                className={`relative flex min-h-0 flex-1 flex-col gap-3 rounded-3xl border border-zinc-800 bg-zinc-900/85 p-4 shadow-2xl ${
+                whileDrag={{ scale: 0.985 }}
+                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)] ${
                   activeTool
                     ? "cursor-default"
                     : "cursor-grab active:cursor-grabbing"
@@ -780,39 +784,33 @@ export function ClientFeedClient() {
                 {/* Live swipe stamps visible while dragging */}
                 <motion.div
                   style={{ opacity: approveStampOpacity }}
-                  className="pointer-events-none absolute top-16 left-7 z-30 -rotate-12 rounded-xl border-2 border-emerald-400 bg-emerald-950/85 px-3 py-1 text-sm font-extrabold tracking-widest text-emerald-300 shadow-lg backdrop-blur-sm"
+                  className="pointer-events-none absolute top-14 left-6 z-30 -rotate-12 rounded-xl border-2 border-emerald-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-emerald-400 backdrop-blur-md"
                 >
                   APPROVE
                 </motion.div>
                 <motion.div
                   style={{ opacity: changesStampOpacity }}
-                  className="pointer-events-none absolute top-16 right-7 z-30 rotate-12 rounded-xl border-2 border-red-400 bg-red-950/85 px-3 py-1 text-sm font-extrabold tracking-widest text-red-300 shadow-lg backdrop-blur-sm"
+                  className="pointer-events-none absolute top-14 right-6 z-30 rotate-12 rounded-xl border-2 border-rose-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-rose-400 backdrop-blur-md"
                 >
                   CHANGES
                 </motion.div>
-                <div className="flex shrink-0 items-center justify-between gap-2">
-                  <span className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
-                    {currentItem.platform}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {activeTool && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTool(null)}
-                        className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300 transition hover:bg-amber-400/25"
-                      >
-                        Done editing
-                      </button>
-                    )}
-                    <StatusBadge status={currentItem.status} />
-                  </div>
-                </div>
 
-                {/* Preview frame uses flex-1 min-h-0 so the card header, ... More row, Mic, and Nav are NEVER cropped */}
+                {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
                 <div
                   ref={previewRef}
-                  className="relative min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
+                  className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
                 >
+                  {/* Floating Done button when a drawing tool is active */}
+                  {activeTool && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setActiveTool(null)}
+                      className="absolute top-3.5 left-1/2 z-30 -translate-x-1/2 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black shadow-lg transition hover:bg-neutral-200"
+                    >
+                      Done
+                    </button>
+                  )}
                   {/* 1. Video preview (YouTube & TikTok only) */}
                   {(currentItem.platform === "tiktok" ||
                     currentItem.platform === "youtube") &&
@@ -1079,32 +1077,39 @@ export function ClientFeedClient() {
                   </div>
                 </div>
 
-                {/* Compact 1-line caption + "... more" button (opens full details & previous feedback sheet) */}
-                <div className="flex shrink-0 items-center justify-between gap-3">
+                {/* Sleek footer bar integrated into the hero card */}
+                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] bg-[#121212] px-4 py-3">
                   <div className="min-w-0 flex-1">
                     {currentItem.caption && (
-                      <p className="truncate text-xs text-zinc-300">
+                      <p className="truncate text-[13px] text-neutral-200">
                         {currentItem.caption}
                       </p>
                     )}
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-zinc-500">
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-neutral-500">
+                      <span className="uppercase tracking-wider text-neutral-400">
+                        {currentItem.platform}
+                      </span>
                       {currentItem.planned_post_date && (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          <span>{currentItem.planned_post_date}</span>
-                        </span>
+                        <>
+                          <span>·</span>
+                          <span className="tabular-nums">
+                            {currentItem.planned_post_date}
+                          </span>
+                        </>
                       )}
                       {currentItem.status === "resubmitted" &&
                         currentItem.previous_feedback && (
-                          <button
-                            type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={() => setShowDetailsSheet(true)}
-                            className="inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
-                          >
-                            <RefreshCw className="h-2.5 w-2.5" />
-                            <span>v{currentItem.version_number} changes</span>
-                          </button>
+                          <>
+                            <span>·</span>
+                            <button
+                              type="button"
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={() => setShowDetailsSheet(true)}
+                              className="font-medium text-sky-400 hover:text-sky-300"
+                            >
+                              v{currentItem.version_number} revised
+                            </button>
+                          </>
                         )}
                     </div>
                   </div>
@@ -1114,10 +1119,9 @@ export function ClientFeedClient() {
                     onClick={() => setShowDetailsSheet(true)}
                     aria-label="See more details"
                     title="See full caption & previous feedback"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950/90 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-neutral-300 transition hover:bg-white/[0.14] hover:text-white"
                   >
-                    <MoreHorizontal className="h-3.5 w-3.5" />
-                    <span>More</span>
+                    <MoreHorizontal className="h-4 w-4" />
                   </button>
                 </div>
               </motion.article>
@@ -1174,23 +1178,22 @@ export function ClientFeedClient() {
         </div>
       )}
 
-      {/* Pinned Mic bar (outside scroll area so it is never cropped) */}
+      {/* Pinned Mic dock (minimal tactile native style) */}
       {activeTab === "feed" && currentItem && (
         <div
           ref={micControlsRef}
-          className="flex shrink-0 flex-col items-center gap-2 pt-3"
+          className="flex shrink-0 flex-col items-center gap-2 pt-3 pb-1"
         >
           {(voice.isListening || voice.fullText || voice.error) && (
-            <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-center text-xs">
+            <div className="w-full rounded-2xl bg-[#141414] px-4 py-2 text-center text-xs ring-1 ring-white/[0.08]">
               {voice.error ? (
-                <p className="text-red-400">{voice.error}</p>
+                <p className="text-rose-400">{voice.error}</p>
               ) : (
-                <p className="text-zinc-200">
+                <p className="text-neutral-200">
                   {voice.isListening && (
-                    <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle" />
+                    <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
                   )}
-                  {voice.fullText ||
-                    "Listening... speak your instructions while doodling"}
+                  {voice.fullText || "Listening..."}
                 </p>
               )}
             </div>
@@ -1210,10 +1213,10 @@ export function ClientFeedClient() {
                   ? "Stop voice instructions"
                   : "Speak instructions while doodling"
               }
-              className={`flex h-12 w-12 items-center justify-center rounded-full border transition ${
+              className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
                 voice.isListening
-                  ? "animate-pulse border-red-400 bg-red-500 text-white shadow-lg shadow-red-500/30"
-                  : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-amber-400/60 hover:bg-zinc-800"
+                  ? "animate-pulse bg-rose-500 text-white shadow-lg shadow-rose-500/30"
+                  : "bg-[#181818] text-white ring-1 ring-white/[0.12] hover:bg-[#242424]"
               }`}
             >
               {voice.isListening ? (
@@ -1234,18 +1237,13 @@ export function ClientFeedClient() {
                     texts,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-semibold text-zinc-950 shadow-lg transition hover:bg-amber-300"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-black shadow-lg transition hover:bg-neutral-200"
               >
                 <Send className="h-3.5 w-3.5" />
-                <span>Send Feedback</span>
+                <span>Send</span>
               </button>
             )}
           </div>
-          {!voice.isListening && !hasDraftFeedback && (
-            <p className="text-[10px] text-zinc-500">
-              Tap mic to speak instructions while drawing
-            </p>
-          )}
         </div>
       )}
 
@@ -1458,53 +1456,54 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      <nav className="mx-auto mt-3 grid w-full max-w-md shrink-0 grid-cols-4 gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-2">
+      {/* Native flush bottom tab bar (no boxed border rectangle) */}
+      <nav className="mx-auto mt-2 grid w-full max-w-md shrink-0 grid-cols-4 border-t border-white/[0.08] pt-2 pb-1">
         <button
           type="button"
           onClick={() => setActiveTab("feed")}
-          className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
             activeTab === "feed"
-              ? "bg-zinc-800 text-amber-400"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "text-white"
+              : "text-neutral-500 hover:text-neutral-300"
           }`}
         >
-          <Flame className="h-4 w-4" />
+          <Flame className="h-5 w-5" />
           <span>Feed</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("approved")}
-          className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
             activeTab === "approved"
-              ? "bg-zinc-800 text-emerald-400"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "text-white"
+              : "text-neutral-500 hover:text-neutral-300"
           }`}
         >
-          <CheckCircle2 className="h-4 w-4" />
+          <CheckCircle2 className="h-5 w-5" />
           <span>Approved</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("activity")}
-          className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
             activeTab === "activity"
-              ? "bg-zinc-800 text-sky-400"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "text-white"
+              : "text-neutral-500 hover:text-neutral-300"
           }`}
         >
-          <History className="h-4 w-4" />
+          <History className="h-5 w-5" />
           <span>Activity</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("profile")}
-          className={`flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-medium transition ${
+          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
             activeTab === "profile"
-              ? "bg-zinc-800 text-zinc-100"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "text-white"
+              : "text-neutral-500 hover:text-neutral-300"
           }`}
         >
-          <User className="h-4 w-4" />
+          <User className="h-5 w-5" />
           <span>Profile</span>
         </button>
       </nav>
