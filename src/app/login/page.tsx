@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Sparkles, Loader2, ArrowLeft, ShieldCheck } from "lucide-react";
+import { Sparkles, Loader2, ShieldCheck } from "lucide-react";
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -156,13 +156,6 @@ function LoginForm() {
             className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
           >
             Open Agency Workspace
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center gap-1.5 text-xs text-zinc-400 transition hover:text-zinc-200"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to home</span>
           </Link>
         </div>
       </div>

@@ -59,7 +59,7 @@ export function AgencyProfilePicker({
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4 py-12 text-zinc-50">
       <Link
-        href="/"
+        href="/login"
         className="absolute left-4 top-4 sm:left-6 sm:top-6 inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 hover:text-white"
       >
         <ArrowLeft className="h-3.5 w-3.5" />

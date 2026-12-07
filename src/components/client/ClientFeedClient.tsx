@@ -282,9 +282,10 @@ const UUID_RE =
 
 export function ClientFeedClient() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<ClientTab>("feed");
+  const [activeTab, setActiveTab] = useState<ClientTab>("approved");
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
-  const [items, setItems] = useState<DemoFeedItem[]>(DEFAULT_DEMO_CONTENT);
+  const [items, setItems] = useState<DemoFeedItem[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
   const [confirmApproveItem, setConfirmApproveItem] =
     useState<DemoFeedItem | null>(null);
@@ -427,7 +428,10 @@ export function ClientFeedClient() {
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
   );
-  const currentItem = pendingItems[0] ?? null;
+  const focusedItem = focusedItemId
+    ? items.find((item) => item.id === focusedItemId) ?? null
+    : null;
+  const currentItem = focusedItem ?? pendingItems[0] ?? null;
 
   useEffect(() => {
     let active = true;
@@ -449,7 +453,7 @@ export function ClientFeedClient() {
             >;
           };
 
-          if (active && Array.isArray(json.content) && json.content.length > 0) {
+          if (active && Array.isArray(json.content)) {
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
                 const version = row.current_version;
@@ -468,7 +472,7 @@ export function ClientFeedClient() {
                       signedUrl = urlJson.signed_url ?? "";
                     }
                   } catch {
-                    // Fallback to empty URL if signing fails
+                    // Leave media_url empty if signing fails
                   }
                 }
                 return {
@@ -490,23 +494,19 @@ export function ClientFeedClient() {
           }
         }
       } catch {
-        // Fall back to shared local demo items when offline or unauthenticated
+        // Supabase-only mode: do not fall back to local demo data
       }
 
       if (active) {
-        setItems(readSharedContent(DEFAULT_DEMO_CONTENT));
+        setItems([]);
         setIsLoadingFeed(false);
       }
     }
 
     hydrateFeed();
-    const unsub = subscribeSharedSync(() => {
-      setItems(readSharedContent(DEFAULT_DEMO_CONTENT));
-    });
 
     return () => {
       active = false;
-      unsub();
     };
   }, []);
 
@@ -549,13 +549,17 @@ export function ClientFeedClient() {
   function handleUndoLastAction() {
     if (!undoToast) return;
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === undoToast.itemId
+    const restoredId = undoToast.itemId;
+    setItems((prev) => {
+      const next = prev.map((item) =>
+        item.id === restoredId
           ? { ...item, status: undoToast.previousStatus }
           : item
-      )
-    );
+      );
+      writeSharedContent(next);
+      return next;
+    });
+    setFocusedItemId(restoredId);
     setUndoToast(null);
   }
 
@@ -566,20 +570,23 @@ export function ClientFeedClient() {
   }
 
   function simulateAgencyResubmit(itemId: string) {
-    setItems((prev) =>
-      prev.map((item) =>
+    setItems((prev) => {
+      const next = prev.map((item) =>
         item.id === itemId
           ? {
               ...item,
-              status: "resubmitted",
+              status: "resubmitted" as const,
               version_number: item.version_number + 1,
               previous_feedback:
                 item.last_feedback ??
                 `v${item.version_number} feedback: Changes requested`,
             }
           : item
-      )
-    );
+      );
+      writeSharedContent(next);
+      return next;
+    });
+    setFocusedItemId(itemId);
     setActiveTab("feed");
   }
 
@@ -625,12 +632,20 @@ export function ClientFeedClient() {
     }
   }
 
+  function getNextItemId(afterId: string): string | null {
+    if (items.length <= 1) return null;
+    const idx = items.findIndex((item) => item.id === afterId);
+    if (idx === -1) return items[0]?.id ?? null;
+    return items[(idx + 1) % items.length]?.id ?? null;
+  }
+
   function confirmApproval() {
     if (!confirmApproveItem) return;
     const prevStatus = confirmApproveItem.status;
     const targetId = confirmApproveItem.id;
     const targetVersionId = confirmApproveItem.current_version_id;
     const targetTitle = confirmApproveItem.title;
+    const nextFocusId = getNextItemId(targetId);
     setItems((prev) => {
       const next = prev.map((item) =>
         item.id === targetId ? { ...item, status: "approved" as const } : item
@@ -649,6 +664,7 @@ export function ClientFeedClient() {
       }).catch(() => {});
     }
     setConfirmApproveItem(null);
+    setFocusedItemId(nextFocusId);
     clearInlineDraft();
     showUndoNotice(targetId, prevStatus, `Approved "${targetTitle}"`);
   }
@@ -731,7 +747,9 @@ export function ClientFeedClient() {
         }),
       }).catch(() => {});
     }
+    const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
+    setFocusedItemId(nextFocusId);
     clearInlineDraft();
     showUndoNotice(target.id, prevStatus, `Changes sent for "${target.title}"`);
   }
@@ -742,13 +760,16 @@ export function ClientFeedClient() {
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
-      {/* Top Bar: Back button (hidden on Feed) + Page Title (center) + Hamburger menu (right) */}
-      <header className="flex shrink-0 items-center justify-between pb-3">
-        {activeTab !== "feed" ? (
+      {/* Top Bar: hidden on Cards landing page; Back button + Title on Feed/Profile (menu hidden for open testing) */}
+      {activeTab !== "approved" && (
+        <header className="flex shrink-0 items-center justify-between pb-3">
           <button
             type="button"
-            onClick={() => setActiveTab("feed")}
-            aria-label="Back to Feed"
+            onClick={() => {
+              setFocusedItemId(null);
+              setActiveTab("approved");
+            }}
+            aria-label="Back to Calendar"
             className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
               isLight
                 ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
@@ -757,124 +778,21 @@ export function ClientFeedClient() {
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-        ) : (
+
+          <span
+            className={`text-[15px] font-semibold tracking-tight ${
+              isLight ? "text-neutral-950" : "text-white"
+            }`}
+          >
+            {activeTab === "feed" ? "Vouchly" : "Profile"}
+          </span>
+
           <div className="h-10 w-10" aria-hidden="true" />
-        )}
-
-        <span
-          className={`text-[15px] font-semibold tracking-tight ${
-            isLight ? "text-neutral-950" : "text-white"
-          }`}
-        >
-          {activeTab === "feed"
-            ? "Vouchly"
-            : activeTab === "approved"
-            ? "Approved"
-            : "Profile"}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-          className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
-            isLight
-              ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
-              : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
-          }`}
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-      </header>
+        </header>
+      )}
 
       {activeTab === "feed" && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* Clean editorial channel switcher (no heavy bordered boxes) */}
-          <div
-            ref={tabsScrollRef}
-            onPointerDown={(e) => {
-              const el = tabsScrollRef.current;
-              if (!el) return;
-              tabsDragState.current = {
-                isDown: true,
-                startX: e.clientX,
-                scrollLeft: el.scrollLeft,
-                dragged: false,
-              };
-            }}
-            onPointerMove={(e) => {
-              const el = tabsScrollRef.current;
-              if (!el || !tabsDragState.current.isDown) return;
-              const dx = e.clientX - tabsDragState.current.startX;
-              if (Math.abs(dx) > 4) {
-                tabsDragState.current.dragged = true;
-                el.scrollLeft = tabsDragState.current.scrollLeft - dx;
-              }
-            }}
-            onPointerUp={() => {
-              tabsDragState.current.isDown = false;
-            }}
-            onPointerLeave={() => {
-              tabsDragState.current.isDown = false;
-            }}
-            onWheel={(e) => {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                e.currentTarget.scrollLeft += e.deltaY;
-              }
-            }}
-            className="mb-3 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {platformTabs.map((tab) => {
-              const count =
-                tab.id === "all"
-                  ? allPendingItems.length
-                  : allPendingItems.filter((i) => i.platform === tab.id).length;
-              const isSelected = platformFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={(e) => {
-                    if (tabsDragState.current.dragged) {
-                      tabsDragState.current.dragged = false;
-                      return;
-                    }
-                    setPlatformFilter(tab.id);
-                    e.currentTarget.scrollIntoView({
-                      behavior: "smooth",
-                      inline: "center",
-                      block: "nearest",
-                    });
-                  }}
-                  className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                    isSelected
-                      ? isLight
-                        ? "bg-neutral-900 text-white"
-                        : "bg-white text-black"
-                      : isLight
-                      ? "bg-black/[0.06] text-neutral-600 hover:bg-black/[0.1] hover:text-neutral-950"
-                      : "bg-white/[0.06] text-neutral-400 hover:bg-white/[0.1] hover:text-white"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {count > 0 && (
-                    <span
-                      className={`text-[11px] tabular-nums ${
-                        isSelected
-                          ? isLight
-                            ? "text-white/70"
-                            : "text-black/60"
-                          : "text-neutral-500"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
           <section className="flex min-h-0 flex-1 flex-col">
             {isLoadingFeed ? (
               <div
@@ -1354,18 +1272,6 @@ export function ClientFeedClient() {
                           {currentItem.caption}
                         </p>
                       )}
-                      {currentItem.status === "resubmitted" &&
-                        currentItem.previous_feedback && (
-                          <div className="rounded-xl bg-sky-500/15 p-3 ring-1 ring-sky-400/30">
-                            <p className="text-[11px] font-semibold text-sky-300">
-                              Previous Feedback (Before v
-                              {currentItem.version_number})
-                            </p>
-                            <p className="mt-1 text-xs leading-relaxed text-sky-100/90">
-                              {currentItem.previous_feedback}
-                            </p>
-                          </div>
-                        )}
                       <button
                         type="button"
                         onClick={() => setCaptionExpanded(false)}
@@ -1409,21 +1315,8 @@ export function ClientFeedClient() {
                   You&apos;re all caught up!
                 </p>
                 <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
-                  No pending posts left in your feed. Check the Approved or
-                  Activity tabs below.
+                  No pending posts left in your Supabase workspace.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setItems(DEFAULT_DEMO_CONTENT);
-                    setPlatformFilter("all");
-                    clearInlineDraft();
-                  }}
-                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Reset Demo Feed</span>
-                </button>
               </div>
             )}
           </section>
@@ -1432,9 +1325,17 @@ export function ClientFeedClient() {
 
       {activeTab === "approved" && (
         <ApprovedCalendar
-          items={approvedItems}
+          items={items}
           isLight={isLight}
-          onGoToFeed={() => setActiveTab("feed")}
+          onGoToFeed={() => {
+            setFocusedItemId(null);
+            setActiveTab("feed");
+          }}
+          onSelectPost={(post) => {
+            clearInlineDraft();
+            setFocusedItemId(post.id);
+            setActiveTab("feed");
+          }}
         />
       )}
 
@@ -1677,8 +1578,8 @@ export function ClientFeedClient() {
 
               <div className="mt-4 flex flex-col gap-1.5">
                 {[
-                  { id: "feed" as const, label: "Review Feed", icon: Flame, count: allPendingItems.length },
                   { id: "approved" as const, label: "Approved Calendar", icon: CheckCircle2, count: approvedItems.length },
+                  { id: "feed" as const, label: "Review Feed", icon: Flame, count: allPendingItems.length },
                   { id: "profile" as const, label: "Profile & Settings", icon: User, count: undefined },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -1688,6 +1589,7 @@ export function ClientFeedClient() {
                       key={item.id}
                       type="button"
                       onClick={() => {
+                        setFocusedItemId(null);
                         setActiveTab(item.id);
                         setMenuOpen(false);
                       }}

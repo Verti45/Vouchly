@@ -224,18 +224,11 @@ export function AgencyDashboardClient() {
 
       const meRes = hasSession ? await fetch("/api/me") : null;
       if (!meRes || !meRes.ok) {
-        // Agency works seamlessly without Google OAuth using local profiles & shared sync
         setProfiles(localProfiles);
-        setClients((prev) => (prev.length > 0 ? prev : DEFAULT_CLIENTS));
-        setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
-        setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
-        if (typeof window !== "undefined") {
-          const savedId = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
-          if (savedId) {
-            const matched = localProfiles.find((p) => p.user_id === savedId);
-            if (matched) setActiveProfile(matched);
-          }
-        }
+        setClients([]);
+        setContent([]);
+        setFeedbackByContentId({});
+        setErrorMsg("Sign in with an agency account to load Supabase data.");
         setLoading(false);
         return;
       }
@@ -283,24 +276,23 @@ export function AgencyDashboardClient() {
           ...c,
           slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         }));
-        setClients(loadedClients.length > 0 ? loadedClients : DEFAULT_CLIENTS);
+        setClients(loadedClients);
       }
 
       if (contentRes.ok) {
         const contentJson = await contentRes.json();
         const serverContent = contentJson.content ?? [];
-        if (firstAgency && serverContent.length > 0) {
-          setContent(serverContent);
-        } else {
-          setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
-          setFeedbackByContentId(
-            readSharedFeedback() as Record<string, FeedbackNote[]>
-          );
-        }
+        setContent(serverContent);
+      }
+      if (!firstAgency) {
+        setErrorMsg(
+          "Your account has no agency_members row in Supabase yet. Add your user to public.agency_members to create clients and upload content."
+        );
       }
     } catch {
-      setProfiles(DEFAULT_AGENCY_PROFILES);
-      setClients((prev) => (prev.length > 0 ? prev : DEFAULT_CLIENTS));
+      setClients([]);
+      setContent([]);
+      setErrorMsg("Failed to load agency data from Supabase.");
     } finally {
       setLoading(false);
     }
@@ -317,10 +309,7 @@ export function AgencyDashboardClient() {
 
   useEffect(() => {
     return subscribeSharedSync(() => {
-      if (!agencyId) {
-        setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
-        setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
-      } else {
+      if (agencyId) {
         void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
       }
     });
@@ -399,15 +388,9 @@ export function AgencyDashboardClient() {
 
   async function createClientWorkspace(name: string): Promise<ClientWorkspace | null> {
     if (!agencyId) {
-      const localClient: ClientWorkspace = {
-        id: `client-${Date.now()}`,
-        agency_id: "agency-1",
-        name,
-        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-        created_at: new Date().toISOString(),
-      };
-      setClients((prev) => [localClient, ...prev]);
-      return localClient;
+      throw new Error(
+        "No agency membership found in Supabase (public.agency_members). Add your user as an agency owner first."
+      );
     }
     const res = await fetch("/api/clients", {
       method: "POST",
@@ -458,50 +441,9 @@ export function AgencyDashboardClient() {
       throw new Error("Please select an image or video file.");
     }
     if (!agencyId) {
-      const now = new Date().toISOString();
-      const mediaType: "video" | "image" = payload.file.type.startsWith("video/")
-        ? "video"
-        : "image";
-      let mediaUrl: string | undefined;
-      if (payload.file.size <= 2 * 1024 * 1024) {
-        mediaUrl = await new Promise<string | undefined>((resolve) => {
-          const reader = new FileReader();
-          reader.onload = () =>
-            resolve(typeof reader.result === "string" ? reader.result : undefined);
-          reader.onerror = () => resolve(undefined);
-          reader.readAsDataURL(payload.file!);
-        });
-      }
-      const objectUrl =
-        !mediaUrl && typeof URL !== "undefined"
-          ? URL.createObjectURL(payload.file)
-          : undefined;
-
-      const uniqueId =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? `content-${crypto.randomUUID()}`
-          : `content-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-      const localItem: SharedContentItem = {
-        id: uniqueId,
-        client_id: payload.clientId,
-        title: payload.title,
-        caption: payload.caption || null,
-        platform: payload.platform,
-        planned_post_date: payload.plannedPostDate || null,
-        status: "pending",
-        current_version_id: `ver-${Date.now()}`,
-        created_by: activeProfile?.user_id ?? "agency-owner",
-        created_at: now,
-        updated_at: now,
-        media_type: mediaType,
-        media_url: mediaUrl ?? objectUrl,
-        version_number: 1,
-      };
-      const next = [localItem, ...content];
-      setContent(next);
-      writeSharedContent(next);
-      return;
+      throw new Error(
+        "No agency membership found in Supabase (public.agency_members). Add your user as an agency owner before uploading."
+      );
     }
     const { media_path, media_type } = await uploadFileToStorage(
       payload.clientId,

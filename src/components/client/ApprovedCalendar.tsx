@@ -5,11 +5,9 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Play,
   Image as ImageIcon,
   Sparkles,
-  X,
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -24,6 +22,7 @@ interface ApprovedCalendarProps {
   items: CalendarPost[];
   isLight?: boolean;
   onGoToFeed?: () => void;
+  onSelectPost?: (post: CalendarPost) => void;
 }
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -118,11 +117,11 @@ export function ApprovedCalendar({
   items,
   isLight = false,
   onGoToFeed,
+  onSelectPost,
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
-  const [platformFilter, setPlatformFilter] = useState<string>("all");
-  const [selectedPost, setSelectedPost] = useState<CalendarPost | null>(null);
+  const [platformFilter] = useState<string>("all");
 
   const carouselRef = useRef<HTMLDivElement>(null);
   const dragState = useRef({
@@ -344,52 +343,9 @@ export function ApprovedCalendar({
         </div>
       </div>
 
-      {/* Channel Filter Pills */}
-      {availablePlatforms.length > 1 && (
-        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            type="button"
-            onClick={() => setPlatformFilter("all")}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
-              platformFilter === "all"
-                ? isLight
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-black"
-                : isLight
-                ? "bg-black/[0.06] text-neutral-600 hover:text-neutral-950"
-                : "bg-white/[0.06] text-neutral-400 hover:text-white"
-            }`}
-          >
-            All ({items.length})
-          </button>
-          {availablePlatforms.map((plat) => {
-            const meta = getPlatformMeta(plat);
-            const active = platformFilter === plat;
-            return (
-              <button
-                key={plat}
-                type="button"
-                onClick={() => setPlatformFilter(plat)}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
-                  active
-                    ? isLight
-                      ? "bg-neutral-900 text-white"
-                      : "bg-white text-black"
-                    : isLight
-                    ? "bg-black/[0.06] text-neutral-600 hover:text-neutral-950"
-                    : "bg-white/[0.06] text-neutral-400 hover:text-white"
-                }`}
-              >
-                {meta.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* ── HORIZONTAL SWIPEABLE DAY CARDS + UPCOMING LIST BELOW ── */}
+      {/* ── HORIZONTAL SWIPEABLE DAY CARDS ── */}
       {viewMode === "cards" && (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             ref={carouselRef}
             onPointerDown={(e) => {
@@ -425,7 +381,7 @@ export function ApprovedCalendar({
                 });
               }
             }}
-            className="flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-1 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-1 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
           {dayCards.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
@@ -501,7 +457,7 @@ export function ApprovedCalendar({
                                 dragState.current.dragged = false;
                                 return;
                               }
-                              setSelectedPost(post);
+                              onSelectPost?.(post);
                             }}
                             className={`flex shrink-0 flex-col overflow-hidden rounded-2xl text-left ring-1 transition cursor-pointer ${
                               isLight
@@ -564,7 +520,7 @@ export function ApprovedCalendar({
                       {dayPosts.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => setSelectedPost(dayPosts[1])}
+                          onClick={() => onSelectPost?.(dayPosts[1])}
                           className={`w-full shrink-0 rounded-xl py-1.5 text-center text-[10px] font-semibold transition cursor-pointer ${
                             isLight
                               ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1]"
@@ -580,63 +536,6 @@ export function ApprovedCalendar({
               </article>
             );
           })}
-          </div>
-
-          {/* Upcoming Scheduled Posts summary below the carousel (eliminates empty bottom void) */}
-          <div className="space-y-2 pb-4">
-            <h4
-              className={`px-1 text-xs font-semibold uppercase tracking-wider ${
-                isLight ? "text-neutral-500" : "text-neutral-400"
-              }`}
-            >
-              Scheduled ({filteredItems.length})
-            </h4>
-            {filteredItems.map((post) => {
-              const plat = getPlatformMeta(post.platform);
-              return (
-                <button
-                  key={post.id}
-                  type="button"
-                  onClick={() => setSelectedPost(post)}
-                  className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-1 transition cursor-pointer ${
-                    isLight
-                      ? "bg-white ring-black/[0.08] hover:ring-black/20 shadow-xs"
-                      : "bg-[#121212] ring-white/[0.08] hover:ring-white/20"
-                  }`}
-                >
-                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-neutral-200">
-                    {post.media_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={post.media_url}
-                        alt={post.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-neutral-500">
-                        <ImageIcon className="h-4 w-4" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-xs font-semibold ${
-                        isLight ? "text-neutral-950" : "text-white"
-                      }`}
-                    >
-                      {post.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-500">
-                      {plat.label}
-                      {post.planned_post_date
-                        ? ` · ${formatShortDate(post.planned_post_date.slice(0, 10))}`
-                        : ""}
-                    </p>
-                  </div>
-                  <StatusBadge status={post.status} />
-                </button>
-              );
-            })}
           </div>
         </div>
       )}
@@ -692,7 +591,7 @@ export function ApprovedCalendar({
                 <button
                   key={post.id}
                   type="button"
-                  onClick={() => setSelectedPost(post)}
+                  onClick={() => onSelectPost?.(post)}
                   className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#121212] p-3.5 text-left ring-1 ring-white/[0.08] transition hover:ring-white/20 cursor-pointer"
                 >
                   <div className="min-w-0">
@@ -707,58 +606,6 @@ export function ApprovedCalendar({
                 </button>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* Post Detail Modal */}
-      {selectedPost && (
-        <div
-          onClick={() => setSelectedPost(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl bg-[#141414] p-5 ring-1 ring-white/[0.1] shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                      getPlatformMeta(selectedPost.platform).badge
-                    }`}
-                  >
-                    {getPlatformMeta(selectedPost.platform).label}
-                  </span>
-                  <StatusBadge status={selectedPost.status} />
-                </div>
-                <h3 className="mt-2 text-sm font-semibold text-white">
-                  {selectedPost.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedPost(null)}
-                aria-label="Close"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-neutral-300 hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {selectedPost.caption && (
-              <p className="mt-3 text-xs leading-relaxed text-neutral-300">
-                {selectedPost.caption}
-              </p>
-            )}
-
-            {selectedPost.planned_post_date && (
-              <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-neutral-400">
-                <Clock className="h-3.5 w-3.5" />
-                <span>Scheduled for {selectedPost.planned_post_date.slice(0, 10)}</span>
-              </p>
-            )}
           </div>
         </div>
       )}
