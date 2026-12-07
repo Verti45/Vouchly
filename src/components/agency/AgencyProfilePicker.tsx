@@ -21,12 +21,9 @@ interface AgencyProfilePickerProps {
   onEditProfile?: (profile: AgencyAccountProfile) => void;
 }
 
-const AVATAR_GRADIENTS = [
-  "from-amber-400 to-orange-500 text-zinc-950",
-  "from-emerald-400 to-teal-500 text-zinc-950",
-  "from-sky-400 to-indigo-500 text-zinc-950",
-  "from-pink-400 to-rose-500 text-zinc-950",
-  "from-violet-400 to-purple-500 text-zinc-950",
+const AVATAR_TONES = [
+  "bg-zinc-900 text-zinc-100",
+  "bg-zinc-800 text-zinc-100",
 ];
 
 function getInitials(name: string | null, email: string): string {
@@ -71,8 +68,8 @@ export function AgencyProfilePicker({
 
       <div className="w-full max-w-3xl space-y-8 text-center">
         <div className="space-y-2">
-          <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-medium text-amber-400">
-            <Sparkles className="h-3.5 w-3.5" />
+          <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-medium text-zinc-200">
+            <Sparkles className="h-3.5 w-3.5 text-zinc-400" />
             <span>Vouchly Agency</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
@@ -88,7 +85,7 @@ export function AgencyProfilePicker({
             const displayName =
               prof.full_name || prof.email.split("@")[0] || "Agency Member";
             const initials = getInitials(prof.full_name, prof.email);
-            const gradient = AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length];
+            const tone = AVATAR_TONES[idx % AVATAR_TONES.length];
             const isCurrent = prof.user_id === currentUserId;
 
             return (
@@ -117,9 +114,9 @@ export function AgencyProfilePicker({
                   className="flex w-full flex-col items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-2xl cursor-pointer"
                 >
                   <div
-                    className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center overflow-hidden rounded-2xl border-2 transition-all duration-150 group-hover:scale-105 group-hover:border-zinc-100 ${
+                    className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center overflow-hidden rounded-2xl border transition-all duration-150 group-hover:border-zinc-400 ${
                       isCurrent
-                        ? "border-amber-400/80 shadow-lg shadow-amber-500/10"
+                        ? "border-zinc-200"
                         : "border-zinc-800"
                     }`}
                   >
@@ -132,7 +129,7 @@ export function AgencyProfilePicker({
                       />
                     ) : (
                       <div
-                        className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient} text-2xl font-bold tracking-tight`}
+                        className={`flex h-full w-full items-center justify-center ${tone} text-2xl font-semibold tracking-tight`}
                       >
                         {initials}
                       </div>

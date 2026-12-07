@@ -225,10 +225,10 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
           <button
             type="button"
             onClick={() => setPlatformFilter("all")}
-            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+            className={`shrink-0 rounded-full px-3.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${
               platformFilter === "all"
-                ? "border-zinc-600 bg-zinc-800 text-zinc-100"
-                : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200"
+                ? "border-zinc-50 bg-zinc-50 text-zinc-950"
+                : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:text-zinc-100"
             }`}
           >
             All ({items.length})
@@ -326,12 +326,12 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
                   <span
                     className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
                       isSelected
-                        ? "bg-emerald-500 text-zinc-950 font-bold shadow-sm"
+                        ? "bg-zinc-50 text-zinc-950 font-semibold"
                         : cell.isToday
-                          ? "bg-amber-400/15 text-amber-300 font-bold ring-1 ring-amber-400/50"
+                          ? "bg-zinc-900 text-zinc-100 font-semibold ring-1 ring-zinc-600"
                           : hasPosts
                             ? "text-zinc-100 hover:bg-zinc-800"
-                            : "text-zinc-400 hover:bg-zinc-800/60"
+                            : "text-zinc-500 hover:bg-zinc-800/60"
                     }`}
                   >
                     {cell.dayNum}
@@ -368,8 +368,8 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
                     onClick={() => selectDate(dk)}
                     className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border transition cursor-pointer ${
                       active
-                        ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200"
-                        : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200"
+                        ? "border-zinc-50 bg-zinc-50 text-zinc-950 font-semibold"
+                        : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:text-zinc-200"
                     }`}
                   >
                     {formatShortDate(dk)} ({byDate.get(dk)?.length ?? 0})
