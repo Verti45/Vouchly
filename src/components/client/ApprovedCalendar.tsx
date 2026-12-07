@@ -241,9 +241,9 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
   }
 
   return (
-    <section className="my-4 flex-1 flex flex-col gap-3 overflow-hidden">
+    <section className="my-2 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {/* ── Top Bar: Channels + View Mode ── */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-100">
             <LayoutGrid className="h-4 w-4 text-emerald-400" />
@@ -335,7 +335,7 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
 
       {/* ── Navigation Bar (< > Month Year · Today · Quick Jump) ── */}
       {viewMode !== "list" && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-0.5">
               <button
@@ -392,12 +392,12 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
 
       {/* ── WEEK VIEW (Buffer-Style Social Media Content Calendar) ── */}
       {viewMode === "week" && (
-        <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-zinc-800 bg-zinc-900/50">
-          <div className="grid grid-cols-7 min-w-[820px] min-h-full divide-x divide-zinc-800/80">
+        <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800 bg-zinc-900/50">
+          <div className="grid min-w-[820px] grid-cols-7 divide-x divide-zinc-800/80">
             {weekDays.map((day) => {
               const dayPosts = byDate.get(day.dateKey) ?? [];
               return (
-                <div key={day.dateKey} className="flex flex-col min-h-[340px]">
+                <div key={day.dateKey} className="flex min-h-[420px] flex-col">
                   {/* Day Column Header */}
                   <div
                     className={`px-2.5 py-2 border-b border-zinc-800/80 text-center text-xs font-medium sticky top-0 z-10 ${
@@ -487,9 +487,9 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
 
       {/* ── MONTH VIEW ── */}
       {viewMode === "month" && (
-        <div className="flex-1 min-h-0 overflow-auto rounded-2xl border border-zinc-800 bg-zinc-900/50">
+        <div className="min-h-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800 bg-zinc-900/50">
           <div className="min-w-[720px]">
-            <div className="grid grid-cols-7 border-b border-zinc-800 bg-zinc-900/95 text-center text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="sticky top-0 z-10 grid grid-cols-7 border-b border-zinc-800 bg-zinc-900/95 text-center text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
                 <div key={d} className="py-2 border-r last:border-r-0 border-zinc-800/80">
                   {d}
