@@ -281,8 +281,48 @@ export function AgencyDashboardClient() {
 
       if (contentRes.ok) {
         const contentJson = await contentRes.json();
-        const serverContent = contentJson.content ?? [];
-        setContent(serverContent);
+        const serverContent: Array<
+          SharedContentItem & {
+            current_version?: {
+              id: string;
+              version_number: number;
+              media_path: string;
+              media_type: string;
+            } | null;
+          }
+        > = contentJson.content ?? [];
+        const hydrated = await Promise.all(
+          serverContent.map(async (row) => {
+            const version = row.current_version;
+            let signedUrl = row.media_url ?? "";
+            if (!signedUrl && version?.media_path) {
+              try {
+                const urlRes = await fetch("/api/media/signed-url", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ media_path: version.media_path }),
+                });
+                if (urlRes.ok) {
+                  const urlJson = (await urlRes.json()) as {
+                    signed_url?: string;
+                  };
+                  signedUrl = urlJson.signed_url ?? "";
+                }
+              } catch {
+                // Leave media_url empty if signing fails
+              }
+            }
+            return {
+              ...row,
+              media_type: version?.media_type?.startsWith("video")
+                ? ("video" as const)
+                : ("image" as const),
+              media_url: signedUrl || undefined,
+              version_number: version?.version_number ?? row.version_number ?? 1,
+            };
+          })
+        );
+        setContent(hydrated);
       }
       if (!firstAgency) {
         setErrorMsg(
@@ -471,7 +511,15 @@ export function AgencyDashboardClient() {
     if (!res.ok) {
       throw new Error(json.error || "Failed to save content item");
     }
-    setContent((prev) => [json.content, ...prev]);
+    const previewUrl =
+      typeof URL !== "undefined" ? URL.createObjectURL(payload.file) : undefined;
+    const createdItem: SharedContentItem = {
+      ...json.content,
+      media_type: media_type.startsWith("video") ? "video" : "image",
+      media_url: previewUrl,
+      version_number: 1,
+    };
+    setContent((prev) => [createdItem, ...prev]);
   }
 
   async function handleInviteClient(clientId: string) {
