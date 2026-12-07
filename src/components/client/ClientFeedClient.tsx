@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion, type PanInfo } from "motion/react";
@@ -99,8 +99,27 @@ export function ClientFeedClient() {
   const [activeTool, setActiveTool] = useState<AnnotationTool>(null);
   const [lines, setLines] = useState<AnnotationLine[]>([]);
   const [texts, setTexts] = useState<AnnotationText[]>([]);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const micControlsRef = useRef<HTMLDivElement>(null);
 
   const voice = useVoiceDictation();
+
+  // Clicking/tapping outside the preview content exits the active tool (dims buttons back)
+  // while keeping it active when tapping the mic/send controls so you can speak while doodling.
+  useEffect(() => {
+    if (!activeTool) return;
+    function handleOutsidePointerDown(event: PointerEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (previewRef.current?.contains(target)) return;
+      if (micControlsRef.current?.contains(target)) return;
+      setActiveTool(null);
+    }
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+    };
+  }, [activeTool]);
 
   const pendingItems = items.filter(
     (item) => item.status === "pending" || item.status === "resubmitted"
@@ -250,7 +269,10 @@ export function ClientFeedClient() {
                 </div>
 
                 {/* Preview frame with inline Konva canvas + Messenger-style right tool rail */}
-                <div className="relative mt-4 flex aspect-[4/5] flex-col items-center justify-center overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 p-6 text-center">
+                <div
+                  ref={previewRef}
+                  className="relative mt-4 flex aspect-[4/5] flex-col items-center justify-center overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 p-6 text-center"
+                >
                   <p className="text-xs font-medium uppercase tracking-widest text-amber-400/80">
                     {currentItem.platform} Preview
                   </p>
@@ -367,7 +389,7 @@ export function ClientFeedClient() {
           </section>
 
           {/* Live voice transcript + center Mic button (pure swipeable — no X / Check buttons) */}
-          <div className="mb-4 flex flex-col items-center gap-2.5">
+          <div ref={micControlsRef} className="mb-4 flex flex-col items-center gap-2.5">
             {(voice.isListening || voice.fullText || voice.error) && (
               <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-center text-xs">
                 {voice.error ? (
