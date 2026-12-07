@@ -32,6 +32,7 @@ import {
   Pencil,
   Sun,
   Moon,
+  ArrowLeft,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -695,14 +696,6 @@ export function AgencyDashboardClient() {
     activeProfile?.email?.split("@")[0] ||
     "Agency";
 
-  const tabs: { id: DashboardTab; label: string; count?: number }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "pending", label: "Pending", count: pendingCount },
-    { id: "approved", label: "Approved", count: approvedCount },
-    { id: "changes_requested", label: "Changes", count: changesCount },
-    { id: "clients", label: "Clients", count: clients.length },
-  ];
-
   return (
     <>
       {/* ── Web-Only Guard for Mobile Screens ── */}
@@ -734,16 +727,21 @@ export function AgencyDashboardClient() {
       <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex h-14 items-center justify-between gap-3">
-            {/* Left: Brand + Client Filter */}
+            {/* Left: Brand (click to return to Overview) + Client Filter */}
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab("overview")}
+                title="Back to Overview"
+                className="flex items-center gap-2 shrink-0 rounded-xl pr-1.5 py-0.5 hover:opacity-80 transition cursor-pointer"
+              >
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800">
                   <Sparkle weight="duotone" className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                   Vouchly
                 </span>
-              </div>
+              </button>
 
               {clients.length > 0 && (
                 <select
@@ -761,38 +759,6 @@ export function AgencyDashboardClient() {
                 </select>
               )}
             </div>
-
-            {/* Center: Desktop Nav Tabs */}
-            <nav className="hidden md:flex items-center gap-1">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium border transition cursor-pointer ${
-                      isActive
-                        ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold"
-                        : "border-zinc-200 bg-zinc-100/70 text-zinc-600 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:text-zinc-100"
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                    {typeof tab.count === "number" && (
-                      <span
-                        className={`text-[10px] ${
-                          isActive
-                            ? "text-zinc-300 dark:text-zinc-700"
-                            : "text-zinc-500 dark:text-zinc-400"
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
 
             {/* Right: Theme Toggle + Upload CTA + Profile Switcher */}
             <div className="flex items-center gap-2 shrink-0">
@@ -907,32 +873,6 @@ export function AgencyDashboardClient() {
               </div>
             </div>
           </div>
-
-          {/* Mobile Horizontal Scrollable Nav Row (scrollbar hidden) */}
-          <nav className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium border transition cursor-pointer ${
-                    isActive
-                      ? "border-zinc-50 bg-zinc-50 text-zinc-950 font-semibold"
-                      : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:text-zinc-100"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {typeof tab.count === "number" && (
-                    <span className={`text-[10px] ${isActive ? "text-zinc-700" : "text-zinc-400"}`}>
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
         </div>
       </header>
 
@@ -963,53 +903,92 @@ export function AgencyDashboardClient() {
           </div>
         )}
 
-        {/* Compact 2x2 Mobile / 4-col Desktop KPI Grid */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Slim 4-Card KPI Navigation Grid (click active card to return to Overview) */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <button
             type="button"
-            onClick={() => setActiveTab("pending")}
-            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            onClick={() =>
+              setActiveTab((prev) => (prev === "pending" ? "overview" : "pending"))
+            }
+            className={`text-left rounded-2xl border bg-white dark:bg-zinc-900/60 p-3.5 sm:p-4 shadow-xs transition-all cursor-pointer ${
+              activeTab === "pending"
+                ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
+                : "border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+            }`}
           >
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Pending</span>
               <ClockCountdown weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{pendingCount}</p>
+            <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{pendingCount}</p>
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("approved")}
-            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            onClick={() =>
+              setActiveTab((prev) => (prev === "approved" ? "overview" : "approved"))
+            }
+            className={`text-left rounded-2xl border bg-white dark:bg-zinc-900/60 p-3.5 sm:p-4 shadow-xs transition-all cursor-pointer ${
+              activeTab === "approved"
+                ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
+                : "border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+            }`}
           >
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Approved</span>
               <CheckCircle weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{approvedCount}</p>
+            <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{approvedCount}</p>
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("changes_requested")}
-            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            onClick={() =>
+              setActiveTab((prev) =>
+                prev === "changes_requested" ? "overview" : "changes_requested"
+              )
+            }
+            className={`text-left rounded-2xl border bg-white dark:bg-zinc-900/60 p-3.5 sm:p-4 shadow-xs transition-all cursor-pointer ${
+              activeTab === "changes_requested"
+                ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
+                : "border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+            }`}
           >
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Changes</span>
               <WarningCircle weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{changesCount}</p>
+            <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{changesCount}</p>
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("clients")}
-            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            onClick={() =>
+              setActiveTab((prev) => (prev === "clients" ? "overview" : "clients"))
+            }
+            className={`text-left rounded-2xl border bg-white dark:bg-zinc-900/60 p-3.5 sm:p-4 shadow-xs transition-all cursor-pointer ${
+              activeTab === "clients"
+                ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
+                : "border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
+            }`}
           >
             <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Clients</span>
               <UsersThree weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{clients.length}</p>
+            <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{clients.length}</p>
           </button>
         </section>
+
+        {activeTab !== "overview" && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("overview")}
+              className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 shadow-xs transition cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Back to Overview</span>
+            </button>
+          </div>
+        )}
 
         {activeTab === "overview" ? (
           <motion.div
