@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     .maybeSingle();
 
   if (agencyMembership) {
-    return NextResponse.redirect(`${origin}/agency`);
+    return NextResponse.redirect(`${origin}/client`);
   }
 
   const { data: clientMembership } = await supabase
@@ -46,5 +46,5 @@ export async function GET(request: Request) {
     return NextResponse.redirect(`${origin}/client`);
   }
 
-  return NextResponse.redirect(`${origin}/agency`);
+  return NextResponse.redirect(`${origin}/client`);
 }
