@@ -1,63 +1,83 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { Stage, Layer, Line } from "react-konva";
-import type { KonvaEventObject } from "konva/lib/Node";
-import { X, Undo2, Send } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, Undo2, Send, Pencil, Eraser, Mic, MicOff } from "lucide-react";
+import {
+  PreviewAnnotationCanvas,
+  type AnnotationLine,
+  type AnnotationText,
+  type AnnotationTool,
+} from "@/components/client/PreviewAnnotationCanvas";
+import { useVoiceDictation } from "@/hooks/useVoiceDictation";
 
-export interface AnnotationLine {
-  points: number[];
-  color: string;
-}
+export type { AnnotationLine, AnnotationText };
 
 interface ImageAnnotatorModalProps {
   open: boolean;
   title: string;
+  initialComment?: string;
+  initialLines?: AnnotationLine[];
+  initialTexts?: AnnotationText[];
   onClose: () => void;
-  onSubmit: (payload: { comment: string; lines: AnnotationLine[] }) => void;
+  onSubmit: (payload: {
+    comment: string;
+    lines: AnnotationLine[];
+    texts: AnnotationText[];
+  }) => void;
 }
 
 export function ImageAnnotatorModal({
   open,
   title,
+  initialComment = "",
+  initialLines = [],
+  initialTexts = [],
   onClose,
   onSubmit,
 }: ImageAnnotatorModalProps) {
-  const [lines, setLines] = useState<AnnotationLine[]>([]);
-  const [comment, setComment] = useState("");
-  const isDrawing = useRef(false);
+  const [lines, setLines] = useState<AnnotationLine[]>(initialLines);
+  const [texts, setTexts] = useState<AnnotationText[]>(initialTexts);
+  const [comment, setComment] = useState(initialComment);
+  const [activeTool, setActiveTool] = useState<AnnotationTool>("draw");
+
+  const voice = useVoiceDictation((spoken) => {
+    setComment((prev) => {
+      if (!prev) return spoken;
+      return spoken.startsWith(prev) ? spoken : `${prev} ${spoken}`.trim();
+    });
+  });
+
+  useEffect(() => {
+    if (open) {
+      setLines(initialLines);
+      setTexts(initialTexts);
+      setComment(initialComment);
+      setActiveTool("draw");
+    } else {
+      voice.stop();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open) return null;
 
-  function handlePointerDown(e: KonvaEventObject<MouseEvent | TouchEvent>) {
-    isDrawing.current = true;
-    const pos = e.target.getStage()?.getPointerPosition();
-    if (!pos) return;
-    setLines((prev) => [...prev, { points: [pos.x, pos.y], color: "#f59e0b" }]);
-  }
-
-  function handlePointerMove(e: KonvaEventObject<MouseEvent | TouchEvent>) {
-    if (!isDrawing.current) return;
-    const pos = e.target.getStage()?.getPointerPosition();
-    if (!pos) return;
-    setLines((prev) => {
-      const last = prev[prev.length - 1];
-      if (!last) return prev;
-      const updated = { ...last, points: [...last.points, pos.x, pos.y] };
-      return [...prev.slice(0, -1), updated];
-    });
-  }
-
-  function handlePointerUp() {
-    isDrawing.current = false;
+  function handleUndo() {
+    if (texts.length > 0 && (lines.length === 0 || activeTool === "text")) {
+      setTexts((prev) => prev.slice(0, -1));
+    } else {
+      setLines((prev) => prev.slice(0, -1));
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!comment.trim() && lines.length === 0) return;
-    onSubmit({ comment: comment.trim(), lines });
+    voice.stop();
+    const finalComment = comment.trim();
+    if (!finalComment && lines.length === 0 && texts.length === 0) return;
+    onSubmit({ comment: finalComment, lines, texts });
     setComment("");
     setLines([]);
+    setTexts([]);
     onClose();
   }
 
@@ -81,57 +101,115 @@ export function ImageAnnotatorModal({
           </button>
         </div>
 
-        <div className="mt-4 space-y-3">
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Draw on the canvas to mark areas needing changes</span>
-            <button
-              type="button"
-              onClick={() => setLines((prev) => prev.slice(0, -1))}
-              disabled={lines.length === 0}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-40"
-            >
-              <Undo2 className="h-3 w-3" />
-              <span>Undo</span>
-            </button>
+        <div className="relative mt-4 h-60 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+          <div className="pointer-events-none flex h-full items-center justify-center p-6 text-center">
+            <p className="text-xs text-zinc-600">
+              {activeTool === "text"
+                ? "Tap anywhere on the canvas to place text"
+                : activeTool === "eraser"
+                ? "Drag to erase doodles or tap text to remove"
+                : "Doodle directly on the canvas"}
+            </p>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-            <Stage
-              width={360}
-              height={220}
-              onMouseDown={handlePointerDown}
-              onMouseMove={handlePointerMove}
-              onMouseUp={handlePointerUp}
-              onTouchStart={handlePointerDown}
-              onTouchMove={handlePointerMove}
-              onTouchEnd={handlePointerUp}
-              className="mx-auto cursor-crosshair touch-none"
+          <PreviewAnnotationCanvas
+            activeTool={activeTool}
+            color="#f59e0b"
+            lines={lines}
+            texts={texts}
+            onLinesChange={setLines}
+            onTextsChange={setTexts}
+          />
+
+          {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}
+          <div
+            className={`absolute top-3 right-3 z-30 flex flex-col items-center gap-2 transition-opacity duration-200 ${
+              activeTool ? "opacity-100" : "opacity-40 hover:opacity-80"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTool("draw")}
+              aria-label="Draw tool"
+              title="Draw"
+              className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition ${
+                activeTool === "draw"
+                  ? "bg-amber-400 text-zinc-950 shadow-md"
+                  : "bg-black/55 text-white hover:bg-black/75"
+              }`}
             >
-              <Layer>
-                {lines.map((line, idx) => (
-                  <Line
-                    key={idx}
-                    points={line.points}
-                    stroke={line.color}
-                    strokeWidth={3}
-                    tension={0.5}
-                    lineCap="round"
-                    lineJoin="round"
-                  />
-                ))}
-              </Layer>
-            </Stage>
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("text")}
+              aria-label="Text tool"
+              title="Add text"
+              className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${
+                activeTool === "text"
+                  ? "bg-amber-400 text-zinc-950 shadow-md"
+                  : "bg-black/55 text-white hover:bg-black/75"
+              }`}
+            >
+              Aa
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("eraser")}
+              aria-label="Eraser tool"
+              title="Eraser"
+              className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition ${
+                activeTool === "eraser"
+                  ? "bg-amber-400 text-zinc-950 shadow-md"
+                  : "bg-black/55 text-white hover:bg-black/75"
+              }`}
+            >
+              <Eraser className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={lines.length === 0 && texts.length === 0}
+              aria-label="Undo"
+              title="Undo"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 disabled:opacity-35"
+            >
+              <Undo2 className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <textarea
-            rows={3}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Describe the changes you'd like..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
-          />
+          <div className="relative">
+            <textarea
+              id="revision-feedback-comment"
+              name="revision-feedback-comment"
+              rows={3}
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Speak with the mic or type the changes you'd like..."
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pr-12 pl-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={voice.toggle}
+              aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
+              className={`absolute right-2.5 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-full transition ${
+                voice.isListening
+                  ? "animate-pulse bg-red-500 text-white"
+                  : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+              }`}
+            >
+              {voice.isListening ? (
+                <MicOff className="h-4 w-4" />
+              ) : (
+                <Mic className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          {voice.error && (
+            <p className="text-[11px] text-red-400">{voice.error}</p>
+          )}
           <div className="flex justify-end gap-2">
             <button
               type="button"
