@@ -1,0 +1,35 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { guardApiRequest } from "@/lib/security/guard";
+import { createSignedReadUrlSchema } from "@/lib/validation/schemas";
+
+export async function POST(request: NextRequest) {
+  const guard = await guardApiRequest(request, createSignedReadUrlSchema);
+  if (!guard.ok) return guard.response;
+
+  const { supabase, data } = guard;
+
+  // Verify the caller has RLS access to a content_versions row referencing this media_path
+  const { data: version, error: versionError } = await supabase
+    .from("content_versions")
+    .select("id")
+    .eq("media_path", data.media_path)
+    .limit(1)
+    .maybeSingle();
+
+  if (versionError || !version) {
+    return NextResponse.json({ error: "Media not found" }, { status: 404 });
+  }
+
+  const { data: signed, error } = await supabase.storage
+    .from("content-media")
+    .createSignedUrl(data.media_path, data.expires_in);
+
+  if (error || !signed) {
+    return NextResponse.json(
+      { error: error?.message ?? "Failed to create signed URL" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ signed_url: signed.signedUrl });
+}

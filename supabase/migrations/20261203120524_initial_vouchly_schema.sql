@@ -1,5 +1,3 @@
--- SwipeApprove Initial Schema & Row Level Security
--- Core tables: profiles, agency_members, clients, client_members, content, content_versions, approvals, feedback
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
