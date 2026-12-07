@@ -505,7 +505,7 @@ export function ClientFeedClient() {
       {activeTab === "feed" && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-1">
           {/* Platform / Channel Classification Tabs */}
-          <div className="mb-2 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="mb-2 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {PLATFORM_TABS.map((tab) => {
               const count =
                 tab.id === "all"

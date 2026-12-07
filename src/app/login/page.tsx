@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Sparkles, Loader2, ArrowLeft } from "lucide-react";
@@ -9,24 +9,42 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Reset loading state if the user navigates back from Google (bfcache)
+  useEffect(() => {
+    const handlePageShow = () => setLoading(false);
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   async function handleGoogleLogin() {
     setLoading(true);
     setError(null);
 
+    const resetTimer = window.setTimeout(() => {
+      setLoading(false);
+      setError("Google sign-in is taking longer than expected. Please try again.");
+    }, 10000);
+
     try {
       const supabase = createClient();
-      const { error: authError } = await supabase.auth.signInWithOAuth({
+      const { data, error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
         },
       });
 
-      if (authError) {
-        setError(authError.message);
+      if (authError || !data?.url) {
+        window.clearTimeout(resetTimer);
+        setError(authError?.message ?? "Unable to start Google sign-in.");
         setLoading(false);
+        return;
       }
+
+      window.location.assign(data.url);
     } catch {
+      window.clearTimeout(resetTimer);
       setError("Unable to start Google sign-in. Please try again.");
       setLoading(false);
     }
