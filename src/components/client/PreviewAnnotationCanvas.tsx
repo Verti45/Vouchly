@@ -28,6 +28,8 @@ interface PreviewAnnotationCanvasProps {
   texts: AnnotationText[];
   onLinesChange: React.Dispatch<React.SetStateAction<AnnotationLine[]>>;
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
+  sourceWidth?: number;
+  sourceHeight?: number;
 }
 
 export function PreviewAnnotationCanvas({
@@ -37,6 +39,8 @@ export function PreviewAnnotationCanvas({
   texts,
   onLinesChange,
   onTextsChange,
+  sourceWidth,
+  sourceHeight,
 }: PreviewAnnotationCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
@@ -168,7 +172,10 @@ export function PreviewAnnotationCanvas({
             : ""
         }
       >
-        <Layer>
+        <Layer
+          scaleX={sourceWidth && sourceWidth > 0 ? size.width / sourceWidth : 1}
+          scaleY={sourceHeight && sourceHeight > 0 ? size.height / sourceHeight : 1}
+        >
           {lines.map((line, idx) => (
             <Line
               key={idx}

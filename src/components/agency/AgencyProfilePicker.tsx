@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Sparkles, Plus, X, ArrowLeft } from "lucide-react";
+import { Sparkles, Plus, X, ArrowLeft, Pencil } from "lucide-react";
 
 export interface AgencyAccountProfile {
   user_id: string;
@@ -10,6 +10,7 @@ export interface AgencyAccountProfile {
   full_name: string | null;
   email: string;
   avatar_url: string | null;
+  bio?: string;
 }
 
 interface AgencyProfilePickerProps {
@@ -17,6 +18,7 @@ interface AgencyProfilePickerProps {
   currentUserId?: string;
   onSelectProfile: (profile: AgencyAccountProfile) => void;
   onAddProfile?: (name: string, role: string) => void;
+  onEditProfile?: (profile: AgencyAccountProfile) => void;
 }
 
 const AVATAR_GRADIENTS = [
@@ -41,6 +43,7 @@ export function AgencyProfilePicker({
   currentUserId,
   onSelectProfile,
   onAddProfile,
+  onEditProfile,
 }: AgencyProfilePickerProps) {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -89,44 +92,63 @@ export function AgencyProfilePicker({
             const isCurrent = prof.user_id === currentUserId;
 
             return (
-              <button
+              <div
                 key={prof.user_id}
-                type="button"
-                onClick={() => onSelectProfile(prof)}
-                className="group flex w-full max-w-[160px] flex-col items-center gap-3 rounded-2xl p-3 transition hover:bg-zinc-900/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 cursor-pointer"
+                className="group relative flex w-full max-w-[160px] flex-col items-center gap-3 rounded-2xl p-3 transition hover:bg-zinc-900/80"
               >
-                <div
-                  className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center overflow-hidden rounded-2xl border-2 transition-all duration-150 group-hover:scale-105 group-hover:border-zinc-100 ${
-                    isCurrent
-                      ? "border-amber-400/80 shadow-lg shadow-amber-500/10"
-                      : "border-zinc-800"
-                  }`}
-                >
-                  {prof.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={prof.avatar_url}
-                      alt={displayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient} text-2xl font-bold tracking-tight`}
-                    >
-                      {initials}
-                    </div>
-                  )}
-                </div>
+                {onEditProfile && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditProfile(prof);
+                    }}
+                    aria-label={`Edit ${displayName}`}
+                    title="Edit profile"
+                    className="absolute right-2 top-2 z-10 rounded-lg border border-zinc-700 bg-zinc-900/90 p-1.5 text-zinc-300 opacity-85 hover:opacity-100 hover:border-amber-400 hover:text-amber-300 transition cursor-pointer"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                )}
 
-                <div className="space-y-1 text-center min-w-0 w-full">
-                  <p className="truncate text-sm font-medium text-zinc-200 group-hover:text-white">
-                    {displayName}
-                  </p>
-                  <span className="inline-block rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                    {prof.role}
-                  </span>
-                </div>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onSelectProfile(prof)}
+                  className="flex w-full flex-col items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-2xl cursor-pointer"
+                >
+                  <div
+                    className={`relative flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center overflow-hidden rounded-2xl border-2 transition-all duration-150 group-hover:scale-105 group-hover:border-zinc-100 ${
+                      isCurrent
+                        ? "border-amber-400/80 shadow-lg shadow-amber-500/10"
+                        : "border-zinc-800"
+                    }`}
+                  >
+                    {prof.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={prof.avatar_url}
+                        alt={displayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${gradient} text-2xl font-bold tracking-tight`}
+                      >
+                        {initials}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-1 text-center min-w-0 w-full">
+                    <p className="truncate text-sm font-medium text-zinc-200 group-hover:text-white">
+                      {displayName}
+                    </p>
+                    <span className="inline-block rounded-full border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                      {prof.role}
+                    </span>
+                  </div>
+                </button>
+              </div>
             );
           })}
 

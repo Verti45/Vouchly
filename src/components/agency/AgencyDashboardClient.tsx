@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Sparkle,
+  ClockCountdown,
+  CheckCircle,
+  WarningCircle,
+  UsersThree,
+} from "@phosphor-icons/react";
 import {
   Upload,
-  Users,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
   Plus,
   Calendar,
   Loader2,
@@ -15,12 +19,14 @@ import {
   Copy,
   Check,
   RefreshCw,
-  Sparkles,
   ChevronDown,
   UserCheck,
   LogOut,
   X,
   MessageSquare,
+  Film,
+  Image as ImageIcon,
+  Pencil,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -34,6 +40,7 @@ import {
   AgencyProfilePicker,
   type AgencyAccountProfile,
 } from "@/components/agency/AgencyProfilePicker";
+import { EditAgencyProfileModal } from "@/components/agency/EditAgencyProfileModal";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import {
   readSharedContent,
@@ -68,6 +75,8 @@ interface FeedbackNote {
   annotation_count?: number;
   lines?: AnnotationLine[];
   texts?: AnnotationText[];
+  stage_width?: number;
+  stage_height?: number;
   author_name?: string;
   created_at: string;
 }
@@ -101,6 +110,7 @@ const DEFAULT_CLIENTS: ClientWorkspace[] = [
 ];
 
 export function AgencyDashboardClient() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [agencyId, setAgencyId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | undefined>(
@@ -133,6 +143,24 @@ export function AgencyDashboardClient() {
   const [reuploadingId, setReuploadingId] = useState<string | null>(null);
   const [selectedContentDetail, setSelectedContentDetail] =
     useState<SharedContentItem | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [editingProfile, setEditingProfile] =
+    useState<AgencyAccountProfile | null>(null);
+
+  function handleSaveEditedProfile(updated: AgencyAccountProfile) {
+    const next = profiles.map((p) =>
+      p.user_id === updated.user_id ? updated : p
+    );
+    setProfiles(next);
+    if (activeProfile?.user_id === updated.user_id) {
+      setActiveProfile(updated);
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
+      } catch {}
+    }
+  }
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -236,17 +264,27 @@ export function AgencyDashboardClient() {
     }
   }, []);
 
+  const { refetch: refetchDashboard } = useQuery({
+    queryKey: ["agency-dashboard"],
+    queryFn: async () => {
+      await loadDashboard();
+      return true;
+    },
+    staleTime: 30_000,
+  });
+
   useEffect(() => {
-    void loadDashboard();
     return subscribeSharedSync(() => {
       if (!agencyId) {
         setContent(readSharedContent<SharedContentItem>([]));
         setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
+      } else {
+        void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
       }
     });
-  }, [loadDashboard, agencyId]);
+  }, [agencyId, queryClient]);
 
-  async function handleSignOut() {
+  async function confirmSignOutAction() {
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(PROFILE_STORAGE_KEY);
     }
@@ -254,6 +292,7 @@ export function AgencyDashboardClient() {
       const supabase = createClient();
       await supabase.auth.signOut();
     } catch {}
+    setConfirmSignOut(false);
     setActiveProfile(null);
     setProfileMenuOpen(false);
   }
@@ -391,8 +430,18 @@ export function AgencyDashboardClient() {
           reader.readAsDataURL(payload.file!);
         });
       }
+      const objectUrl =
+        !mediaUrl && typeof URL !== "undefined"
+          ? URL.createObjectURL(payload.file)
+          : undefined;
+
+      const uniqueId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? `content-${crypto.randomUUID()}`
+          : `content-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
       const localItem: SharedContentItem = {
-        id: `content-${Date.now()}`,
+        id: uniqueId,
         client_id: payload.clientId,
         title: payload.title,
         caption: payload.caption || null,
@@ -404,14 +453,12 @@ export function AgencyDashboardClient() {
         created_at: now,
         updated_at: now,
         media_type: mediaType,
-        media_url: mediaUrl,
+        media_url: mediaUrl ?? objectUrl,
         version_number: 1,
       };
-      setContent((prev) => {
-        const next = [localItem, ...prev];
-        writeSharedContent(next);
-        return next;
-      });
+      const next = [localItem, ...content];
+      setContent(next);
+      writeSharedContent(next);
       return;
     }
     const { media_path, media_type } = await uploadFileToStorage(
@@ -492,21 +539,36 @@ export function AgencyDashboardClient() {
     setErrorMsg(null);
     try {
       if (!agencyId) {
-        setContent((prev) => {
-          const next = prev.map((c) =>
-            c.id === item.id
-              ? {
-                  ...c,
-                  status: "resubmitted" as const,
-                  version_number: (c.version_number ?? 1) + 1,
-                  previous_feedback: c.last_feedback || c.previous_feedback,
-                  updated_at: new Date().toISOString(),
-                }
-              : c
-          );
-          writeSharedContent(next);
-          return next;
-        });
+        const mediaType: "video" | "image" = file.type.startsWith("video/")
+          ? "video"
+          : "image";
+        let mediaUrl: string | undefined;
+        if (file.size <= 2 * 1024 * 1024) {
+          mediaUrl = await new Promise<string | undefined>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve(typeof reader.result === "string" ? reader.result : undefined);
+            reader.onerror = () => resolve(undefined);
+            reader.readAsDataURL(file);
+          });
+        } else if (typeof URL !== "undefined") {
+          mediaUrl = URL.createObjectURL(file);
+        }
+        const next = content.map((c) =>
+          c.id === item.id
+            ? {
+                ...c,
+                status: "resubmitted" as const,
+                media_type: mediaType,
+                media_url: mediaUrl ?? c.media_url,
+                version_number: (c.version_number ?? 1) + 1,
+                previous_feedback: c.last_feedback || c.previous_feedback,
+                updated_at: new Date().toISOString(),
+              }
+            : c
+        );
+        setContent(next);
+        writeSharedContent(next);
         return;
       }
       const { media_path, media_type } = await uploadFileToStorage(
@@ -557,32 +619,41 @@ export function AgencyDashboardClient() {
   // 2. Netflix-Style Agency Profile Picker (no Google OAuth required)
   if (!activeProfile && profiles.length > 0) {
     return (
-      <AgencyProfilePicker
-        profiles={profiles}
-        currentUserId={currentUserId}
-        onSelectProfile={(prof) => {
-          setActiveProfile(prof);
-          if (typeof window !== "undefined") {
-            window.sessionStorage.setItem(PROFILE_STORAGE_KEY, prof.user_id);
-          }
-        }}
-        onAddProfile={(name, role) => {
-          const created: AgencyAccountProfile = {
-            user_id: `agency-${Date.now()}`,
-            role,
-            full_name: name,
-            email: `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vouchly.local`,
-            avatar_url: null,
-          };
-          const next = [...profiles, created];
-          setProfiles(next);
-          setActiveProfile(created);
-          if (typeof window !== "undefined") {
-            window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
-            window.sessionStorage.setItem(PROFILE_STORAGE_KEY, created.user_id);
-          }
-        }}
-      />
+      <>
+        <AgencyProfilePicker
+          profiles={profiles}
+          currentUserId={currentUserId}
+          onSelectProfile={(prof) => {
+            setActiveProfile(prof);
+            if (typeof window !== "undefined") {
+              window.sessionStorage.setItem(PROFILE_STORAGE_KEY, prof.user_id);
+            }
+          }}
+          onAddProfile={(name, role) => {
+            const created: AgencyAccountProfile = {
+              user_id: `agency-${Date.now()}`,
+              role,
+              full_name: name,
+              email: `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vouchly.local`,
+              avatar_url: null,
+            };
+            const next = [...profiles, created];
+            setProfiles(next);
+            setActiveProfile(created);
+            if (typeof window !== "undefined") {
+              window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
+              window.sessionStorage.setItem(PROFILE_STORAGE_KEY, created.user_id);
+            }
+          }}
+          onEditProfile={(prof) => setEditingProfile(prof)}
+        />
+        <EditAgencyProfileModal
+          open={Boolean(editingProfile)}
+          profile={editingProfile}
+          onClose={() => setEditingProfile(null)}
+          onSave={handleSaveEditedProfile}
+        />
+      </>
     );
   }
 
@@ -609,7 +680,7 @@ export function AgencyDashboardClient() {
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-2 shrink-0">
                 <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/25">
-                  <Sparkles className="h-4 w-4" />
+                  <Sparkle weight="duotone" className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-bold tracking-tight text-zinc-50">
                   Vouchly
@@ -682,8 +753,17 @@ export function AgencyDashboardClient() {
                   onClick={() => setProfileMenuOpen((v) => !v)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-300">
-                    {activeDisplayName.slice(0, 2).toUpperCase()}
+                  <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-300">
+                    {activeProfile?.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activeProfile.avatar_url}
+                        alt={activeDisplayName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      activeDisplayName.slice(0, 2).toUpperCase()
+                    )}
                   </span>
                   <span className="hidden sm:inline max-w-[96px] truncate">
                     {activeDisplayName}
@@ -693,6 +773,17 @@ export function AgencyDashboardClient() {
 
                 {profileMenuOpen && (
                   <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-2xl text-xs z-50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setEditingProfile(activeProfile);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Edit Profile</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -708,7 +799,7 @@ export function AgencyDashboardClient() {
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        void loadDashboard();
+                        void refetchDashboard();
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
                     >
@@ -720,7 +811,7 @@ export function AgencyDashboardClient() {
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        setShowSignOutConfirm(true);
+                        setConfirmSignOut(true);
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
                     >
@@ -733,8 +824,8 @@ export function AgencyDashboardClient() {
             </div>
           </div>
 
-          {/* Mobile Horizontal Scrollable Nav Row */}
-          <nav className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 no-scrollbar">
+          {/* Mobile Horizontal Scrollable Nav Row (scrollbar hidden) */}
+          <nav className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -762,10 +853,29 @@ export function AgencyDashboardClient() {
       </header>
 
       {/* ── Main Content ── */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 pt-4 pb-20 sm:py-6 sm:pb-10 space-y-4 sm:space-y-6">
         {errorMsg && (
           <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
             {errorMsg}
+          </div>
+        )}
+
+        {/* Mobile Client Workspace Filter */}
+        {clients.length > 0 && (
+          <div className="sm:hidden">
+            <select
+              value={selectedClientFilter}
+              onChange={(e) => setSelectedClientFilter(e.target.value)}
+              aria-label="Filter by client workspace"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none"
+            >
+              <option value="all">All Clients ({clients.length})</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
@@ -778,7 +888,7 @@ export function AgencyDashboardClient() {
           >
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Pending</span>
-              <Clock className="h-4 w-4 text-amber-400" />
+              <ClockCountdown weight="duotone" className="h-4 w-4 text-amber-400" />
             </div>
             <p className="mt-2 text-xl sm:text-2xl font-bold">{pendingCount}</p>
           </button>
@@ -789,7 +899,7 @@ export function AgencyDashboardClient() {
           >
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Approved</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <CheckCircle weight="duotone" className="h-4 w-4 text-emerald-400" />
             </div>
             <p className="mt-2 text-xl sm:text-2xl font-bold">{approvedCount}</p>
           </button>
@@ -800,7 +910,7 @@ export function AgencyDashboardClient() {
           >
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Changes</span>
-              <AlertCircle className="h-4 w-4 text-red-400" />
+              <WarningCircle weight="duotone" className="h-4 w-4 text-red-400" />
             </div>
             <p className="mt-2 text-xl sm:text-2xl font-bold">{changesCount}</p>
           </button>
@@ -811,7 +921,7 @@ export function AgencyDashboardClient() {
           >
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Clients</span>
-              <Users className="h-4 w-4 text-sky-400" />
+              <UsersThree weight="duotone" className="h-4 w-4 text-sky-400" />
             </div>
             <p className="mt-2 text-xl sm:text-2xl font-bold">{clients.length}</p>
           </button>
@@ -846,13 +956,13 @@ export function AgencyDashboardClient() {
               </button>
             </form>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {clients.map((client) => {
                 const inviteLink = inviteLinks[client.id];
                 return (
                   <div
                     key={client.id}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3"
+                    className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-5 space-y-3"
                   >
                     <div>
                       <p className="font-semibold text-zinc-100">{client.name}</p>
@@ -928,37 +1038,58 @@ export function AgencyDashboardClient() {
             </button>
           </section>
         ) : (
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredContent.map((item) => {
               const client = clients.find((c) => c.id === item.client_id);
               const feedbackList = feedbackByContentId[item.id];
+              const isVideo =
+                item.media_type === "video" ||
+                item.platform.toLowerCase() === "tiktok" ||
+                item.platform.toLowerCase() === "youtube";
               return (
                 <article
                   key={item.id}
-                  className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
+                  onClick={() => {
+                    setSelectedContentDetail(item);
+                    if (agencyId) void handleLoadFeedback(item.id);
+                  }}
+                  className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="rounded-lg bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
-                        {item.platform}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-lg bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+                          {item.platform}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 py-0.5 text-[10px] text-zinc-400">
+                          {isVideo ? (
+                            <Film className="h-3 w-3 text-amber-400/80" />
+                          ) : (
+                            <ImageIcon className="h-3 w-3 text-sky-400/80" />
+                          )}
+                          <span>{isVideo ? "Video" : "Photo"}</span>
+                        </span>
+                      </div>
                       <StatusBadge status={item.status} />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-zinc-100">
+                      <h3 className="font-semibold text-zinc-100 leading-snug">
                         {item.title}
                       </h3>
                       {item.caption && (
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
+                        <p className="mt-1 line-clamp-2 text-xs text-zinc-400 leading-relaxed">
                           {item.caption}
                         </p>
                       )}
                     </div>
 
                     {item.status === "changes_requested" && (
-                      <div className="space-y-2 pt-1">
+                      <div
+                        className="space-y-2.5 pt-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {((feedbackList && feedbackList.length > 0) || item.last_feedback) && (
-                          <div className="space-y-1.5 rounded-xl border border-red-500/25 bg-red-500/5 p-2.5 text-[11px] text-zinc-200">
+                          <div className="space-y-1.5 rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-[11px] text-zinc-200">
                             <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-red-300">
                               <span>Client Feedback</span>
                               {feedbackList?.[0]?.annotation_count ? (
@@ -969,12 +1100,12 @@ export function AgencyDashboardClient() {
                             </div>
                             {feedbackList && feedbackList.length > 0 ? (
                               feedbackList.slice(0, 3).map((fb) => (
-                                <p key={fb.id} className="text-zinc-300">
+                                <p key={fb.id} className="text-zinc-300 leading-relaxed">
                                   • {fb.comment}
                                 </p>
                               ))
                             ) : (
-                              <p className="text-zinc-300">• {item.last_feedback}</p>
+                              <p className="text-zinc-300 leading-relaxed">• {item.last_feedback}</p>
                             )}
                           </div>
                         )}
@@ -986,12 +1117,12 @@ export function AgencyDashboardClient() {
                               setSelectedContentDetail(item);
                               if (agencyId) void handleLoadFeedback(item.id);
                             }}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
                           >
                             <MessageSquare className="h-3 w-3" />
                             <span>View Details</span>
                           </button>
-                          <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer">
+                          <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer">
                             {reuploadingId === item.id ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
@@ -1082,33 +1213,39 @@ export function AgencyDashboardClient() {
 
               {/* Media Preview + Client Annotations Overlay */}
               {detail.media_url && (
-                <div className="relative mx-auto overflow-hidden rounded-xl border border-zinc-800 bg-black flex items-center justify-center max-h-72">
-                  {detail.media_type === "video" ? (
-                    <video
-                      src={detail.media_url}
-                      poster={detail.poster_url}
-                      controls
-                      className="max-h-72 w-auto object-contain"
-                    />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={detail.media_url}
-                      alt={detail.title}
-                      className="max-h-72 w-auto object-contain"
-                    />
-                  )}
+                <div className="flex justify-center rounded-xl border border-zinc-800 bg-black overflow-hidden">
+                  <div className="relative inline-block max-h-80">
+                    {detail.media_type === "video" ? (
+                      <video
+                        src={detail.media_url}
+                        poster={detail.poster_url}
+                        controls
+                        className="max-h-80 w-auto object-contain block"
+                      />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={detail.media_url}
+                        alt={detail.title}
+                        className="max-h-80 w-auto object-contain block"
+                      />
+                    )}
 
-                  {(detailLines.length > 0 || detailTexts.length > 0) && (
-                    <PreviewAnnotationCanvas
-                      activeTool={null}
-                      color="#f59e0b"
-                      lines={detailLines}
-                      texts={detailTexts}
-                      onLinesChange={() => {}}
-                      onTextsChange={() => {}}
-                    />
-                  )}
+                    {(detailLines.length > 0 || detailTexts.length > 0) && (
+                      <div className="pointer-events-none absolute inset-0 z-20">
+                        <PreviewAnnotationCanvas
+                          activeTool={null}
+                          color="#f59e0b"
+                          lines={detailLines}
+                          texts={detailTexts}
+                          sourceWidth={latestWithMarks?.stage_width}
+                          sourceHeight={latestWithMarks?.stage_height}
+                          onLinesChange={() => {}}
+                          onTextsChange={() => {}}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1197,39 +1334,48 @@ export function AgencyDashboardClient() {
           </div>
         );
       })()}
-      {showSignOutConfirm && (
+      <EditAgencyProfileModal
+        open={Boolean(editingProfile)}
+        profile={editingProfile}
+        onClose={() => setEditingProfile(null)}
+        onSave={handleSaveEditedProfile}
+      />
+
+      {/* ── Sign Out Confirmation Modal (Matches Client UI/UX) ── */}
+      {confirmSignOut && (
         <div
-          onClick={() => setShowSignOutConfirm(false)}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setConfirmSignOut(false)}
         >
           <div
+            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl"
           >
-            <div className="flex items-center gap-3 text-red-400">
+            <div className="flex items-center gap-2.5 text-red-400">
               <LogOut className="h-5 w-5" />
-              <h2 className="text-base font-semibold text-zinc-50">
+              <h3 className="text-base font-semibold text-zinc-50">
                 Sign Out?
-              </h2>
+              </h3>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-              Are you sure you want to sign out of your agency workspace?
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Are you sure you want to sign out of{" "}
+              <span className="font-semibold text-zinc-200">
+                {activeProfile?.email || activeDisplayName}
+              </span>
+              ? You&apos;ll return to the agency profile picker.
             </p>
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setShowSignOutConfirm(false)}
-                className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800 cursor-pointer"
+                onClick={() => setConfirmSignOut(false)}
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setShowSignOutConfirm(false);
-                  void handleSignOut();
-                }}
-                className="rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-400 cursor-pointer"
+                onClick={() => void confirmSignOutAction()}
+                className="rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white hover:bg-red-400 cursor-pointer"
               >
                 Sign Out
               </button>
