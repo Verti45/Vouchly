@@ -37,6 +37,12 @@ import { createClient } from "@/lib/supabase/client";
 import type { ContentItem } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
+import {
+  readSharedContent,
+  writeSharedContent,
+  appendSharedFeedback,
+  subscribeSharedSync,
+} from "@/lib/vouchlySync";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -261,6 +267,13 @@ export function ClientFeedClient() {
   const currentItem = pendingItems[0] ?? null;
 
   useEffect(() => {
+    setItems(readSharedContent(INITIAL_FEED_ITEMS));
+    return subscribeSharedSync(() => {
+      setItems(readSharedContent(INITIAL_FEED_ITEMS));
+    });
+  }, []);
+
+  useEffect(() => {
     setShowPrevFeedback(false);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
@@ -368,11 +381,13 @@ export function ClientFeedClient() {
     const prevStatus = confirmApproveItem.status;
     const targetId = confirmApproveItem.id;
     const targetTitle = confirmApproveItem.title;
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === targetId ? { ...item, status: "approved" } : item
-      )
-    );
+    setItems((prev) => {
+      const next = prev.map((item) =>
+        item.id === targetId ? { ...item, status: "approved" as const } : item
+      );
+      writeSharedContent(next);
+      return next;
+    });
     setActivity((prev) => [
       {
         id: `act-${Date.now()}`,
@@ -403,19 +418,31 @@ export function ClientFeedClient() {
     const noteSummary =
       payload.comment ||
       (totalMarks > 0 ? `${totalMarks} annotation(s)` : undefined);
-    setItems((prev) =>
-      prev.map((item) =>
+    setItems((prev) => {
+      const next = prev.map((item) =>
         item.id === target.id
           ? {
               ...item,
-              status: "changes_requested",
+              status: "changes_requested" as const,
               last_feedback: noteSummary
                 ? `v${item.version_number} feedback: ${noteSummary}`
                 : item.last_feedback,
             }
           : item
-      )
-    );
+      );
+      writeSharedContent(next);
+      return next;
+    });
+    appendSharedFeedback(target.id, {
+      id: `fb-${Date.now()}`,
+      content_id: target.id,
+      comment: noteSummary || "Changes requested",
+      annotation_count: totalMarks,
+      lines: payload.lines,
+      texts: payload.texts,
+      author_name: userProfile.name,
+      created_at: new Date().toISOString(),
+    });
     setActivity((prev) => [
       {
         id: `act-${Date.now()}`,

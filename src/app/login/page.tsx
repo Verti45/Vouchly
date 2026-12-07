@@ -1,13 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Sparkles, Loader2, ArrowLeft } from "lucide-react";
+import { Sparkles, Loader2, ArrowLeft, ShieldCheck } from "lucide-react";
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next") ?? "/agency";
+  const safeNext =
+    nextParam.startsWith("/") && !nextParam.startsWith("//")
+      ? nextParam
+      : "/agency";
+  const urlError = searchParams.get("error");
+
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    urlError === "auth_failed"
+      ? "Google sign-in could not be completed. Please try again."
+      : urlError === "missing_code"
+        ? "Sign-in session expired. Please try again."
+        : null
+  );
 
   async function handleGoogleLogin() {
     setLoading(true);
@@ -18,7 +33,7 @@ export default function LoginPage() {
       const { error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
         },
       });
 
@@ -33,18 +48,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-16">
-      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-8 shadow-2xl">
-        <div className="space-y-2 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4 py-12">
+      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-7 sm:p-8 shadow-2xl">
+        <div className="space-y-2.5 text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs font-medium text-amber-400">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>SwipeApprove</span>
+            <span>Vouchly</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
             Welcome back
           </h1>
-          <p className="text-sm text-zinc-400">
-            Sign in with Google to access your agency or client workspace.
+          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+            Sign in with your Google account to manage client workspaces,
+            upload content, or review approvals.
           </p>
         </div>
 
@@ -58,7 +74,7 @@ export default function LoginPage() {
           type="button"
           onClick={handleGoogleLogin}
           disabled={loading}
-          className="flex w-full items-center justify-center gap-3 rounded-xl bg-zinc-50 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-3 rounded-xl bg-zinc-50 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-[0.99] cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -73,10 +89,21 @@ export default function LoginPage() {
           <span>{loading ? "Redirecting to Google..." : "Continue with Google"}</span>
         </button>
 
-        <div className="text-center">
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/80" />
+          <span>Client Workspace Sign-In via Google OAuth</span>
+        </div>
+
+        <div className="border-t border-zinc-800/80 pt-4 flex flex-col gap-2.5 text-center">
+          <Link
+            href="/agency"
+            className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+          >
+            Open Agency Workspace
+          </Link>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 transition hover:text-zinc-200"
+            className="inline-flex items-center justify-center gap-1.5 text-xs text-zinc-400 transition hover:text-zinc-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to home</span>
@@ -84,5 +111,19 @@ export default function LoginPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400 text-xs">
+          Loading sign-in...
+        </main>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

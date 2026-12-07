@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import {
-  LayoutDashboard,
   Upload,
   Users,
   Clock,
@@ -11,15 +10,50 @@ import {
   AlertCircle,
   Plus,
   Calendar,
+  Loader2,
+  Mail,
+  Copy,
+  Check,
+  RefreshCw,
+  Sparkles,
+  ChevronDown,
+  UserCheck,
+  LogOut,
+  X,
+  MessageSquare,
 } from "lucide-react";
 import type {
   ClientWorkspace,
   ContentItem,
-  ContentStatus,
   SocialPlatform,
 } from "@/types/database";
+import { createClient } from "@/lib/supabase/client";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadContentModal } from "@/components/agency/UploadContentModal";
+import {
+  AgencyProfilePicker,
+  type AgencyAccountProfile,
+} from "@/components/agency/AgencyProfilePicker";
+import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
+import {
+  readSharedContent,
+  writeSharedContent,
+  readSharedFeedback,
+  subscribeSharedSync,
+  type SharedContentItem,
+} from "@/lib/vouchlySync";
+import type {
+  AnnotationLine,
+  AnnotationText,
+} from "@/components/client/PreviewAnnotationCanvas";
+
+const PreviewAnnotationCanvas = dynamic(
+  () =>
+    import("@/components/client/PreviewAnnotationCanvas").then(
+      (mod) => mod.PreviewAnnotationCanvas
+    ),
+  { ssr: false }
+);
 
 type DashboardTab =
   | "overview"
@@ -28,7 +62,35 @@ type DashboardTab =
   | "changes_requested"
   | "clients";
 
-const INITIAL_CLIENTS: ClientWorkspace[] = [
+interface FeedbackNote {
+  id: string;
+  comment: string;
+  annotation_count?: number;
+  lines?: AnnotationLine[];
+  texts?: AnnotationText[];
+  author_name?: string;
+  created_at: string;
+}
+
+const PROFILE_STORAGE_KEY = "vouchly_active_agency_profile_id";
+const LOCAL_PROFILES_KEY = "vouchly_local_agency_profiles";
+const DEFAULT_AGENCY_PROFILES: AgencyAccountProfile[] = [
+  {
+    user_id: "agency-owner",
+    role: "owner",
+    full_name: "Agency Owner",
+    email: "owner@vouchly.local",
+    avatar_url: null,
+  },
+  {
+    user_id: "agency-producer",
+    role: "admin",
+    full_name: "Content Producer",
+    email: "producer@vouchly.local",
+    avatar_url: null,
+  },
+];
+const DEFAULT_CLIENTS: ClientWorkspace[] = [
   {
     id: "client-1",
     agency_id: "agency-1",
@@ -40,43 +102,269 @@ const INITIAL_CLIENTS: ClientWorkspace[] = [
 
 export function AgencyDashboardClient() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
-  const [clients, setClients] = useState<ClientWorkspace[]>(INITIAL_CLIENTS);
-  const [content, setContent] = useState<ContentItem[]>([]);
+  const [agencyId, setAgencyId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | undefined>(
+    undefined
+  );
+  const [profiles, setProfiles] = useState<AgencyAccountProfile[]>([]);
+  const [activeProfile, setActiveProfile] =
+    useState<AgencyAccountProfile | null>(null);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const [clients, setClients] = useState<ClientWorkspace[]>([]);
+  const [selectedClientFilter, setSelectedClientFilter] = useState<string>("all");
+  const [content, setContent] = useState<SharedContentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const [uploadOpen, setUploadOpen] = useState(false);
   const [newClientName, setNewClientName] = useState("");
+  const [creatingClient, setCreatingClient] = useState(false);
 
-  const pendingCount = content.filter((c) => c.status === "pending").length;
-  const approvedCount = content.filter((c) => c.status === "approved").length;
-  const changesCount = content.filter(
+  const [inviteEmails, setInviteEmails] = useState<Record<string, string>>({});
+  const [invitingClientId, setInvitingClientId] = useState<string | null>(null);
+  const [inviteLinks, setInviteLinks] = useState<Record<string, string>>({});
+  const [copiedClientId, setCopiedClientId] = useState<string | null>(null);
+
+  const [feedbackByContentId, setFeedbackByContentId] = useState<
+    Record<string, FeedbackNote[]>
+  >({});
+  const [reuploadingId, setReuploadingId] = useState<string | null>(null);
+  const [selectedContentDetail, setSelectedContentDetail] =
+    useState<SharedContentItem | null>(null);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      let localProfiles: AgencyAccountProfile[] = DEFAULT_AGENCY_PROFILES;
+      if (typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem(LOCAL_PROFILES_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              localProfiles = parsed;
+            }
+          }
+        } catch {}
+      }
+
+      // Check client-side Supabase session first so unauthenticated agency mode doesn't trigger 401 console errors
+      let hasSession = false;
+      try {
+        const supabase = createClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        hasSession = Boolean(sessionData?.session);
+      } catch {}
+
+      const meRes = hasSession ? await fetch("/api/me") : null;
+      if (!meRes || !meRes.ok) {
+        // Agency works seamlessly without Google OAuth using local profiles & shared sync
+        setProfiles(localProfiles);
+        setClients((prev) => (prev.length > 0 ? prev : DEFAULT_CLIENTS));
+        setContent(readSharedContent<SharedContentItem>([]));
+        setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
+        if (typeof window !== "undefined") {
+          const savedId = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
+          if (savedId) {
+            const matched = localProfiles.find((p) => p.user_id === savedId);
+            if (matched) setActiveProfile(matched);
+          }
+        }
+        setLoading(false);
+        return;
+      }
+
+      const [clientsRes, contentRes] = await Promise.all([
+        fetch("/api/clients"),
+        fetch("/api/content"),
+      ]);
+
+      const meJson = await meRes.json();
+      const uid = meJson.profile?.id as string | undefined;
+      setCurrentUserId(uid);
+      const firstAgency = meJson.agency_memberships?.[0]?.agency_id ?? null;
+      setAgencyId(firstAgency);
+
+      const loadedProfiles: AgencyAccountProfile[] =
+        Array.isArray(meJson.agency_profiles) &&
+        meJson.agency_profiles.length > 0
+          ? meJson.agency_profiles
+          : meJson.profile
+            ? [
+                {
+                  user_id: meJson.profile.id,
+                  role: meJson.agency_memberships?.[0]?.role ?? "owner",
+                  full_name: meJson.profile.full_name ?? null,
+                  email: meJson.profile.email ?? "",
+                  avatar_url: meJson.profile.avatar_url ?? null,
+                },
+              ]
+            : localProfiles;
+
+      setProfiles(loadedProfiles);
+
+      if (typeof window !== "undefined" && loadedProfiles.length > 0) {
+        const savedId = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
+        if (savedId) {
+          const matched = loadedProfiles.find((p) => p.user_id === savedId);
+          if (matched) setActiveProfile(matched);
+        }
+      }
+
+      if (clientsRes.ok) {
+        const clientsJson = await clientsRes.json();
+        setClients(
+          (clientsJson.clients ?? []).map((c: ClientWorkspace) => ({
+            ...c,
+            slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          }))
+        );
+      }
+
+      if (contentRes.ok) {
+        const contentJson = await contentRes.json();
+        setContent(contentJson.content ?? []);
+      }
+    } catch {
+      setProfiles(DEFAULT_AGENCY_PROFILES);
+      setClients((prev) => (prev.length > 0 ? prev : DEFAULT_CLIENTS));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+    return subscribeSharedSync(() => {
+      if (!agencyId) {
+        setContent(readSharedContent<SharedContentItem>([]));
+        setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
+      }
+    });
+  }, [loadDashboard, agencyId]);
+
+  async function handleSignOut() {
+    if (typeof window !== "undefined") {
+      window.sessionStorage.removeItem(PROFILE_STORAGE_KEY);
+    }
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+    } catch {}
+    setActiveProfile(null);
+    setProfileMenuOpen(false);
+  }
+
+  const scopedContent = useMemo(() => {
+    if (selectedClientFilter === "all") return content;
+    return content.filter((c) => c.client_id === selectedClientFilter);
+  }, [content, selectedClientFilter]);
+
+  const pendingItems = scopedContent.filter(
+    (c) => c.status === "pending" || c.status === "resubmitted"
+  );
+  const approvedItems = scopedContent.filter((c) => c.status === "approved");
+  const changesItems = scopedContent.filter(
     (c) => c.status === "changes_requested"
-  ).length;
+  );
+
+  const pendingCount = pendingItems.length;
+  const approvedCount = approvedItems.length;
+  const changesCount = changesItems.length;
 
   const filteredContent =
     activeTab === "overview"
-      ? content
-      : activeTab === "clients"
-        ? []
-        : content.filter((c) => c.status === (activeTab as ContentStatus));
+      ? scopedContent
+      : activeTab === "pending"
+        ? pendingItems
+        : activeTab === "approved"
+          ? approvedItems
+          : activeTab === "changes_requested"
+            ? changesItems
+            : [];
 
-  function handleAddClient(e: React.FormEvent) {
+  async function uploadFileToStorage(clientId: string, file: File) {
+    const urlRes = await fetch("/api/media/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: clientId,
+        filename: file.name,
+        content_type: file.type || "image/png",
+      }),
+    });
+    const urlJson = await urlRes.json();
+    if (!urlRes.ok) {
+      throw new Error(urlJson.error || "Failed to get upload URL");
+    }
+
+    const putRes = await fetch(urlJson.signed_url, {
+      method: "PUT",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+    });
+    if (!putRes.ok) {
+      throw new Error("Failed to upload media file to storage");
+    }
+
+    return {
+      media_path: urlJson.media_path as string,
+      media_type: file.type || "image/png",
+    };
+  }
+
+  async function createClientWorkspace(name: string): Promise<ClientWorkspace | null> {
+    if (!agencyId) {
+      const localClient: ClientWorkspace = {
+        id: `client-${Date.now()}`,
+        agency_id: "agency-1",
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        created_at: new Date().toISOString(),
+      };
+      setClients((prev) => [localClient, ...prev]);
+      return localClient;
+    }
+    const res = await fetch("/api/clients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agency_id: agencyId, name }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.error || "Failed to create client workspace");
+    }
+    const created: ClientWorkspace = {
+      ...json.client,
+      slug:
+        json.client.slug ??
+        json.client.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    };
+    setClients((prev) => [created, ...prev]);
+    return created;
+  }
+
+  async function handleAddClient(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = newClientName.trim();
     if (!trimmed) return;
-    const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    setClients((prev) => [
-      {
-        id: `client-${Date.now()}`,
-        agency_id: "agency-1",
-        name: trimmed,
-        slug,
-        created_at: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
-    setNewClientName("");
+    setCreatingClient(true);
+    setErrorMsg(null);
+    try {
+      await createClientWorkspace(trimmed);
+      setNewClientName("");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to create client."
+      );
+    } finally {
+      setCreatingClient(false);
+    }
   }
 
-  function handleUploadSubmit(payload: {
+  async function handleUploadSubmit(payload: {
     clientId: string;
     title: string;
     caption: string;
@@ -84,116 +372,450 @@ export function AgencyDashboardClient() {
     plannedPostDate: string;
     file: File | null;
   }) {
-    const now = new Date().toISOString();
-    const newItem: ContentItem = {
-      id: `content-${Date.now()}`,
-      client_id: payload.clientId,
-      title: payload.title,
-      caption: payload.caption || null,
-      platform: payload.platform,
-      planned_post_date: payload.plannedPostDate || null,
-      status: "pending",
-      current_version_id: `ver-${Date.now()}`,
-      created_by: "agency-user",
-      created_at: now,
-      updated_at: now,
-    };
-    setContent((prev) => [newItem, ...prev]);
+    if (!payload.file) {
+      throw new Error("Please select an image or video file.");
+    }
+    if (!agencyId) {
+      const now = new Date().toISOString();
+      const mediaType: "video" | "image" = payload.file.type.startsWith("video/")
+        ? "video"
+        : "image";
+      let mediaUrl: string | undefined;
+      if (payload.file.size <= 2 * 1024 * 1024) {
+        mediaUrl = await new Promise<string | undefined>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            resolve(typeof reader.result === "string" ? reader.result : undefined);
+          reader.onerror = () => resolve(undefined);
+          reader.readAsDataURL(payload.file!);
+        });
+      }
+      const localItem: SharedContentItem = {
+        id: `content-${Date.now()}`,
+        client_id: payload.clientId,
+        title: payload.title,
+        caption: payload.caption || null,
+        platform: payload.platform,
+        planned_post_date: payload.plannedPostDate || null,
+        status: "pending",
+        current_version_id: `ver-${Date.now()}`,
+        created_by: activeProfile?.user_id ?? "agency-owner",
+        created_at: now,
+        updated_at: now,
+        media_type: mediaType,
+        media_url: mediaUrl,
+        version_number: 1,
+      };
+      setContent((prev) => {
+        const next = [localItem, ...prev];
+        writeSharedContent(next);
+        return next;
+      });
+      return;
+    }
+    const { media_path, media_type } = await uploadFileToStorage(
+      payload.clientId,
+      payload.file
+    );
+
+    const plannedIso = payload.plannedPostDate
+      ? `${payload.plannedPostDate}T12:00:00.000Z`
+      : null;
+
+    const res = await fetch("/api/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: payload.clientId,
+        title: payload.title,
+        caption: payload.caption || null,
+        platform: payload.platform,
+        planned_post_date: plannedIso,
+        media_path,
+        media_type,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      throw new Error(json.error || "Failed to save content item");
+    }
+    setContent((prev) => [json.content, ...prev]);
   }
 
-  const tabs: { id: DashboardTab; label: string }[] = [
+  async function handleInviteClient(clientId: string) {
+    const email = (inviteEmails[clientId] ?? "").trim();
+    if (!email) return;
+    setInvitingClientId(clientId);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/clients/${clientId}/invitations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, role: "approver" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to create invitation");
+      }
+      const token = json.invitation?.token;
+      if (token && typeof window !== "undefined") {
+        setInviteLinks((prev) => ({
+          ...prev,
+          [clientId]: `${window.location.origin}/invite?token=${token}`,
+        }));
+      }
+      setInviteEmails((prev) => ({ ...prev, [clientId]: "" }));
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to invite client."
+      );
+    } finally {
+      setInvitingClientId(null);
+    }
+  }
+
+  async function handleLoadFeedback(contentId: string) {
+    try {
+      const res = await fetch(`/api/content/${contentId}/feedback`);
+      if (!res.ok) return;
+      const json = await res.json();
+      setFeedbackByContentId((prev) => ({
+        ...prev,
+        [contentId]: json.feedback ?? [],
+      }));
+    } catch {}
+  }
+
+  async function handleReuploadRevision(item: SharedContentItem, file: File) {
+    setReuploadingId(item.id);
+    setErrorMsg(null);
+    try {
+      if (!agencyId) {
+        setContent((prev) => {
+          const next = prev.map((c) =>
+            c.id === item.id
+              ? {
+                  ...c,
+                  status: "resubmitted" as const,
+                  version_number: (c.version_number ?? 1) + 1,
+                  previous_feedback: c.last_feedback || c.previous_feedback,
+                  updated_at: new Date().toISOString(),
+                }
+              : c
+          );
+          writeSharedContent(next);
+          return next;
+        });
+        return;
+      }
+      const { media_path, media_type } = await uploadFileToStorage(
+        item.client_id,
+        file
+      );
+      const res = await fetch(`/api/content/${item.id}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ media_path, media_type }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to upload revision");
+      }
+      setContent((prev) =>
+        prev.map((c) =>
+          c.id === item.id
+            ? {
+                ...c,
+                status: "resubmitted",
+                current_version_id: json.version?.id ?? c.current_version_id,
+              }
+            : c
+        )
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to upload revision."
+      );
+    } finally {
+      setReuploadingId(null);
+    }
+  }
+
+  // 1. Loading state
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
+        <div className="flex items-center gap-2.5 text-xs">
+          <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+          <span>Loading agency workspace...</span>
+        </div>
+      </main>
+    );
+  }
+
+  // 2. Netflix-Style Agency Profile Picker (no Google OAuth required)
+  if (!activeProfile && profiles.length > 0) {
+    return (
+      <AgencyProfilePicker
+        profiles={profiles}
+        currentUserId={currentUserId}
+        onSelectProfile={(prof) => {
+          setActiveProfile(prof);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.setItem(PROFILE_STORAGE_KEY, prof.user_id);
+          }
+        }}
+        onAddProfile={(name, role) => {
+          const created: AgencyAccountProfile = {
+            user_id: `agency-${Date.now()}`,
+            role,
+            full_name: name,
+            email: `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vouchly.local`,
+            avatar_url: null,
+          };
+          const next = [...profiles, created];
+          setProfiles(next);
+          setActiveProfile(created);
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
+            window.sessionStorage.setItem(PROFILE_STORAGE_KEY, created.user_id);
+          }
+        }}
+      />
+    );
+  }
+
+  const activeDisplayName =
+    activeProfile?.full_name ||
+    activeProfile?.email?.split("@")[0] ||
+    "Agency";
+
+  const tabs: { id: DashboardTab; label: string; count?: number }[] = [
     { id: "overview", label: "Overview" },
-    { id: "pending", label: `Pending (${pendingCount})` },
-    { id: "approved", label: `Approved (${approvedCount})` },
-    { id: "changes_requested", label: `Changes (${changesCount})` },
-    { id: "clients", label: `Clients (${clients.length})` },
+    { id: "pending", label: "Pending", count: pendingCount },
+    { id: "approved", label: "Approved", count: approvedCount },
+    { id: "changes_requested", label: "Changes", count: changesCount },
+    { id: "clients", label: "Clients", count: clients.length },
   ];
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-6 py-8 text-zinc-50">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
-              <LayoutDashboard className="h-5 w-5" />
+    <div className="min-h-screen bg-zinc-950 text-zinc-50 flex flex-col">
+      {/* ── Sticky Responsive Top Navbar ── */}
+      <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950/90 backdrop-blur-md">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex h-14 items-center justify-between gap-3">
+            {/* Left: Brand + Client Filter */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                  <Sparkles className="h-4 w-4" />
+                </div>
+                <span className="text-sm font-bold tracking-tight text-zinc-50">
+                  Vouchly
+                </span>
+              </div>
+
+              {clients.length > 0 && (
+                <select
+                  value={selectedClientFilter}
+                  onChange={(e) => setSelectedClientFilter(e.target.value)}
+                  aria-label="Filter by client workspace"
+                  className="hidden sm:block max-w-[180px] truncate rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none"
+                >
+                  <option value="all">All Clients ({clients.length})</option>
+                  {clients.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">
-                Agency Dashboard
-              </h1>
-              <p className="text-xs text-zinc-400">
-                Manage client workspaces, upload content, and track approvals.
-              </p>
+
+            {/* Center: Desktop Nav Tabs */}
+            <nav className="hidden md:flex items-center gap-1">
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                      isActive
+                        ? "bg-zinc-800 text-zinc-50"
+                        : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {typeof tab.count === "number" && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                          isActive
+                            ? "bg-zinc-700 text-zinc-100"
+                            : "bg-zinc-900 text-zinc-400"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Right: Upload CTA + Profile Switcher */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setUploadOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload</span>
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-300">
+                    {activeDisplayName.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline max-w-[96px] truncate">
+                    {activeDisplayName}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-2xl text-xs z-50">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setActiveProfile(null);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <UserCheck className="h-3.5 w-3.5 text-amber-400" />
+                      <span>Switch Profile</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        void loadDashboard();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Refresh Data</span>
+                    </button>
+                    <div className="my-1 border-t border-zinc-800" />
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/client"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
-            >
-              Client View
-            </Link>
-            <button
-              type="button"
-              onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>Upload Content</span>
-            </button>
-          </div>
-        </header>
+          {/* Mobile Horizontal Scrollable Nav Row */}
+          <nav className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 no-scrollbar">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                    isActive
+                      ? "bg-zinc-800 text-zinc-50"
+                      : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {typeof tab.count === "number" && (
+                    <span className="rounded-full bg-zinc-900 px-1.5 text-[10px] text-zinc-400">
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </header>
 
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+      {/* ── Main Content ── */}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+        {errorMsg && (
+          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-300">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Compact 2x2 Mobile / 4-col Desktop KPI Grid */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab("pending")}
+            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+          >
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span>Pending Approvals</span>
+              <span>Pending</span>
               <Clock className="h-4 w-4 text-amber-400" />
             </div>
-            <p className="mt-3 text-2xl font-bold">{pendingCount}</p>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <p className="mt-2 text-xl sm:text-2xl font-bold">{pendingCount}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("approved")}
+            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+          >
             <div className="flex items-center justify-between text-xs text-zinc-400">
               <span>Approved</span>
               <CheckCircle2 className="h-4 w-4 text-emerald-400" />
             </div>
-            <p className="mt-3 text-2xl font-bold">{approvedCount}</p>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <p className="mt-2 text-xl sm:text-2xl font-bold">{approvedCount}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("changes_requested")}
+            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+          >
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span>Changes Requested</span>
+              <span>Changes</span>
               <AlertCircle className="h-4 w-4 text-red-400" />
             </div>
-            <p className="mt-3 text-2xl font-bold">{changesCount}</p>
-          </div>
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <p className="mt-2 text-xl sm:text-2xl font-bold">{changesCount}</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("clients")}
+            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+          >
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span>Client Workspaces</span>
+              <span>Clients</span>
               <Users className="h-4 w-4 text-sky-400" />
             </div>
-            <p className="mt-3 text-2xl font-bold">{clients.length}</p>
-          </div>
+            <p className="mt-2 text-xl sm:text-2xl font-bold">{clients.length}</p>
+          </button>
         </section>
 
-        <nav className="flex flex-wrap gap-2 border-b border-zinc-800 pb-3">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition ${
-                activeTab === tab.id
-                  ? "bg-zinc-800 text-zinc-50"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </nav>
-
-        {activeTab === "clients" ? (
+        {activeTab === "approved" ? (
+          <ApprovedCalendar items={approvedItems} />
+        ) : activeTab === "clients" ? (
           <section className="space-y-4">
             <form
               onSubmit={handleAddClient}
@@ -204,43 +826,108 @@ export function AgencyDashboardClient() {
                 value={newClientName}
                 onChange={(e) => setNewClientName(e.target.value)}
                 placeholder="New client workspace name..."
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+                className="flex-1 min-w-[200px] rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400"
+                disabled={creatingClient}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 cursor-pointer disabled:opacity-50"
               >
-                <Plus className="h-3.5 w-3.5" />
+                {creatingClient ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
                 <span>Add Client</span>
               </button>
             </form>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {clients.map((client) => (
-                <div
-                  key={client.id}
-                  className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
-                >
-                  <p className="font-semibold text-zinc-100">{client.name}</p>
-                  <p className="mt-1 text-xs text-zinc-500">/{client.slug}</p>
-                </div>
-              ))}
+              {clients.map((client) => {
+                const inviteLink = inviteLinks[client.id];
+                return (
+                  <div
+                    key={client.id}
+                    className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-zinc-100">{client.name}</p>
+                      <p className="mt-0.5 text-xs text-zinc-500">
+                        /{client.slug}
+                      </p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={inviteEmails[client.id] ?? ""}
+                        onChange={(e) =>
+                          setInviteEmails((prev) => ({
+                            ...prev,
+                            [client.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Invite client email..."
+                        className="flex-1 min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleInviteClient(client.id)}
+                        disabled={invitingClientId === client.id}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer disabled:opacity-50"
+                      >
+                        <Mail className="h-3 w-3" />
+                        <span>Invite</span>
+                      </button>
+                    </div>
+
+                    {inviteLink && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                        <span className="truncate">{inviteLink}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(inviteLink);
+                            setCopiedClientId(client.id);
+                            setTimeout(() => setCopiedClientId(null), 1500);
+                          }}
+                          className="shrink-0 text-emerald-300 hover:text-white cursor-pointer"
+                        >
+                          {copiedClientId === client.id ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </section>
         ) : filteredContent.length === 0 ? (
-          <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 p-12 text-center">
+          <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 p-10 sm:p-12 text-center space-y-3">
             <p className="text-sm font-medium text-zinc-300">
               No content items in this view yet
             </p>
-            <p className="mt-1 text-xs text-zinc-500">
-              Click &ldquo;Upload Content&rdquo; to submit a post for client
-              approval.
+            <p className="text-xs text-zinc-500">
+              Upload your first post to send it for client approval.
             </p>
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Upload Content</span>
+            </button>
           </section>
         ) : (
           <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredContent.map((item) => {
               const client = clients.find((c) => c.id === item.client_id);
+              const feedbackList = feedbackByContentId[item.id];
               return (
                 <article
                   key={item.id}
@@ -263,6 +950,63 @@ export function AgencyDashboardClient() {
                         </p>
                       )}
                     </div>
+
+                    {item.status === "changes_requested" && (
+                      <div className="space-y-2 pt-1">
+                        {((feedbackList && feedbackList.length > 0) || item.last_feedback) && (
+                          <div className="space-y-1.5 rounded-xl border border-red-500/25 bg-red-500/5 p-2.5 text-[11px] text-zinc-200">
+                            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-red-300">
+                              <span>Client Feedback</span>
+                              {feedbackList?.[0]?.annotation_count ? (
+                                <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[9.5px] text-amber-300">
+                                  {feedbackList[0].annotation_count} annotation(s)
+                                </span>
+                              ) : null}
+                            </div>
+                            {feedbackList && feedbackList.length > 0 ? (
+                              feedbackList.slice(0, 3).map((fb) => (
+                                <p key={fb.id} className="text-zinc-300">
+                                  • {fb.comment}
+                                </p>
+                              ))
+                            ) : (
+                              <p className="text-zinc-300">• {item.last_feedback}</p>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="flex items-center flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedContentDetail(item);
+                              if (agencyId) void handleLoadFeedback(item.id);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                          >
+                            <MessageSquare className="h-3 w-3" />
+                            <span>View Details</span>
+                          </button>
+                          <label className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer">
+                            {reuploadingId === item.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Upload className="h-3 w-3" />
+                            )}
+                            <span>Upload Revision</span>
+                            <input
+                              type="file"
+                              accept="image/*,video/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleReuploadRevision(item, f);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-xs text-zinc-500">
@@ -270,7 +1014,7 @@ export function AgencyDashboardClient() {
                     {item.planned_post_date && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {item.planned_post_date}
+                        {item.planned_post_date.slice(0, 10)}
                       </span>
                     )}
                   </div>
@@ -279,14 +1023,176 @@ export function AgencyDashboardClient() {
             })}
           </section>
         )}
-      </div>
+      </main>
 
       <UploadContentModal
         open={uploadOpen}
         clients={clients}
         onClose={() => setUploadOpen(false)}
+        onCreateClient={createClientWorkspace}
         onSubmit={handleUploadSubmit}
       />
-    </main>
+
+      {/* ── Client Feedback & Details Modal ── */}
+      {selectedContentDetail && (() => {
+        const detail = selectedContentDetail;
+        const notes = feedbackByContentId[detail.id] ?? [];
+        const latestWithMarks = notes.find(
+          (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
+        );
+        const detailLines = latestWithMarks?.lines ?? [];
+        const detailTexts = latestWithMarks?.texts ?? [];
+        const clientName =
+          clients.find((c) => c.id === detail.client_id)?.name ?? "Client";
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setSelectedContentDetail(null)}
+          >
+            <div
+              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                      {detail.platform}
+                    </span>
+                    <StatusBadge status={detail.status} />
+                    <span className="text-xs text-zinc-400">· {clientName}</span>
+                  </div>
+                  <h2 className="text-base font-semibold text-zinc-50">
+                    {detail.title}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedContentDetail(null)}
+                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Media Preview + Client Annotations Overlay */}
+              {detail.media_url && (
+                <div className="relative mx-auto overflow-hidden rounded-xl border border-zinc-800 bg-black flex items-center justify-center max-h-72">
+                  {detail.media_type === "video" ? (
+                    <video
+                      src={detail.media_url}
+                      poster={detail.poster_url}
+                      controls
+                      className="max-h-72 w-auto object-contain"
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={detail.media_url}
+                      alt={detail.title}
+                      className="max-h-72 w-auto object-contain"
+                    />
+                  )}
+
+                  {(detailLines.length > 0 || detailTexts.length > 0) && (
+                    <PreviewAnnotationCanvas
+                      activeTool={null}
+                      color="#f59e0b"
+                      lines={detailLines}
+                      texts={detailTexts}
+                      onLinesChange={() => {}}
+                      onTextsChange={() => {}}
+                    />
+                  )}
+                </div>
+              )}
+
+              {detail.caption && (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-xs text-zinc-300">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
+                    Post Caption
+                  </p>
+                  <p className="leading-relaxed whitespace-pre-wrap">{detail.caption}</p>
+                </div>
+              )}
+
+              {/* Client Feedback History */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-red-300">
+                  What the Client Wants ({notes.length || (detail.last_feedback ? 1 : 0)})
+                </p>
+                {notes.length > 0 ? (
+                  <div className="space-y-2">
+                    {notes.map((fb) => (
+                      <div
+                        key={fb.id}
+                        className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                          <span className="font-medium text-zinc-200">
+                            {fb.author_name || "Client Approver"}
+                          </span>
+                          <span>
+                            {new Date(fb.created_at).toLocaleString([], {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                        <p className="text-zinc-200">{fb.comment}</p>
+                        {(fb.annotation_count ?? 0) > 0 && (
+                          <p className="text-[10.5px] text-amber-300">
+                            Includes {fb.annotation_count} visual annotation(s) shown on preview above.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : detail.last_feedback ? (
+                  <div className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-xs text-zinc-200">
+                    {detail.last_feedback}
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500">
+                    No detailed feedback notes recorded yet.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+                <span className="text-xs text-zinc-400">
+                  {detail.planned_post_date
+                    ? `Planned: ${detail.planned_post_date.slice(0, 10)}`
+                    : "No planned date set"}
+                </span>
+                <label className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 cursor-pointer">
+                  {reuploadingId === detail.id ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" />
+                  )}
+                  <span>Upload Revision</span>
+                  <input
+                    type="file"
+                    accept="image/*,video/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        void handleReuploadRevision(detail, f);
+                        setSelectedContentDetail(null);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
   );
 }

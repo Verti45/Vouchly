@@ -23,9 +23,39 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const primaryAgencyId = agencyRes.data?.[0]?.agency_id ?? null;
+  let agencyProfiles: Array<{
+    user_id: string;
+    role: string;
+    full_name: string | null;
+    email: string;
+    avatar_url: string | null;
+  }> = [];
+
+  if (primaryAgencyId) {
+    const { data: teamRows } = await supabase
+      .from("agency_members")
+      .select("user_id, role, profiles(id, full_name, email, avatar_url)")
+      .eq("agency_id", primaryAgencyId);
+
+    if (Array.isArray(teamRows)) {
+      agencyProfiles = teamRows.map((row: Record<string, unknown>) => {
+        const prof = (row.profiles ?? {}) as Record<string, unknown>;
+        return {
+          user_id: String(row.user_id ?? ""),
+          role: String(row.role ?? "member"),
+          full_name: typeof prof.full_name === "string" ? prof.full_name : null,
+          email: typeof prof.email === "string" ? prof.email : "",
+          avatar_url: typeof prof.avatar_url === "string" ? prof.avatar_url : null,
+        };
+      });
+    }
+  }
+
   return NextResponse.json({
     profile: profileRes.data,
     agency_memberships: agencyRes.data ?? [],
     client_memberships: clientRes.data ?? [],
+    agency_profiles: agencyProfiles,
   });
 }
