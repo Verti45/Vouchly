@@ -42,6 +42,7 @@ import {
 } from "@/components/agency/AgencyProfilePicker";
 import { EditAgencyProfileModal } from "@/components/agency/EditAgencyProfileModal";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
+import { VersionHistoryTimeline } from "@/components/agency/VersionHistoryTimeline";
 import {
   readSharedContent,
   writeSharedContent,
@@ -1302,6 +1303,16 @@ export function AgencyDashboardClient() {
                   </p>
                 )}
               </div>
+
+              {/* Version & Approval History Timeline */}
+              <VersionHistoryTimeline
+                contentId={detail.id}
+                currentVersionNumber={detail.version_number ?? 1}
+                status={detail.status}
+                createdAt={detail.created_at}
+                updatedAt={detail.updated_at}
+                previousFeedback={detail.previous_feedback}
+              />
 
               <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
                 <span className="text-xs text-zinc-400">
