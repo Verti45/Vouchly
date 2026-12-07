@@ -1,5 +1,16 @@
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { ClientFeedClient } from "@/components/client/ClientFeedClient";
 
-export default function ClientFeedPage() {
+export default async function ClientFeedPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login?next=/client");
+  }
+
   return <ClientFeedClient />;
 }
