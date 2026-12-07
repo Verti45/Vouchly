@@ -976,8 +976,33 @@ export function ClientFeedClient() {
                   </button>
                 </div>
               </motion.article>
+            ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
+              <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
+                <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+                <p className="mt-3 text-base font-semibold text-zinc-200">
+                  No pending{" "}
+                  {PLATFORM_TABS.find((t) => t.id === platformFilter)?.label ??
+                    platformFilter}{" "}
+                  posts
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                  You still have{" "}
+                  <span className="font-semibold text-amber-300">
+                    {allPendingItems.length}
+                  </span>{" "}
+                  post{allPendingItems.length === 1 ? "" : "s"} waiting in other
+                  channels.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPlatformFilter("all")}
+                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-amber-400 px-5 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-300"
+                >
+                  <span>View All Pending ({allPendingItems.length})</span>
+                </button>
+              </div>
             ) : (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
+              <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                 <p className="mt-3 text-base font-semibold text-zinc-200">
                   You&apos;re all caught up!
@@ -990,9 +1015,10 @@ export function ClientFeedClient() {
                   type="button"
                   onClick={() => {
                     setItems(INITIAL_FEED_ITEMS);
+                    setPlatformFilter("all");
                     clearInlineDraft();
                   }}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
+                  className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-800/80 px-4 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>Reset Demo Feed</span>
