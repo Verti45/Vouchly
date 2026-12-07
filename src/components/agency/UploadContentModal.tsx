@@ -23,11 +23,12 @@ interface UploadContentModalProps {
 
 const PLATFORMS: { value: SocialPlatform; label: string }[] = [
   { value: "instagram", label: "Instagram" },
+  { value: "blog", label: "Blog" },
+  { value: "youtube", label: "YouTube" },
   { value: "tiktok", label: "TikTok" },
   { value: "linkedin", label: "LinkedIn" },
   { value: "facebook", label: "Facebook" },
   { value: "x", label: "X (Twitter)" },
-  { value: "youtube", label: "YouTube" },
 ];
 
 function filenameToTitle(filename: string): string {

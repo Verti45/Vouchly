@@ -19,7 +19,6 @@ import {
   Calendar,
   CheckCircle2,
   Flame,
-  History,
   User,
   LogOut,
   Volume2,
@@ -32,6 +31,10 @@ import {
   MoreHorizontal,
   Play,
   Pause,
+  Menu,
+  ArrowLeft,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
@@ -43,6 +46,10 @@ import {
   appendSharedFeedback,
   subscribeSharedSync,
 } from "@/lib/vouchlySync";
+import {
+  DEFAULT_DEMO_CONTENT,
+  type DemoFeedItem,
+} from "@/lib/demoContent";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -66,38 +73,18 @@ const PreviewAnnotationCanvas = dynamic(
   { ssr: false }
 );
 
-type ClientTab = "feed" | "approved" | "activity" | "profile";
-
-interface ActivityEntry {
-  id: string;
-  title: string;
-  action: "approved" | "changes_requested";
-  note?: string;
-  timestamp: string;
-}
-
-interface DemoFeedItem extends ContentItem {
-  media_type: "video" | "image";
-  media_url: string;
-  poster_url?: string;
-  version_number: number;
-  previous_feedback?: string;
-  last_feedback?: string;
-  brand_name?: string;
-  read_time?: string;
-  blog_excerpt?: string[];
-}
-
+type ClientTab = "feed" | "approved" | "profile";
 type PlatformFilter = "all" | SocialPlatform;
 
-const PLATFORM_TABS: { id: PlatformFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "tiktok", label: "TikTok" },
-  { id: "instagram", label: "Instagram" },
-  { id: "youtube", label: "YouTube" },
-  { id: "linkedin", label: "LinkedIn" },
-  { id: "blog", label: "Blog" },
-];
+const PLATFORM_LABELS: Record<string, string> = {
+  instagram: "Instagram",
+  blog: "Blog",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  linkedin: "LinkedIn",
+  facebook: "Facebook",
+  x: "X",
+};
 
 const INK_COLOR_OPTIONS = [
   { label: "Amber", value: "#f59e0b" },
@@ -108,66 +95,149 @@ const INK_COLOR_OPTIONS = [
 
 const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
   {
-    id: "preview-1",
+    id: "approved-dec-7",
     client_id: "client-1",
-    title: "Summer Glow Serum — Launch Reel",
+    title: "Holiday Gift Guide — Glow Essentials",
     caption:
-      "3-second hook + golden hour motion reel. Ready for your sign-off before Friday's drop!",
-    platform: "tiktok",
-    planned_post_date: "2026-12-06",
-    status: "pending",
-    current_version_id: "ver-1",
+      "Curated skincare gift sets wrapped and ready for the holiday season. Limited stock available online now.",
+    platform: "instagram",
+    planned_post_date: "2026-12-07",
+    status: "approved",
+    current_version_id: "ver-a7",
     created_by: "agency-user",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    media_type: "video",
-    media_url: "/demo/reel-1.mp4",
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
+    brand_name: "glowlab.ph",
   },
   {
-    id: "preview-2",
+    id: "approved-dec-8",
     client_id: "client-1",
     title: "Hydration Carousel — 5 Skincare Tips",
     caption:
-      "Swipeable educational carousel for Instagram. Clean dark-mode product framing.",
+      "Swipeable educational carousel for Instagram. Clean skincare routine tips to lock in glow before winter hits.",
     platform: "instagram",
     planned_post_date: "2026-12-08",
-    status: "pending",
-    current_version_id: "ver-2",
+    status: "approved",
+    current_version_id: "ver-a8",
     created_by: "agency-user",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     media_type: "image",
     media_url:
       "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=900&q=80",
-    version_number: 2,
+    version_number: 1,
+    brand_name: "glowlab.ph",
   },
   {
-    id: "preview-3",
+    id: "approved-dec-9",
     client_id: "client-1",
-    title: "Midnight Runner — Streetwear Drop Teaser",
+    title: "How to Build a 3-Step Evening Barrier Routine",
     caption:
-      "Fast-cut 15s YouTube Short with bass drop transition. Let us know if the pacing feels right.",
-    platform: "youtube",
-    planned_post_date: "2026-12-10",
-    status: "resubmitted",
-    current_version_id: "ver-3",
+      "Editorial blog breakdown on repairing dry skin overnight with ceramides, niacinamide, and gentle cleansers.",
+    platform: "blog",
+    planned_post_date: "2026-12-09",
+    status: "approved",
+    current_version_id: "ver-a9",
     created_by: "agency-user",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    media_type: "video",
-    media_url: "/demo/reel-2.mp4",
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1570194065650-d99fb4b8ccb0?auto=format&fit=crop&w=900&q=80",
+    version_number: 1,
+    brand_name: "glowlab.com/blog",
+    read_time: "5 min read",
+  },
+  {
+    id: "approved-dec-10",
+    client_id: "client-1",
+    title: "Q4 Packaging Refresh — Studio Drop",
+    caption:
+      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette.",
+    platform: "instagram",
+    planned_post_date: "2026-12-10",
+    status: "approved",
+    current_version_id: "ver-a10",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
     version_number: 2,
-    previous_feedback: "v1 feedback: Make the intro hook brighter and speed up the cut at 0:04.",
+    brand_name: "glowlab.ph",
+  },
+  {
+    id: "approved-dec-11",
+    client_id: "client-1",
+    title: "Friday Skin Check — Dewy SPF Drops",
+    caption:
+      "Zero white cast, pure daily radiance. Our new weightless SPF 50 drops are finally back in stock this Friday!",
+    platform: "instagram",
+    planned_post_date: "2026-12-11",
+    status: "approved",
+    current_version_id: "ver-a11",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=900&q=80",
+    version_number: 1,
+    brand_name: "glowlab.ph",
+  },
+  {
+    id: "preview-1",
+    client_id: "client-1",
+    title: "Hydration Carousel — 5 Skincare Tips",
+    caption:
+      "Swipeable educational carousel for Instagram. Clean skincare routine tips to lock in glow before winter hits — tap to see the full caption and links.",
+    platform: "instagram",
+    planned_post_date: "2026-12-12",
+    status: "pending",
+    current_version_id: "ver-1",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=900&q=80",
+    version_number: 1,
+    brand_name: "glowlab.ph",
+  },
+  {
+    id: "preview-2",
+    client_id: "client-1",
+    title: "Q4 Packaging Refresh — Studio Drop",
+    caption:
+      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette. Proud of the team behind this launch!",
+    platform: "instagram",
+    planned_post_date: "2026-12-13",
+    status: "resubmitted",
+    current_version_id: "ver-2",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
+    version_number: 2,
+    brand_name: "glowlab.ph",
+    previous_feedback:
+      "v1 feedback: Brighten the product lighting and shorten the opening line.",
   },
   {
     id: "preview-4",
     client_id: "client-1",
-    title: "Q4 Brand Refresh — Studio Spotlight",
+    title: "Morning Glow Routine — Serum Flatlay",
     caption:
-      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette. Proud of the team behind this launch!",
-    platform: "linkedin",
-    planned_post_date: "2026-12-12",
+      "Three drops of Vitamin C before SPF is all it takes for glass skin all day. Tag someone who needs this morning reminder!",
+    platform: "instagram",
+    planned_post_date: "2026-12-14",
     status: "pending",
     current_version_id: "ver-4",
     created_by: "agency-user",
@@ -175,20 +245,20 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     updated_at: new Date().toISOString(),
     media_type: "image",
     media_url:
-      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
+      "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
-    brand_name: "GlowLab Skincare",
+    brand_name: "glowlab.ph",
   },
   {
-    id: "preview-5",
+    id: "preview-3",
     client_id: "client-1",
     title: "5 Winter Hydration Myths Every Skincare Routine Should Drop",
     caption:
-      "Long-form SEO blog post covering 5 winter hydration myths + product links for the website.",
+      "Long-form SEO blog post covering 5 winter hydration myths + product links for the website. Ready for final copy and hero image approval.",
     platform: "blog",
     planned_post_date: "2026-12-15",
     status: "pending",
-    current_version_id: "ver-5",
+    current_version_id: "ver-3",
     created_by: "agency-user",
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -214,9 +284,8 @@ export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("feed");
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
-  const [items, setItems] = useState<DemoFeedItem[]>(INITIAL_FEED_ITEMS);
+  const [items, setItems] = useState<DemoFeedItem[]>(DEFAULT_DEMO_CONTENT);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
-  const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [confirmApproveItem, setConfirmApproveItem] =
     useState<DemoFeedItem | null>(null);
   const [annotateItem, setAnnotateItem] = useState<DemoFeedItem | null>(null);
@@ -224,8 +293,32 @@ export function ClientFeedClient() {
   const [isPaused, setIsPaused] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
-  const [showDetailsSheet, setShowDetailsSheet] = useState(false);
+  const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("vouchly_theme");
+      if (saved === "light" || saved === "dark") {
+        setThemeMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function toggleTheme(mode: "dark" | "light") {
+    setThemeMode(mode);
+    try {
+      window.localStorage.setItem("vouchly_theme", mode);
+    } catch {
+      // ignore
+    }
+  }
+
+  const isLight = themeMode === "light";
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -307,10 +400,29 @@ export function ClientFeedClient() {
       if (b.status === "resubmitted" && a.status !== "resubmitted") return 1;
       return 0;
     });
+
+  // Always show All, Instagram, Blog, plus any extra platform the agency adds (e.g. YouTube)
+  const dynamicPlatforms: SocialPlatform[] = ["instagram", "blog"];
+  for (const item of allPendingItems) {
+    const plat = item.platform.toLowerCase() as SocialPlatform;
+    if (!dynamicPlatforms.includes(plat)) {
+      dynamicPlatforms.push(plat);
+    }
+  }
+  const platformTabs: { id: PlatformFilter; label: string }[] = [
+    { id: "all", label: "All" },
+    ...dynamicPlatforms.map((plat) => ({
+      id: plat,
+      label: PLATFORM_LABELS[plat] ?? plat.charAt(0).toUpperCase() + plat.slice(1),
+    })),
+  ];
+
   const pendingItems =
     platformFilter === "all"
       ? allPendingItems
-      : allPendingItems.filter((item) => item.platform === platformFilter);
+      : allPendingItems.filter(
+          (item) => item.platform.toLowerCase() === platformFilter
+        );
   const approvedItems = items.filter((item) => item.status === "approved");
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
@@ -382,14 +494,14 @@ export function ClientFeedClient() {
       }
 
       if (active) {
-        setItems(readSharedContent(INITIAL_FEED_ITEMS));
+        setItems(readSharedContent(DEFAULT_DEMO_CONTENT));
         setIsLoadingFeed(false);
       }
     }
 
     hydrateFeed();
     const unsub = subscribeSharedSync(() => {
-      setItems(readSharedContent(INITIAL_FEED_ITEMS));
+      setItems(readSharedContent(DEFAULT_DEMO_CONTENT));
     });
 
     return () => {
@@ -399,7 +511,7 @@ export function ClientFeedClient() {
   }, []);
 
   useEffect(() => {
-    setShowDetailsSheet(false);
+    setCaptionExpanded(false);
     setIsPaused(false);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
@@ -444,7 +556,6 @@ export function ClientFeedClient() {
           : item
       )
     );
-    setActivity((prev) => prev.slice(1));
     setUndoToast(null);
   }
 
@@ -537,18 +648,6 @@ export function ClientFeedClient() {
         }),
       }).catch(() => {});
     }
-    setActivity((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        title: targetTitle,
-        action: "approved",
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-      ...prev,
-    ]);
     setConfirmApproveItem(null);
     clearInlineDraft();
     showUndoNotice(targetId, prevStatus, `Approved "${targetTitle}"`);
@@ -632,19 +731,6 @@ export function ClientFeedClient() {
         }),
       }).catch(() => {});
     }
-    setActivity((prev) => [
-      {
-        id: `act-${Date.now()}`,
-        title: target.title,
-        action: "changes_requested",
-        note: noteSummary,
-        timestamp: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-      },
-      ...prev,
-    ]);
     setAnnotateItem(null);
     clearInlineDraft();
     showUndoNotice(target.id, prevStatus, `Changes sent for "${target.title}"`);
@@ -652,23 +738,53 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-black px-4 pt-3 pb-2 text-white transition-all ${
-        activeTab === "approved" && approvedItems.length > 0
-          ? "max-w-5xl"
-          : "max-w-md"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden px-4 pt-3 pb-4 transition-colors duration-200 ${
+        isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
-      {/* Minimal native top bar */}
-      <header className="flex shrink-0 items-center pb-2.5">
-        <span className="text-[15px] font-semibold tracking-tight text-white">
+      {/* Top Bar: Back button (hidden on Feed) + Page Title (center) + Hamburger menu (right) */}
+      <header className="flex shrink-0 items-center justify-between pb-3">
+        {activeTab !== "feed" ? (
+          <button
+            type="button"
+            onClick={() => setActiveTab("feed")}
+            aria-label="Back to Feed"
+            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+              isLight
+                ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
+                : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
+            }`}
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+        ) : (
+          <div className="h-10 w-10" aria-hidden="true" />
+        )}
+
+        <span
+          className={`text-[15px] font-semibold tracking-tight ${
+            isLight ? "text-neutral-950" : "text-white"
+          }`}
+        >
           {activeTab === "feed"
-            ? "Review"
+            ? "Vouchly"
             : activeTab === "approved"
             ? "Approved"
-            : activeTab === "activity"
-            ? "Activity"
             : "Profile"}
         </span>
+
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+            isLight
+              ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
+              : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
+          }`}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
       </header>
 
       {activeTab === "feed" && (
@@ -708,7 +824,7 @@ export function ClientFeedClient() {
             }}
             className="mb-3 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {PLATFORM_TABS.map((tab) => {
+            {platformTabs.map((tab) => {
               const count =
                 tab.id === "all"
                   ? allPendingItems.length
@@ -732,7 +848,11 @@ export function ClientFeedClient() {
                   }}
                   className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                     isSelected
-                      ? "bg-white text-black"
+                      ? isLight
+                        ? "bg-neutral-900 text-white"
+                        : "bg-white text-black"
+                      : isLight
+                      ? "bg-black/[0.06] text-neutral-600 hover:bg-black/[0.1] hover:text-neutral-950"
                       : "bg-white/[0.06] text-neutral-400 hover:bg-white/[0.1] hover:text-white"
                   }`}
                 >
@@ -740,7 +860,11 @@ export function ClientFeedClient() {
                   {count > 0 && (
                     <span
                       className={`text-[11px] tabular-nums ${
-                        isSelected ? "text-black/60" : "text-neutral-500"
+                        isSelected
+                          ? isLight
+                            ? "text-white/70"
+                            : "text-black/60"
+                          : "text-neutral-500"
                       }`}
                     >
                       {count}
@@ -777,7 +901,11 @@ export function ClientFeedClient() {
                 dragElastic={0.45}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
-                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)] ${
+                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${
+                  isLight
+                    ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
+                    : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+                } ${
                   activeTool
                     ? "cursor-default"
                     : "cursor-grab active:cursor-grabbing"
@@ -794,7 +922,7 @@ export function ClientFeedClient() {
                   style={{ opacity: changesStampOpacity }}
                   className="pointer-events-none absolute top-14 right-6 z-30 rotate-12 rounded-xl border-2 border-rose-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-rose-400 backdrop-blur-md"
                 >
-                  CHANGES
+                  DISAPPROVE
                 </motion.div>
 
                 {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
@@ -974,38 +1102,42 @@ export function ClientFeedClient() {
                       </div>
                     </div>
                   ) : (
-                    /* 4. Instagram / Photo Post preview */
-                    <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={currentItem.media_url}
-                        alt={currentItem.title}
-                        draggable={false}
-                        className="pointer-events-none h-full w-full select-none object-cover"
-                      />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
-                            v{currentItem.version_number}
-                          </span>
-                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
-                            Photo Post
-                          </span>
+                    /* 4. Authentic clean Instagram Post preview (Avatar + Handle header, clean full image) */
+                    <div
+                      className={`pointer-events-none flex h-full w-full flex-col text-left ${
+                        isLight ? "bg-white" : "bg-black"
+                      }`}
+                    >
+                      <div className="flex shrink-0 items-center gap-2.5 px-3.5 py-3">
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                            isLight
+                              ? "bg-neutral-900 text-white"
+                              : "bg-white/15 text-white"
+                          }`}
+                        >
+                          {(currentItem.brand_name ?? "GL")
+                            .slice(0, 2)
+                            .toUpperCase()}
                         </div>
-                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
-                          {currentItem.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
-                          {activeTool === "draw"
-                            ? "Doodle mode · Speak into the mic while drawing"
-                            : activeTool === "text"
-                            ? "Text mode · Tap anywhere to place a note"
-                            : activeTool === "eraser"
-                            ? "Eraser · Drag over doodles or tap text"
-                            : "Swipe right to approve · Swipe left for changes"}
-                        </p>
+                        <span
+                          className={`truncate text-xs font-semibold ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? "glowlab.ph"}
+                        </span>
                       </div>
-                    </>
+                      <div className="min-h-0 flex-1 overflow-hidden bg-neutral-100">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                    </div>
                   )}
 
                   <PreviewAnnotationCanvas
@@ -1019,9 +1151,10 @@ export function ClientFeedClient() {
 
                   {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
                   <div
+                    ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
                     className={`absolute top-3 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
-                      activeTool
+                      activeTool || voice.isListening
                         ? "opacity-100"
                         : "opacity-40 hover:opacity-80"
                     }`}
@@ -1065,6 +1198,35 @@ export function ClientFeedClient() {
                     >
                       <Eraser className="h-4 w-4" />
                     </button>
+                    <motion.button
+                      type="button"
+                      onClick={voice.toggle}
+                      whileHover={{ scale: 1.08 }}
+                      whileTap={{ scale: 1.16 }}
+                      animate={{ scale: voice.isListening ? 1.12 : 1 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                      aria-label={
+                        voice.isListening
+                          ? "Stop voice instructions"
+                          : "Record voice instructions"
+                      }
+                      title={
+                        voice.isListening
+                          ? "Stop voice instructions"
+                          : "Speak instructions while doodling"
+                      }
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
+                        voice.isListening
+                          ? "bg-rose-500 text-white shadow-lg shadow-rose-500/40"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      {voice.isListening ? (
+                        <MicOff className="h-4 w-4" />
+                      ) : (
+                        <Mic className="h-4 w-4" />
+                      )}
+                    </motion.button>
                     {(lines.length > 0 || texts.length > 0) && (
                       <button
                         type="button"
@@ -1077,62 +1239,150 @@ export function ClientFeedClient() {
                       </button>
                     )}
                   </div>
+
+                  {/* Floating live transcript & Send pill when recording or drafting feedback */}
+                  {(voice.isListening || voice.fullText || voice.error || hasDraftFeedback) && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="absolute right-3 bottom-3 left-3 z-20 flex flex-col items-center gap-2"
+                    >
+                      {(voice.isListening || voice.fullText || voice.error) && (
+                        <div className="w-full rounded-2xl bg-black/75 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
+                          {voice.error ? (
+                            <p className="text-rose-400">{voice.error}</p>
+                          ) : (
+                            <p>
+                              {voice.isListening && (
+                                <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
+                              )}
+                              {voice.fullText || "Listening..."}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {hasDraftFeedback && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            voice.stop();
+                            handleFeedbackSubmit({
+                              comment: voice.fullText,
+                              lines,
+                              texts,
+                            });
+                          }}
+                          className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-black shadow-xl transition hover:bg-neutral-200 cursor-pointer"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Send Feedback</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Sleek footer bar integrated into the hero card */}
-                <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] bg-[#121212] px-4 py-3">
-                  <div className="min-w-0 flex-1">
+                {/* Single unified caption (expands upward with blur over the whole card) */}
+                {!captionExpanded && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setCaptionExpanded(true)}
+                    className={`shrink-0 cursor-pointer border-t px-4 py-3.5 text-left ${
+                      isLight
+                        ? "border-black/[0.06] bg-white"
+                        : "border-white/[0.06] bg-[#0e0e0e]"
+                    }`}
+                  >
                     {currentItem.caption && (
-                      <p className="truncate text-[13px] text-neutral-200">
+                      <p
+                        className={`line-clamp-2 text-[13px] leading-relaxed ${
+                          isLight ? "text-neutral-700" : "text-neutral-200"
+                        }`}
+                      >
+                        <span
+                          className={`mr-1.5 font-semibold ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? currentItem.platform}
+                        </span>
                         {currentItem.caption}
                       </p>
                     )}
-                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-neutral-500">
-                      <span className="uppercase tracking-wider text-neutral-400">
-                        {currentItem.platform}
-                      </span>
-                      {currentItem.planned_post_date && (
-                        <>
-                          <span>·</span>
-                          <span className="tabular-nums">
-                            {currentItem.planned_post_date}
-                          </span>
-                        </>
+                    <span
+                      className={`mt-1 inline-block text-xs font-medium ${
+                        isLight
+                          ? "text-neutral-500 hover:text-neutral-900"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      ... See more
+                    </span>
+                  </div>
+                )}
+
+                {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
+                {captionExpanded && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setCaptionExpanded(false)}
+                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/75 p-5 text-left backdrop-blur-sm"
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="max-h-[85%] space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    >
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-neutral-300">
+                        <span className="font-semibold uppercase tracking-wider text-white">
+                          {currentItem.platform}
+                        </span>
+                        <span>·</span>
+                        <span>v{currentItem.version_number}</span>
+                        {currentItem.planned_post_date && (
+                          <>
+                            <span>·</span>
+                            <span className="tabular-nums">
+                              {currentItem.planned_post_date}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold leading-snug text-white">
+                        {currentItem.title}
+                      </h3>
+                      {currentItem.caption && (
+                        <p className="text-sm leading-relaxed whitespace-pre-wrap text-neutral-100">
+                          {currentItem.caption}
+                        </p>
                       )}
                       {currentItem.status === "resubmitted" &&
                         currentItem.previous_feedback && (
-                          <>
-                            <span>·</span>
-                            <button
-                              type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={() => setShowDetailsSheet(true)}
-                              className="font-medium text-sky-400 hover:text-sky-300"
-                            >
-                              v{currentItem.version_number} revised
-                            </button>
-                          </>
+                          <div className="rounded-xl bg-sky-500/15 p-3 ring-1 ring-sky-400/30">
+                            <p className="text-[11px] font-semibold text-sky-300">
+                              Previous Feedback (Before v
+                              {currentItem.version_number})
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-sky-100/90">
+                              {currentItem.previous_feedback}
+                            </p>
+                          </div>
                         )}
+                      <button
+                        type="button"
+                        onClick={() => setCaptionExpanded(false)}
+                        className="pt-1 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
+                      >
+                        See less
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setShowDetailsSheet(true)}
-                    aria-label="See more details"
-                    title="See full caption & previous feedback"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-neutral-300 transition hover:bg-white/[0.14] hover:text-white"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-                </div>
+                )}
               </motion.article>
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
               <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                 <p className="mt-3 text-base font-semibold text-zinc-200">
                   No pending{" "}
-                  {PLATFORM_TABS.find((t) => t.id === platformFilter)?.label ??
+                  {platformTabs.find((t) => t.id === platformFilter)?.label ??
                     platformFilter}{" "}
                   posts
                 </p>
@@ -1165,7 +1415,7 @@ export function ClientFeedClient() {
                 <button
                   type="button"
                   onClick={() => {
-                    setItems(INITIAL_FEED_ITEMS);
+                    setItems(DEFAULT_DEMO_CONTENT);
                     setPlatformFilter("all");
                     clearInlineDraft();
                   }}
@@ -1180,112 +1430,12 @@ export function ClientFeedClient() {
         </div>
       )}
 
-      {/* Pinned Mic dock (minimal tactile native style) */}
-      {activeTab === "feed" && currentItem && (
-        <div
-          ref={micControlsRef}
-          className="flex shrink-0 flex-col items-center gap-2 pt-3 pb-1"
-        >
-          {(voice.isListening || voice.fullText || voice.error) && (
-            <div className="w-full rounded-2xl bg-[#141414] px-4 py-2 text-center text-xs ring-1 ring-white/[0.08]">
-              {voice.error ? (
-                <p className="text-rose-400">{voice.error}</p>
-              ) : (
-                <p className="text-neutral-200">
-                  {voice.isListening && (
-                    <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
-                  )}
-                  {voice.fullText || "Listening..."}
-                </p>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={voice.toggle}
-              aria-label={
-                voice.isListening
-                  ? "Stop voice instructions"
-                  : "Record voice instructions"
-              }
-              title={
-                voice.isListening
-                  ? "Stop voice instructions"
-                  : "Speak instructions while doodling"
-              }
-              className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
-                voice.isListening
-                  ? "animate-pulse bg-rose-500 text-white shadow-lg shadow-rose-500/30"
-                  : "bg-[#181818] text-white ring-1 ring-white/[0.12] hover:bg-[#242424]"
-              }`}
-            >
-              {voice.isListening ? (
-                <MicOff className="h-5 w-5" />
-              ) : (
-                <Mic className="h-5 w-5" />
-              )}
-            </button>
-
-            {hasDraftFeedback && (
-              <button
-                type="button"
-                onClick={() => {
-                  voice.stop();
-                  handleFeedbackSubmit({
-                    comment: voice.fullText,
-                    lines,
-                    texts,
-                  });
-                }}
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-black shadow-lg transition hover:bg-neutral-200"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>Send</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
       {activeTab === "approved" && (
         <ApprovedCalendar
           items={approvedItems}
+          isLight={isLight}
           onGoToFeed={() => setActiveTab("feed")}
         />
-      )}
-
-      {activeTab === "activity" && (
-        <section className="my-4 flex-1 space-y-3 overflow-y-auto">
-          <h2 className="text-sm font-semibold text-zinc-200">
-            Recent Activity
-          </h2>
-          {activity.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center text-xs text-zinc-500">
-              Your approvals and revision requests will appear here.
-            </div>
-          ) : (
-            activity.map((entry) => (
-              <div
-                key={entry.id}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4 text-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-zinc-100">
-                    {entry.title}
-                  </span>
-                  <span className="text-zinc-500">{entry.timestamp}</span>
-                </div>
-                <p className="mt-1 text-zinc-400">
-                  {entry.action === "approved"
-                    ? "Approved"
-                    : `Changes requested${entry.note ? `: ${entry.note}` : ""}`}
-                </p>
-              </div>
-            ))
-          )}
-        </section>
       )}
 
       {activeTab === "profile" && (
@@ -1400,6 +1550,38 @@ export function ClientFeedClient() {
             <div className="mt-3 divide-y divide-zinc-800/80">
               <div className="flex items-center justify-between py-3 first:pt-1">
                 <span className="text-sm font-medium text-zinc-100">
+                  Appearance
+                </span>
+                <div className="inline-flex rounded-full border border-zinc-700 bg-zinc-950 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => toggleTheme("dark")}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                      themeMode === "dark"
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <Moon className="h-3 w-3" />
+                    <span>Dark</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleTheme("light")}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                      themeMode === "light"
+                        ? "bg-white text-black"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <Sun className="h-3 w-3" />
+                    <span>Light</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between py-3">
+                <span className="text-sm font-medium text-zinc-100">
                   Video Sound
                 </span>
                 <button
@@ -1458,57 +1640,108 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      {/* Floating Instagram-style frosted-glass pill bottom nav */}
-      <nav className="mx-auto mt-2 mb-1 grid w-full max-w-[330px] shrink-0 grid-cols-4 gap-1 rounded-full bg-[#161616]/90 px-2 py-1.5 backdrop-blur-xl ring-1 ring-white/[0.12] shadow-[0_14px_40px_rgba(0,0,0,0.85)]">
-        <button
-          type="button"
-          onClick={() => setActiveTab("feed")}
-          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
-            activeTab === "feed"
-              ? "bg-white/[0.12] text-white"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
+      {/* Hamburger Slide-Over Navigation Drawer (anchored inside phone frame) */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          className="absolute inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm"
         >
-          <Flame className="h-5 w-5" />
-          <span>Feed</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("approved")}
-          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
-            activeTab === "approved"
-              ? "bg-white/[0.12] text-white"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
-        >
-          <CheckCircle2 className="h-5 w-5" />
-          <span>Approved</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("activity")}
-          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
-            activeTab === "activity"
-              ? "bg-white/[0.12] text-white"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
-        >
-          <History className="h-5 w-5" />
-          <span>Activity</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("profile")}
-          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
-            activeTab === "profile"
-              ? "bg-white/[0.12] text-white"
-              : "text-neutral-400 hover:text-neutral-200"
-          }`}
-        >
-          <User className="h-5 w-5" />
-          <span>Profile</span>
-        </button>
-      </nav>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${
+              isLight
+                ? "bg-white text-neutral-900 ring-black/[0.08]"
+                : "bg-[#111111] text-white ring-white/[0.08]"
+            }`}
+          >
+            <div>
+              <div
+                className={`flex items-center justify-between border-b pb-4 ${
+                  isLight ? "border-black/[0.08]" : "border-white/[0.08]"
+                }`}
+              >
+                <span className="text-sm font-semibold">Menu</span>
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close menu"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${
+                    isLight
+                      ? "bg-black/[0.06] text-neutral-700 hover:text-neutral-950"
+                      : "bg-white/[0.06] text-neutral-300 hover:text-white"
+                  }`}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-1.5">
+                {[
+                  { id: "feed" as const, label: "Review Feed", icon: Flame, count: allPendingItems.length },
+                  { id: "approved" as const, label: "Approved Calendar", icon: CheckCircle2, count: approvedItems.length },
+                  { id: "profile" as const, label: "Profile & Settings", icon: User, count: undefined },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMenuOpen(false);
+                      }}
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition cursor-pointer ${
+                        active
+                          ? isLight
+                            ? "bg-neutral-900 text-white"
+                            : "bg-white text-black"
+                          : isLight
+                          ? "text-neutral-700 hover:bg-black/[0.05] hover:text-neutral-950"
+                          : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-3">
+                        <Icon className="h-4 w-4" />
+                        <span>{item.label}</span>
+                      </span>
+                      {item.count !== undefined && item.count > 0 && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            active
+                              ? isLight
+                                ? "bg-white/20 text-white"
+                                : "bg-black/15 text-black"
+                              : isLight
+                              ? "bg-black/[0.07] text-neutral-600"
+                              : "bg-white/[0.08] text-neutral-400"
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setShowSignOutConfirm(true);
+              }}
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-medium text-rose-500 transition hover:bg-rose-500/15 cursor-pointer ${
+                isLight ? "bg-rose-500/10" : "bg-white/[0.06]"
+              }`}
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Forgiving 5-second Undo toast after swiping */}
       {undoToast && (
@@ -1521,75 +1754,6 @@ export function ClientFeedClient() {
           >
             Undo
           </button>
-        </div>
-      )}
-
-      {/* Post Details ("More") bottom sheet */}
-      {showDetailsSheet && currentItem && (
-        <div
-          onClick={() => setShowDetailsSheet(false)}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-                    {currentItem.platform}
-                  </span>
-                  <span className="rounded bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                    v{currentItem.version_number}
-                  </span>
-                  <StatusBadge status={currentItem.status} />
-                </div>
-                <h3 className="mt-2 text-base font-semibold text-zinc-50">
-                  {currentItem.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDetailsSheet(false)}
-                aria-label="Close details"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-300 transition hover:bg-zinc-700 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {currentItem.caption && (
-              <div className="mt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  Caption
-                </p>
-                <p className="mt-1 text-sm leading-relaxed text-zinc-200">
-                  {currentItem.caption}
-                </p>
-              </div>
-            )}
-
-            {currentItem.planned_post_date && (
-              <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-zinc-400">
-                <Calendar className="h-3.5 w-3.5" />
-                <span>Planned post date: {currentItem.planned_post_date}</span>
-              </p>
-            )}
-
-            {currentItem.status === "resubmitted" &&
-              currentItem.previous_feedback && (
-                <div className="mt-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Previous Feedback (Before v{currentItem.version_number})</span>
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-sky-100/90">
-                    {currentItem.previous_feedback}
-                  </p>
-                </div>
-              )}
-          </div>
         </div>
       )}
 

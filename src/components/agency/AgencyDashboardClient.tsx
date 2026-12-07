@@ -57,6 +57,7 @@ import {
   subscribeSharedSync,
   type SharedContentItem,
 } from "@/lib/vouchlySync";
+import { DEFAULT_DEMO_CONTENT } from "@/lib/demoContent";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -226,7 +227,7 @@ export function AgencyDashboardClient() {
         // Agency works seamlessly without Google OAuth using local profiles & shared sync
         setProfiles(localProfiles);
         setClients((prev) => (prev.length > 0 ? prev : DEFAULT_CLIENTS));
-        setContent(readSharedContent<SharedContentItem>([]));
+        setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
         setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
         if (typeof window !== "undefined") {
           const savedId = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
@@ -278,17 +279,24 @@ export function AgencyDashboardClient() {
 
       if (clientsRes.ok) {
         const clientsJson = await clientsRes.json();
-        setClients(
-          (clientsJson.clients ?? []).map((c: ClientWorkspace) => ({
-            ...c,
-            slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-          }))
-        );
+        const loadedClients = (clientsJson.clients ?? []).map((c: ClientWorkspace) => ({
+          ...c,
+          slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        }));
+        setClients(loadedClients.length > 0 ? loadedClients : DEFAULT_CLIENTS);
       }
 
       if (contentRes.ok) {
         const contentJson = await contentRes.json();
-        setContent(contentJson.content ?? []);
+        const serverContent = contentJson.content ?? [];
+        if (firstAgency && serverContent.length > 0) {
+          setContent(serverContent);
+        } else {
+          setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
+          setFeedbackByContentId(
+            readSharedFeedback() as Record<string, FeedbackNote[]>
+          );
+        }
       }
     } catch {
       setProfiles(DEFAULT_AGENCY_PROFILES);
@@ -310,7 +318,7 @@ export function AgencyDashboardClient() {
   useEffect(() => {
     return subscribeSharedSync(() => {
       if (!agencyId) {
-        setContent(readSharedContent<SharedContentItem>([]));
+        setContent(readSharedContent<SharedContentItem>(DEFAULT_DEMO_CONTENT));
         setFeedbackByContentId(readSharedFeedback() as Record<string, FeedbackNote[]>);
       } else {
         void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
