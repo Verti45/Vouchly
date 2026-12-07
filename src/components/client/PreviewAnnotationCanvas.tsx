@@ -39,6 +39,7 @@ export function PreviewAnnotationCanvas({
   onTextsChange,
 }: PreviewAnnotationCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const textInputRef = useRef<HTMLInputElement>(null);
   const [size, setSize] = useState({ width: 320, height: 400 });
   const isDrawing = useRef(false);
   const [pendingTextPos, setPendingTextPos] = useState<{
@@ -46,6 +47,14 @@ export function PreviewAnnotationCanvas({
     y: number;
   } | null>(null);
   const [draftText, setDraftText] = useState("");
+
+  useEffect(() => {
+    if (!pendingTextPos) return;
+    const id = requestAnimationFrame(() => {
+      textInputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [pendingTextPos]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -63,15 +72,9 @@ export function PreviewAnnotationCanvas({
   }, []);
 
   function handlePointerDown(e: KonvaEventObject<MouseEvent | TouchEvent>) {
-    if (!activeTool) return;
+    if (!activeTool || activeTool === "text") return;
     const pos = e.target.getStage()?.getPointerPosition();
     if (!pos) return;
-
-    if (activeTool === "text") {
-      setPendingTextPos({ x: pos.x, y: pos.y });
-      setDraftText("");
-      return;
-    }
 
     if (activeTool === "eraser") {
       // Remove any text label near tap point
@@ -92,6 +95,14 @@ export function PreviewAnnotationCanvas({
         strokeWidth: activeTool === "eraser" ? 18 : 3.5,
       },
     ]);
+  }
+
+  function handleStageClick(e: KonvaEventObject<MouseEvent | TouchEvent>) {
+    if (activeTool !== "text") return;
+    const pos = e.target.getStage()?.getPointerPosition();
+    if (!pos) return;
+    setPendingTextPos({ x: pos.x, y: pos.y });
+    setDraftText("");
   }
 
   function handlePointerMove(e: KonvaEventObject<MouseEvent | TouchEvent>) {
@@ -147,6 +158,8 @@ export function PreviewAnnotationCanvas({
         onTouchStart={handlePointerDown}
         onTouchMove={handlePointerMove}
         onTouchEnd={handlePointerUp}
+        onClick={handleStageClick}
+        onTap={handleStageClick}
         className={
           activeTool === "text"
             ? "cursor-text touch-none"
@@ -189,17 +202,20 @@ export function PreviewAnnotationCanvas({
 
       {pendingTextPos && (
         <div
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
           style={{
-            left: Math.min(pendingTextPos.x, Math.max(12, size.width - 170)),
+            left: Math.min(pendingTextPos.x, Math.max(12, size.width - 180)),
             top: Math.min(pendingTextPos.y, Math.max(12, size.height - 44)),
           }}
-          className="absolute z-20 flex items-center gap-1 rounded-lg border border-amber-400/60 bg-zinc-950/95 px-2 py-1 shadow-xl"
+          className="absolute z-20 flex items-center gap-1 rounded-lg border border-amber-400/70 bg-zinc-950/95 px-2.5 py-1.5 shadow-xl"
         >
           <input
+            ref={textInputRef}
             id="inline-annotation-text"
             name="inline-annotation-text"
             type="text"
-            autoFocus
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
             onKeyDown={(e) => {
@@ -214,6 +230,16 @@ export function PreviewAnnotationCanvas({
             placeholder="Type note..."
             className="w-32 bg-transparent text-xs font-semibold text-zinc-50 placeholder:text-zinc-500 focus:outline-none"
           />
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              commitText();
+            }}
+            className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950 hover:bg-amber-300"
+          >
+            OK
+          </button>
         </div>
       )}
     </div>
