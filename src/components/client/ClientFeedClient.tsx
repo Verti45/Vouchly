@@ -207,12 +207,15 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
 ];
 
 const SWIPE_THRESHOLD = 110;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("feed");
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>(INITIAL_FEED_ITEMS);
+  const [isLoadingFeed, setIsLoadingFeed] = useState(true);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [confirmApproveItem, setConfirmApproveItem] =
     useState<DemoFeedItem | null>(null);
@@ -315,10 +318,84 @@ export function ClientFeedClient() {
   const currentItem = pendingItems[0] ?? null;
 
   useEffect(() => {
-    setItems(readSharedContent(INITIAL_FEED_ITEMS));
-    return subscribeSharedSync(() => {
+    let active = true;
+
+    async function hydrateFeed() {
+      try {
+        const res = await fetch("/api/content", { cache: "no-store" });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            content?: Array<
+              ContentItem & {
+                current_version?: {
+                  id: string;
+                  version_number: number;
+                  media_path: string;
+                  media_type: string;
+                } | null;
+              }
+            >;
+          };
+
+          if (active && Array.isArray(json.content) && json.content.length > 0) {
+            const hydrated = await Promise.all(
+              json.content.map(async (row) => {
+                const version = row.current_version;
+                let signedUrl = "";
+                if (version?.media_path) {
+                  try {
+                    const urlRes = await fetch("/api/media/signed-url", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ media_path: version.media_path }),
+                    });
+                    if (urlRes.ok) {
+                      const urlJson = (await urlRes.json()) as {
+                        signed_url?: string;
+                      };
+                      signedUrl = urlJson.signed_url ?? "";
+                    }
+                  } catch {
+                    // Fallback to empty URL if signing fails
+                  }
+                }
+                return {
+                  ...row,
+                  media_type: version?.media_type?.startsWith("video")
+                    ? ("video" as const)
+                    : ("image" as const),
+                  media_url: signedUrl,
+                  version_number: version?.version_number ?? 1,
+                };
+              })
+            );
+
+            if (active) {
+              setItems(hydrated);
+              setIsLoadingFeed(false);
+              return;
+            }
+          }
+        }
+      } catch {
+        // Fall back to shared local demo items when offline or unauthenticated
+      }
+
+      if (active) {
+        setItems(readSharedContent(INITIAL_FEED_ITEMS));
+        setIsLoadingFeed(false);
+      }
+    }
+
+    hydrateFeed();
+    const unsub = subscribeSharedSync(() => {
       setItems(readSharedContent(INITIAL_FEED_ITEMS));
     });
+
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -441,6 +518,7 @@ export function ClientFeedClient() {
     if (!confirmApproveItem) return;
     const prevStatus = confirmApproveItem.status;
     const targetId = confirmApproveItem.id;
+    const targetVersionId = confirmApproveItem.current_version_id;
     const targetTitle = confirmApproveItem.title;
     setItems((prev) => {
       const next = prev.map((item) =>
@@ -449,6 +527,16 @@ export function ClientFeedClient() {
       writeSharedContent(next);
       return next;
     });
+    if (UUID_RE.test(targetId) && targetVersionId && UUID_RE.test(targetVersionId)) {
+      fetch(`/api/content/${targetId}/approvals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version_id: targetVersionId,
+          decision: "approved",
+        }),
+      }).catch(() => {});
+    }
     setActivity((prev) => [
       {
         id: `act-${Date.now()}`,
@@ -504,6 +592,44 @@ export function ClientFeedClient() {
       author_name: userProfile.name,
       created_at: new Date().toISOString(),
     });
+    if (
+      UUID_RE.test(target.id) &&
+      target.current_version_id &&
+      UUID_RE.test(target.current_version_id)
+    ) {
+      fetch(`/api/content/${target.id}/approvals`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          version_id: target.current_version_id,
+          decision: "changes_requested",
+          comment: noteSummary,
+          annotation_data:
+            totalMarks > 0
+              ? {
+                  stageWidth: 360,
+                  stageHeight: 450,
+                  shapes: [
+                    ...payload.lines.map((l) => ({
+                      type: "freehand" as const,
+                      points: l.points,
+                      stroke: l.color,
+                      strokeWidth: l.strokeWidth ?? 3.5,
+                    })),
+                    ...payload.texts.map((t) => ({
+                      id: t.id,
+                      type: "pin" as const,
+                      x: t.x,
+                      y: t.y,
+                      stroke: t.color,
+                      label: t.text,
+                    })),
+                  ],
+                }
+              : null,
+        }),
+      }).catch(() => {});
+    }
     setActivity((prev) => [
       {
         id: `act-${Date.now()}`,
@@ -617,7 +743,26 @@ export function ClientFeedClient() {
           </div>
 
           <section className="flex min-h-0 flex-1 flex-col">
-            {currentItem ? (
+            {isLoadingFeed ? (
+              <div
+                aria-busy="true"
+                aria-label="Loading review feed"
+                className="flex min-h-0 flex-1 animate-pulse flex-col rounded-3xl border border-zinc-800 bg-zinc-900/75 p-3.5"
+              >
+                <div className="flex shrink-0 items-center justify-between">
+                  <div className="h-6 w-20 rounded-lg bg-zinc-800" />
+                  <div className="h-6 w-20 rounded-full bg-zinc-800" />
+                </div>
+                <div className="mt-2.5 min-h-0 flex-1 rounded-2xl bg-zinc-800/70" />
+                <div className="mt-2.5 flex shrink-0 items-center justify-between gap-2">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-3.5 w-3/4 rounded bg-zinc-800" />
+                    <div className="h-3 w-1/3 rounded bg-zinc-800/80" />
+                  </div>
+                  <div className="h-7 w-16 rounded-full bg-zinc-800" />
+                </div>
+              </div>
+            ) : currentItem ? (
               <motion.article
                 key={currentItem.id}
                 style={{ x: dragX, rotate: cardRotate }}
