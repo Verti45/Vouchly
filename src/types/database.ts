@@ -4,6 +4,10 @@ export type ContentStatus =
   | "changes_requested"
   | "resubmitted";
 
+export type ApprovalDecision = "approved" | "changes_requested";
+export type AgencyRole = "owner" | "admin" | "member";
+export type ClientRole = "approver" | "viewer";
+
 export type SocialPlatform =
   | "instagram"
   | "tiktok"
@@ -11,10 +15,6 @@ export type SocialPlatform =
   | "facebook"
   | "x"
   | "youtube";
-
-export type ApprovalDecision = "approved" | "changes_requested";
-export type AgencyRole = "owner" | "admin" | "member";
-export type ClientRole = "approver" | "viewer";
 
 export interface Profile {
   id: string;
@@ -45,6 +45,7 @@ export interface Client {
   id: string;
   agency_id: string;
   name: string;
+  slug?: string;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -55,7 +56,7 @@ export interface ClientMember {
   client_id: string;
   user_id: string;
   role: ClientRole;
-  invited_by: string | null;
+  invited_by?: string | null;
   created_at: string;
 }
 
@@ -120,6 +121,8 @@ export interface Approval {
   created_at: string;
 }
 
+export type ApprovalRecord = Approval;
+
 export interface AnnotationShape {
   id?: string;
   type: "freehand" | "rect" | "circle" | "arrow" | "pin";
@@ -146,6 +149,8 @@ export interface Feedback {
   version_id: string;
   user_id: string;
   comment: string;
-  annotation_data: AnnotationData | null;
+  annotation_data: AnnotationData | Record<string, unknown> | null;
   created_at: string;
 }
+
+export type FeedbackItem = Feedback;
