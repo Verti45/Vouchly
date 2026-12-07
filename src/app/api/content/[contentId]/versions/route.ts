@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
 import { requireAgencyRole } from "@/lib/security/rbac";
-import { createVersionSchema, uuidSchema } from "@/lib/validation/schemas";
+import {
+  createVersionSchema,
+  isValidWorkspaceMediaPath,
+  uuidSchema,
+} from "@/lib/validation/schemas";
 
 type RouteContext = { params: Promise<{ contentId: string }> };
 
@@ -41,7 +45,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { data: contentRow, error: contentError } = await supabase
     .from("content")
-    .select("id, agency_id")
+    .select("id, agency_id, client_id")
     .eq("id", contentId)
     .maybeSingle();
 
@@ -51,6 +55,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const rbac = await requireAgencyRole(supabase, user.id, contentRow.agency_id);
   if (!rbac.ok) return rbac.response;
+
+  if (
+    !isValidWorkspaceMediaPath(
+      data.media_path,
+      contentRow.agency_id,
+      contentRow.client_id
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Invalid media_path for this workspace" },
+      { status: 400 }
+    );
+  }
 
   const { data: latestVersion } = await supabase
     .from("content_versions")

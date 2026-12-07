@@ -81,3 +81,15 @@ export const createSignedReadUrlSchema = z.object({
   media_path: z.string().trim().min(1).max(500),
   expires_in: z.number().int().min(60).max(3600).default(900),
 });
+
+export function isValidWorkspaceMediaPath(
+  mediaPath: string,
+  agencyId: string,
+  clientId: string
+): boolean {
+  if (mediaPath.includes("..") || mediaPath.includes("\\")) {
+    return false;
+  }
+  const expectedPrefix = `${agencyId}/${clientId}/`;
+  return mediaPath.startsWith(expectedPrefix) && mediaPath.length > expectedPrefix.length;
+}

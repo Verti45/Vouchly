@@ -4,6 +4,15 @@ interface RateLimitEntry {
 }
 
 const store = new Map<string, RateLimitEntry>();
+const MAX_STORE_SIZE = 500;
+
+function pruneExpired(now: number): void {
+  for (const [key, entry] of store) {
+    if (entry.resetAt <= now) {
+      store.delete(key);
+    }
+  }
+}
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -21,6 +30,9 @@ export function checkRateLimit(
   windowMs = 60_000
 ): RateLimitResult {
   const now = Date.now();
+  if (store.size > MAX_STORE_SIZE) {
+    pruneExpired(now);
+  }
   const existing = store.get(key);
 
   if (!existing || existing.resetAt <= now) {

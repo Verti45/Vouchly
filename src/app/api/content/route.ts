@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
 import { requireAgencyRole } from "@/lib/security/rbac";
-import { createContentSchema, uuidSchema } from "@/lib/validation/schemas";
+import {
+  createContentSchema,
+  isValidWorkspaceMediaPath,
+  uuidSchema,
+} from "@/lib/validation/schemas";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -68,6 +72,13 @@ export async function POST(request: NextRequest) {
 
   const rbac = await requireAgencyRole(supabase, user.id, client.agency_id);
   if (!rbac.ok) return rbac.response;
+
+  if (!isValidWorkspaceMediaPath(data.media_path, client.agency_id, client.id)) {
+    return NextResponse.json(
+      { error: "Invalid media_path for this workspace" },
+      { status: 400 }
+    );
+  }
 
   const { data: contentRow, error: contentError } = await supabase
     .from("content")

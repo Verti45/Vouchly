@@ -56,6 +56,16 @@ export async function POST(request: NextRequest, context: RouteContext) {
   );
   if (!rbac.ok) return rbac.response;
 
+  if (
+    contentRow.current_version_id &&
+    data.version_id !== contentRow.current_version_id
+  ) {
+    return NextResponse.json(
+      { error: "Cannot submit approval for a superseded version" },
+      { status: 409 }
+    );
+  }
+
   // Verify the version belongs to this content item
   const { data: versionRow, error: versionError } = await supabase
     .from("content_versions")
