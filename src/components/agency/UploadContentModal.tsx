@@ -7,6 +7,8 @@ import type { ClientWorkspace, SocialPlatform } from "@/types/database";
 interface UploadContentModalProps {
   open: boolean;
   clients: ClientWorkspace[];
+  initialDate?: string | null;
+  initialFile?: File | null;
   onClose: () => void;
   onCreateClient?: (name: string) => Promise<ClientWorkspace | null>;
   onSubmit: (payload: {
@@ -37,6 +39,8 @@ function filenameToTitle(filename: string): string {
 export function UploadContentModal({
   open,
   clients,
+  initialDate,
+  initialFile,
   onClose,
   onCreateClient,
   onSubmit,
@@ -60,6 +64,28 @@ export function UploadContentModal({
       setClientId(clients[0].id);
     }
   }, [clients, clientId]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (initialDate) {
+      setPlannedPostDate(initialDate);
+    }
+    if (initialFile) {
+      if (
+        initialFile.type.startsWith("image/") ||
+        initialFile.type.startsWith("video/")
+      ) {
+        setErrorMsg(null);
+        setFile(initialFile);
+        if (!title.trim()) {
+          setTitle(filenameToTitle(initialFile.name));
+        }
+      } else {
+        setErrorMsg("Only image or video files are supported.");
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialDate, initialFile]);
 
   const previewUrl = useMemo(() => {
     if (!file) return null;

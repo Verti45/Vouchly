@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import { motion } from "motion/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkle,
@@ -9,6 +11,7 @@ import {
   CheckCircle,
   WarningCircle,
   UsersThree,
+  Monitor,
 } from "@phosphor-icons/react";
 import {
   Upload,
@@ -27,6 +30,8 @@ import {
   Film,
   Image as ImageIcon,
   Pencil,
+  Sun,
+  Moon,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -41,6 +46,7 @@ import {
   type AgencyAccountProfile,
 } from "@/components/agency/AgencyProfilePicker";
 import { EditAgencyProfileModal } from "@/components/agency/EditAgencyProfileModal";
+import { AgencyOverviewCalendar } from "@/components/agency/AgencyOverviewCalendar";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import { VersionHistoryTimeline } from "@/components/agency/VersionHistoryTimeline";
 import {
@@ -131,6 +137,10 @@ export function AgencyDashboardClient() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadInitialDate, setUploadInitialDate] = useState<string | null>(
+    null
+  );
+  const [uploadInitialFile, setUploadInitialFile] = useState<File | null>(null);
   const [newClientName, setNewClientName] = useState("");
   const [creatingClient, setCreatingClient] = useState(false);
 
@@ -148,6 +158,28 @@ export function AgencyDashboardClient() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [editingProfile, setEditingProfile] =
     useState<AgencyAccountProfile | null>(null);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = window.localStorage.getItem("vouchly_theme");
+    const nextTheme = saved === "light" ? "light" : "dark";
+    setTheme(nextTheme);
+    document.documentElement.classList.remove("dark", "light");
+    document.documentElement.classList.add(nextTheme);
+  }, []);
+
+  function toggleTheme() {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("vouchly_theme", nextTheme);
+      } catch {}
+      document.documentElement.classList.remove("dark", "light");
+      document.documentElement.classList.add(nextTheme);
+    }
+  }
 
   function handleSaveEditedProfile(updated: AgencyAccountProfile) {
     const next = profiles.map((p) =>
@@ -680,18 +712,43 @@ export function AgencyDashboardClient() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50 flex flex-col">
+    <>
+      {/* ── Web-Only Guard for Mobile Screens ── */}
+      <main className="flex md:hidden min-h-screen flex-col items-center justify-center bg-zinc-950 px-6 py-12 text-center text-zinc-50">
+        <div className="max-w-xs space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-200">
+            <Monitor weight="duotone" className="h-6 w-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-base font-semibold text-zinc-50">
+              Agency Dashboard is Web-Only
+            </h1>
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Please open the Agency Dashboard on a desktop or laptop browser
+              for the full content calendar and drag-and-drop uploads.
+            </p>
+          </div>
+          <Link
+            href="/client"
+            className="inline-flex w-full items-center justify-center rounded-full bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition"
+          >
+            Go to Mobile Client Feed
+          </Link>
+        </div>
+      </main>
+
+      <div className="hidden md:flex min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex-col transition-colors">
       {/* ── Sticky Responsive Top Navbar ── */}
-      <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex h-14 items-center justify-between gap-3">
             {/* Left: Brand + Client Filter */}
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex items-center gap-2 shrink-0">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800">
                   <Sparkle weight="duotone" className="h-4 w-4" />
                 </div>
-                <span className="text-sm font-bold tracking-tight text-zinc-50">
+                <span className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
                   Vouchly
                 </span>
               </div>
@@ -701,7 +758,7 @@ export function AgencyDashboardClient() {
                   value={selectedClientFilter}
                   onChange={(e) => setSelectedClientFilter(e.target.value)}
                   aria-label="Filter by client workspace"
-                  className="hidden sm:block max-w-[180px] truncate rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-200 focus:border-amber-500 focus:outline-none"
+                  className="hidden sm:block max-w-[180px] truncate rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs text-zinc-800 dark:text-zinc-200 focus:border-amber-500 focus:outline-none"
                 >
                   <option value="all">All Clients ({clients.length})</option>
                   {clients.map((c) => (
@@ -722,19 +779,19 @@ export function AgencyDashboardClient() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium border transition cursor-pointer ${
                       isActive
-                        ? "bg-zinc-800 text-zinc-50"
-                        : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                        ? "border-zinc-900 bg-zinc-900 text-zinc-50 dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold"
+                        : "border-zinc-200 bg-zinc-100/70 text-zinc-600 hover:text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-300 dark:hover:text-zinc-100"
                     }`}
                   >
                     <span>{tab.label}</span>
                     {typeof tab.count === "number" && (
                       <span
-                        className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                        className={`text-[10px] ${
                           isActive
-                            ? "bg-zinc-700 text-zinc-100"
-                            : "bg-zinc-900 text-zinc-400"
+                            ? "text-zinc-300 dark:text-zinc-700"
+                            : "text-zinc-500 dark:text-zinc-400"
                         }`}
                       >
                         {tab.count}
@@ -745,12 +802,38 @@ export function AgencyDashboardClient() {
               })}
             </nav>
 
-            {/* Right: Upload CTA + Profile Switcher */}
+            {/* Right: Theme Toggle + Upload CTA + Profile Switcher */}
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setUploadOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 cursor-pointer"
+                onClick={toggleTheme}
+                aria-label={
+                  theme === "dark"
+                    ? "Switch to light mode"
+                    : "Switch to dark mode"
+                }
+                title={
+                  theme === "dark"
+                    ? "Switch to light mode"
+                    : "Switch to dark mode"
+                }
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadInitialDate(null);
+                  setUploadInitialFile(null);
+                  setUploadOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 transition hover:bg-zinc-700 dark:hover:bg-zinc-200 cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>Upload</span>
@@ -760,9 +843,9 @@ export function AgencyDashboardClient() {
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-300">
+                  <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-700 dark:text-amber-300">
                     {activeProfile?.avatar_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -781,16 +864,16 @@ export function AgencyDashboardClient() {
                 </button>
 
                 {profileMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-2xl text-xs z-50">
+                  <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-2xl text-xs z-50">
                     <button
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
                         setEditingProfile(activeProfile);
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5 text-sky-400" />
+                      <Pencil className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
                       <span>Edit Profile</span>
                     </button>
                     <button
@@ -799,9 +882,9 @@ export function AgencyDashboardClient() {
                         setProfileMenuOpen(false);
                         setActiveProfile(null);
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                     >
-                      <UserCheck className="h-3.5 w-3.5 text-amber-400" />
+                      <UserCheck className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
                       <span>Switch Profile</span>
                     </button>
                     <button
@@ -810,19 +893,19 @@ export function AgencyDashboardClient() {
                         setProfileMenuOpen(false);
                         void refetchDashboard();
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                     >
                       <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
                       <span>Refresh Data</span>
                     </button>
-                    <div className="my-1 border-t border-zinc-800" />
+                    <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
                     <button
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
                         setConfirmSignOut(true);
                       }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-300 hover:bg-red-500/10 cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-600 dark:text-red-300 hover:bg-red-500/10 cursor-pointer"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>Sign Out</span>
@@ -842,15 +925,15 @@ export function AgencyDashboardClient() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`shrink-0 inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-medium border transition cursor-pointer ${
                     isActive
-                      ? "bg-zinc-800 text-zinc-50"
-                      : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                      ? "border-zinc-50 bg-zinc-50 text-zinc-950 font-semibold"
+                      : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:text-zinc-100"
                   }`}
                 >
                   <span>{tab.label}</span>
                   {typeof tab.count === "number" && (
-                    <span className="rounded-full bg-zinc-900 px-1.5 text-[10px] text-zinc-400">
+                    <span className={`text-[10px] ${isActive ? "text-zinc-700" : "text-zinc-400"}`}>
                       {tab.count}
                     </span>
                   )}
@@ -893,68 +976,107 @@ export function AgencyDashboardClient() {
           <button
             type="button"
             onClick={() => setActiveTab("pending")}
-            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Pending</span>
-              <ClockCountdown weight="duotone" className="h-4 w-4 text-amber-400" />
+              <ClockCountdown weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold">{pendingCount}</p>
+            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{pendingCount}</p>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("approved")}
-            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Approved</span>
-              <CheckCircle weight="duotone" className="h-4 w-4 text-emerald-400" />
+              <CheckCircle weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold">{approvedCount}</p>
+            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{approvedCount}</p>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("changes_requested")}
-            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Changes</span>
-              <WarningCircle weight="duotone" className="h-4 w-4 text-red-400" />
+              <WarningCircle weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold">{changesCount}</p>
+            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{changesCount}</p>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("clients")}
-            className="text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+            className="text-left rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
               <span>Clients</span>
-              <UsersThree weight="duotone" className="h-4 w-4 text-sky-400" />
+              <UsersThree weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
-            <p className="mt-2 text-xl sm:text-2xl font-bold">{clients.length}</p>
+            <p className="mt-2 text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-50">{clients.length}</p>
           </button>
         </section>
 
-        {activeTab === "approved" ? (
-          <ApprovedCalendar items={approvedItems} />
+        {activeTab === "overview" ? (
+          <motion.div
+            key="tab-overview"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+          >
+            <AgencyOverviewCalendar
+              items={scopedContent}
+              clients={clients}
+              onSelectPost={(post) => {
+                setSelectedContentDetail(post);
+                if (agencyId) void handleLoadFeedback(post.id);
+              }}
+              onClickDate={(dateKey) => {
+                setUploadInitialDate(dateKey);
+                setUploadInitialFile(null);
+                setUploadOpen(true);
+              }}
+              onDropFileOnDate={(dateKey, file) => {
+                setUploadInitialDate(dateKey);
+                setUploadInitialFile(file);
+                setUploadOpen(true);
+              }}
+            />
+          </motion.div>
+        ) : activeTab === "approved" ? (
+          <motion.div
+            key="tab-approved"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+          >
+            <ApprovedCalendar items={approvedItems} />
+          </motion.div>
         ) : activeTab === "clients" ? (
-          <section className="space-y-4">
+          <motion.section
+            key="tab-clients"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="space-y-4"
+          >
             <form
               onSubmit={handleAddClient}
-              className="flex flex-wrap gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+              className="flex flex-wrap gap-3 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/50 p-4 shadow-xs transition-colors"
             >
               <input
                 type="text"
                 value={newClientName}
                 onChange={(e) => setNewClientName(e.target.value)}
                 placeholder="New client workspace name..."
-                className="flex-1 min-w-[200px] rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+                className="flex-1 min-w-[200px] rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none transition-colors"
               />
               <button
                 type="submit"
                 disabled={creatingClient}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-amber-400 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 transition hover:bg-zinc-800 dark:hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
               >
                 {creatingClient ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -971,11 +1093,13 @@ export function AgencyDashboardClient() {
                 return (
                   <div
                     key={client.id}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 sm:p-5 space-y-3"
+                    className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-4 sm:p-5 space-y-3 shadow-xs hover:border-zinc-300 dark:hover:border-zinc-700 transition-all"
                   >
                     <div>
-                      <p className="font-semibold text-zinc-100">{client.name}</p>
-                      <p className="mt-0.5 text-xs text-zinc-500">
+                      <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                        {client.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                         /{client.slug}
                       </p>
                     </div>
@@ -991,13 +1115,13 @@ export function AgencyDashboardClient() {
                           }))
                         }
                         placeholder="Invite client email..."
-                        className="flex-1 min-w-0 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
+                        className="flex-1 min-w-0 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none transition-colors"
                       />
                       <button
                         type="button"
                         onClick={() => void handleInviteClient(client.id)}
                         disabled={invitingClientId === client.id}
-                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1.5 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition cursor-pointer disabled:opacity-50"
                       >
                         <Mail className="h-3 w-3" />
                         <span>Invite</span>
@@ -1005,7 +1129,7 @@ export function AgencyDashboardClient() {
                     </div>
 
                     {inviteLink && (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-200">
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] text-emerald-700 dark:text-emerald-200">
                         <span className="truncate">{inviteLink}</span>
                         <button
                           type="button"
@@ -1014,7 +1138,7 @@ export function AgencyDashboardClient() {
                             setCopiedClientId(client.id);
                             setTimeout(() => setCopiedClientId(null), 1500);
                           }}
-                          className="shrink-0 text-emerald-300 hover:text-white cursor-pointer"
+                          className="shrink-0 text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-white cursor-pointer"
                         >
                           {copiedClientId === client.id ? (
                             <Check className="h-3.5 w-3.5" />
@@ -1028,26 +1152,38 @@ export function AgencyDashboardClient() {
                 );
               })}
             </div>
-          </section>
+          </motion.section>
         ) : filteredContent.length === 0 ? (
-          <section className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 p-10 sm:p-12 text-center space-y-3">
-            <p className="text-sm font-medium text-zinc-300">
+          <motion.section
+            key={`tab-empty-${activeTab}`}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/30 p-10 sm:p-12 text-center space-y-3"
+          >
+            <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
               No content items in this view yet
             </p>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               Upload your first post to send it for client approval.
             </p>
             <button
               type="button"
               onClick={() => setUploadOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition cursor-pointer"
             >
               <Upload className="h-3.5 w-3.5" />
               <span>Upload Content</span>
             </button>
-          </section>
+          </motion.section>
         ) : (
-          <section className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.section
+            key={`tab-list-${activeTab}`}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="grid gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
             {filteredContent.map((item) => {
               const client = clients.find((c) => c.id === item.client_id);
               const feedbackList = feedbackByContentId[item.id];
@@ -1062,19 +1198,19 @@ export function AgencyDashboardClient() {
                     setSelectedContentDetail(item);
                     if (agencyId) void handleLoadFeedback(item.id);
                   }}
-                  className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-4 sm:p-5 transition cursor-pointer"
+                  className="flex flex-col justify-between rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 p-4 sm:p-5 shadow-xs transition-all cursor-pointer"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded-lg bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+                        <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
                           {item.platform}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/60 px-2 py-0.5 text-[10px] text-zinc-400">
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-400">
                           {isVideo ? (
-                            <Film className="h-3 w-3 text-amber-400/80" />
+                            <Film className="h-3 w-3 text-amber-500 dark:text-amber-400/80" />
                           ) : (
-                            <ImageIcon className="h-3 w-3 text-sky-400/80" />
+                            <ImageIcon className="h-3 w-3 text-sky-500 dark:text-sky-400/80" />
                           )}
                           <span>{isVideo ? "Video" : "Photo"}</span>
                         </span>
@@ -1082,11 +1218,11 @@ export function AgencyDashboardClient() {
                       <StatusBadge status={item.status} />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-zinc-100 leading-snug">
+                      <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 leading-snug">
                         {item.title}
                       </h3>
                       {item.caption && (
-                        <p className="mt-1 line-clamp-2 text-xs text-zinc-400 leading-relaxed">
+                        <p className="mt-1 line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
                           {item.caption}
                         </p>
                       )}
@@ -1098,23 +1234,23 @@ export function AgencyDashboardClient() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         {((feedbackList && feedbackList.length > 0) || item.last_feedback) && (
-                          <div className="space-y-1.5 rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-[11px] text-zinc-200">
-                            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-red-300">
+                          <div className="space-y-1.5 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-[11px] text-zinc-700 dark:text-zinc-200">
+                            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-300">
                               <span>Client Feedback</span>
                               {feedbackList?.[0]?.annotation_count ? (
-                                <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[9.5px] text-amber-300">
+                                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] text-amber-700 dark:text-amber-300">
                                   {feedbackList[0].annotation_count} annotation(s)
                                 </span>
                               ) : null}
                             </div>
                             {feedbackList && feedbackList.length > 0 ? (
                               feedbackList.slice(0, 3).map((fb) => (
-                                <p key={fb.id} className="text-zinc-300 leading-relaxed">
+                                <p key={fb.id} className="text-zinc-700 dark:text-zinc-300 leading-relaxed">
                                   • {fb.comment}
                                 </p>
                               ))
                             ) : (
-                              <p className="text-zinc-300 leading-relaxed">• {item.last_feedback}</p>
+                              <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed">• {item.last_feedback}</p>
                             )}
                           </div>
                         )}
@@ -1126,12 +1262,12 @@ export function AgencyDashboardClient() {
                               setSelectedContentDetail(item);
                               if (agencyId) void handleLoadFeedback(item.id);
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 px-3 py-1.5 text-[11px] font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition cursor-pointer"
                           >
                             <MessageSquare className="h-3 w-3" />
                             <span>View Details</span>
                           </button>
-                          <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer">
+                          <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-900 dark:bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-50 dark:text-zinc-200 hover:bg-zinc-800 dark:hover:bg-zinc-700 transition cursor-pointer">
                             {reuploadingId === item.id ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
@@ -1153,7 +1289,7 @@ export function AgencyDashboardClient() {
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-zinc-800/80 pt-3 text-xs text-zinc-500">
+                  <div className="mt-4 flex items-center justify-between border-t border-zinc-200/80 dark:border-zinc-800/80 pt-3 text-xs text-zinc-500 dark:text-zinc-400">
                     <span>{client?.name ?? "Unknown Client"}</span>
                     {item.planned_post_date && (
                       <span className="inline-flex items-center gap-1">
@@ -1165,14 +1301,20 @@ export function AgencyDashboardClient() {
                 </article>
               );
             })}
-          </section>
+          </motion.section>
         )}
       </main>
 
       <UploadContentModal
         open={uploadOpen}
         clients={clients}
-        onClose={() => setUploadOpen(false)}
+        initialDate={uploadInitialDate}
+        initialFile={uploadInitialFile}
+        onClose={() => {
+          setUploadOpen(false);
+          setUploadInitialDate(null);
+          setUploadInitialFile(null);
+        }}
         onCreateClient={createClientWorkspace}
         onSubmit={handleUploadSubmit}
       />
@@ -1191,30 +1333,30 @@ export function AgencyDashboardClient() {
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/75 p-4 backdrop-blur-sm"
             onClick={() => setSelectedContentDetail(null)}
           >
             <div
-              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-5 sm:p-6 shadow-2xl space-y-4"
+              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-3">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-300">
+                    <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:text-zinc-300">
                       {detail.platform}
                     </span>
                     <StatusBadge status={detail.status} />
-                    <span className="text-xs text-zinc-400">· {clientName}</span>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">· {clientName}</span>
                   </div>
-                  <h2 className="text-base font-semibold text-zinc-50">
+                  <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
                     {detail.title}
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedContentDetail(null)}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1259,7 +1401,7 @@ export function AgencyDashboardClient() {
               )}
 
               {detail.caption && (
-                <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-xs text-zinc-300">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
                     Post Caption
                   </p>
@@ -1269,7 +1411,7 @@ export function AgencyDashboardClient() {
 
               {/* Client Feedback History */}
               <div className="space-y-2">
-                <p className="text-xs font-semibold text-red-300">
+                <p className="text-xs font-semibold text-red-600 dark:text-red-300">
                   What the Client Wants ({notes.length || (detail.last_feedback ? 1 : 0)})
                 </p>
                 {notes.length > 0 ? (
@@ -1277,10 +1419,10 @@ export function AgencyDashboardClient() {
                     {notes.map((fb) => (
                       <div
                         key={fb.id}
-                        className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-xs space-y-1"
+                        className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs space-y-1"
                       >
-                        <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                          <span className="font-medium text-zinc-200">
+                        <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                          <span className="font-medium text-zinc-900 dark:text-zinc-200">
                             {fb.author_name || "Client Approver"}
                           </span>
                           <span>
@@ -1292,9 +1434,9 @@ export function AgencyDashboardClient() {
                             })}
                           </span>
                         </div>
-                        <p className="text-zinc-200">{fb.comment}</p>
+                        <p className="text-zinc-800 dark:text-zinc-200">{fb.comment}</p>
                         {(fb.annotation_count ?? 0) > 0 && (
-                          <p className="text-[10.5px] text-amber-300">
+                          <p className="text-[10.5px] text-amber-700 dark:text-amber-300">
                             Includes {fb.annotation_count} visual annotation(s) shown on preview above.
                           </p>
                         )}
@@ -1302,7 +1444,7 @@ export function AgencyDashboardClient() {
                     ))}
                   </div>
                 ) : detail.last_feedback ? (
-                  <div className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-xs text-zinc-200">
+                  <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-zinc-800 dark:text-zinc-200">
                     {detail.last_feedback}
                   </div>
                 ) : (
@@ -1322,13 +1464,13 @@ export function AgencyDashboardClient() {
                 previousFeedback={detail.previous_feedback}
               />
 
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
-                <span className="text-xs text-zinc-400">
+              <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">
                   {detail.planned_post_date
                     ? `Planned: ${detail.planned_post_date.slice(0, 10)}`
                     : "No planned date set"}
                 </span>
-                <label className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition cursor-pointer">
                   {reuploadingId === detail.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
@@ -1403,5 +1545,6 @@ export function AgencyDashboardClient() {
         </div>
       )}
     </div>
+    </>
   );
 }
