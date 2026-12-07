@@ -263,6 +263,13 @@ export function ClientFeedClient() {
   const [texts, setTexts] = useState<AnnotationText[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
   const micControlsRef = useRef<HTMLDivElement>(null);
+  const tabsScrollRef = useRef<HTMLDivElement>(null);
+  const tabsDragState = useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    dragged: false,
+  });
 
   const voice = useVoiceDictation();
 
@@ -504,8 +511,41 @@ export function ClientFeedClient() {
 
       {activeTab === "feed" && (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-1">
-          {/* Platform / Channel Classification Tabs */}
-          <div className="mb-2 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Platform / Channel Classification Tabs (swipe/drag + mouse-wheel horizontal scroll, hidden scrollbar) */}
+          <div
+            ref={tabsScrollRef}
+            onPointerDown={(e) => {
+              const el = tabsScrollRef.current;
+              if (!el) return;
+              tabsDragState.current = {
+                isDown: true,
+                startX: e.clientX,
+                scrollLeft: el.scrollLeft,
+                dragged: false,
+              };
+            }}
+            onPointerMove={(e) => {
+              const el = tabsScrollRef.current;
+              if (!el || !tabsDragState.current.isDown) return;
+              const dx = e.clientX - tabsDragState.current.startX;
+              if (Math.abs(dx) > 4) {
+                tabsDragState.current.dragged = true;
+                el.scrollLeft = tabsDragState.current.scrollLeft - dx;
+              }
+            }}
+            onPointerUp={() => {
+              tabsDragState.current.isDown = false;
+            }}
+            onPointerLeave={() => {
+              tabsDragState.current.isDown = false;
+            }}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+            className="mb-2 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto pb-0.5 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {PLATFORM_TABS.map((tab) => {
               const count =
                 tab.id === "all"
@@ -516,7 +556,18 @@ export function ClientFeedClient() {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setPlatformFilter(tab.id)}
+                  onClick={(e) => {
+                    if (tabsDragState.current.dragged) {
+                      tabsDragState.current.dragged = false;
+                      return;
+                    }
+                    setPlatformFilter(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
                     isSelected
                       ? "border-amber-400/60 bg-amber-400 text-zinc-950"
