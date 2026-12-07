@@ -571,7 +571,7 @@ export function ClientFeedClient() {
                 e.currentTarget.scrollLeft += e.deltaY;
               }
             }}
-            className="mb-2 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto pb-0.5 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="mb-2 flex shrink-0 cursor-grab touch-pan-x items-center gap-2 overflow-x-auto pb-0.5 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {PLATFORM_TABS.map((tab) => {
               const count =
@@ -595,7 +595,7 @@ export function ClientFeedClient() {
                       block: "nearest",
                     });
                   }}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                  className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
                     isSelected
                       ? "border-amber-400/60 bg-amber-400 text-zinc-950"
                       : "border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
@@ -710,19 +710,19 @@ export function ClientFeedClient() {
                       </div>
                       <div
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute top-3 left-3 z-20 flex items-center gap-1.5"
+                        className="absolute top-3 left-3 z-20 flex items-center gap-2"
                       >
                         <button
                           type="button"
                           onClick={toggleVideoPlayback}
                           aria-label={isPaused ? "Play video" : "Pause video"}
                           title={isPaused ? "Play" : "Pause to annotate frame"}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
                         >
                           {isPaused ? (
-                            <Play className="h-3.5 w-3.5 fill-current" />
+                            <Play className="h-4 w-4 fill-current" />
                           ) : (
-                            <Pause className="h-3.5 w-3.5" />
+                            <Pause className="h-4 w-4" />
                           )}
                         </button>
                         <button
@@ -730,7 +730,7 @@ export function ClientFeedClient() {
                           onClick={() => setIsMuted((m) => !m)}
                           aria-label={isMuted ? "Unmute video" : "Mute video"}
                           title={isMuted ? "Unmute" : "Mute"}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
                         >
                           {isMuted ? (
                             <VolumeX className="h-4 w-4" />
@@ -872,10 +872,10 @@ export function ClientFeedClient() {
                     onTextsChange={setTexts}
                   />
 
-                  {/* Messenger-style floating icon buttons on the right (icon backgrounds only, low opacity when idle) */}
+                  {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-3 right-3 z-20 flex flex-col items-center gap-2 transition-opacity duration-200 ${
+                    className={`absolute top-3 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
                       activeTool
                         ? "opacity-100"
                         : "opacity-40 hover:opacity-80"
@@ -886,7 +886,7 @@ export function ClientFeedClient() {
                       onClick={() => toggleTool("draw")}
                       aria-label="Draw"
                       title="Draw"
-                      className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition ${
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
                         activeTool === "draw"
                           ? "bg-amber-400 text-zinc-950 shadow-md"
                           : "bg-black/55 text-white hover:bg-black/75"
@@ -899,7 +899,7 @@ export function ClientFeedClient() {
                       onClick={() => toggleTool("text")}
                       aria-label="Add text"
                       title="Text"
-                      className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${
+                      className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${
                         activeTool === "text"
                           ? "bg-amber-400 text-zinc-950 shadow-md"
                           : "bg-black/55 text-white hover:bg-black/75"
@@ -912,7 +912,7 @@ export function ClientFeedClient() {
                       onClick={() => toggleTool("eraser")}
                       aria-label="Eraser"
                       title="Eraser"
-                      className={`flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition ${
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
                         activeTool === "eraser"
                           ? "bg-amber-400 text-zinc-950 shadow-md"
                           : "bg-black/55 text-white hover:bg-black/75"
@@ -926,7 +926,7 @@ export function ClientFeedClient() {
                         onClick={handleUndo}
                         aria-label="Undo"
                         title="Undo"
-                        className="flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
                       >
                         <Undo2 className="h-4 w-4" />
                       </button>
@@ -1261,7 +1261,7 @@ export function ClientFeedClient() {
                   Color used when marking up content
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {INK_COLOR_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
@@ -1270,7 +1270,7 @@ export function ClientFeedClient() {
                     aria-label={`Ink color ${opt.label}`}
                     title={opt.label}
                     style={{ backgroundColor: opt.value }}
-                    className={`h-6 w-6 rounded-full transition ${
+                    className={`h-9 w-9 rounded-full transition ${
                       inkColor === opt.value
                         ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
                         : "opacity-60 hover:opacity-100"
