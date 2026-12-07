@@ -15,7 +15,6 @@ import {
   FastForward,
   Volume2,
   VolumeX,
-  Clock,
 } from "lucide-react";
 import {
   PreviewAnnotationCanvas,
@@ -102,11 +101,6 @@ export function ImageAnnotatorModal({
       vid.currentTime = next;
     }
     setCurrentTime(next);
-  }
-
-  function pinCurrentTimestamp() {
-    const stamp = `[${formatTime(currentTime)}]`;
-    setComment((prev) => (prev ? `${prev} ${stamp} ` : `${stamp} `));
   }
 
   const voice = useVoiceDictation((spoken) => {
@@ -351,15 +345,7 @@ export function ImageAnnotatorModal({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={pinCurrentTimestamp}
-              title="Insert current timestamp into feedback"
-              className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] font-medium text-amber-300 transition hover:bg-amber-400/20"
-            >
-              <Clock className="h-3 w-3" />
-              <span>Pin {formatTime(currentTime)}</span>
-            </button>
+            <div className="w-8" />
           </div>
         </div>
       )}

@@ -28,10 +28,7 @@ import {
   Clock,
   RefreshCw,
   ShieldCheck,
-  HelpCircle,
   X,
-  ArrowRight,
-  ArrowLeft,
   MoreHorizontal,
   Play,
   Pause,
@@ -208,7 +205,6 @@ export function ClientFeedClient() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
-  const [showQuickGuide, setShowQuickGuide] = useState(true);
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -483,28 +479,15 @@ export function ClientFeedClient() {
   return (
     <main
       className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 px-4 pt-4 pb-3 text-zinc-50 transition-all ${
-        activeTab === "approved" ? "max-w-5xl" : "max-w-md"
+        activeTab === "approved" && approvedItems.length > 0
+          ? "max-w-5xl"
+          : "max-w-md"
       }`}
     >
       <header className="flex shrink-0 items-center justify-end pb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-400">
-            {pendingItems.length} left to review
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowQuickGuide((v) => !v)}
-            aria-label="How it works"
-            title="How it works"
-            className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
-              showQuickGuide
-                ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <span className="text-xs text-zinc-400">
+          {pendingItems.length} left to review
+        </span>
       </header>
 
       {activeTab === "feed" && (
@@ -542,51 +525,6 @@ export function ClientFeedClient() {
               );
             })}
           </div>
-
-          {/* Skippable 3-step quick guide for non-techy clients */}
-          {showQuickGuide && currentItem && (
-            <div className="mb-2 shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-2.5 text-[11px]">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-zinc-200">
-                  3 Easy Steps to Review
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowQuickGuide(false)}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
-                >
-                  <span>Got it</span>
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded-xl bg-emerald-500/10 px-2 py-1.5 text-emerald-300">
-                  <div className="inline-flex items-center gap-1 font-semibold">
-                    <span>Right</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-emerald-200/80">
-                    Approve post
-                  </p>
-                </div>
-                <div className="rounded-xl bg-red-500/10 px-2 py-1.5 text-red-300">
-                  <div className="inline-flex items-center gap-1 font-semibold">
-                    <ArrowLeft className="h-3 w-3" />
-                    <span>Left</span>
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-red-200/80">
-                    Ask for edits
-                  </p>
-                </div>
-                <div className="rounded-xl bg-amber-500/10 px-2 py-1.5 text-amber-300">
-                  <div className="font-semibold">Draw + Mic</div>
-                  <p className="mt-0.5 text-[10px] text-amber-200/80">
-                    Point &amp; explain
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
 
           <section className="flex min-h-0 flex-1 flex-col">
             {currentItem ? (
@@ -1151,7 +1089,7 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      <nav className="mt-2 grid shrink-0 grid-cols-4 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-1.5">
+      <nav className="mx-auto mt-2 grid w-full max-w-md shrink-0 grid-cols-4 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-1.5">
         <button
           type="button"
           onClick={() => setActiveTab("feed")}
