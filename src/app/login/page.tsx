@@ -8,11 +8,23 @@ import { Sparkles, Loader2, ArrowLeft, ShieldCheck } from "lucide-react";
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const nextParam = searchParams.get("next") ?? "/agency";
-  const safeNext =
-    nextParam.startsWith("/") && !nextParam.startsWith("//")
-      ? nextParam
-      : "/agency";
+  const rawNext = searchParams.get("next");
+  const initialMode: "client" | "agency" =
+    rawNext === "/agency" ? "agency" : "client";
+  const [loginAs, setLoginAs] = useState<"client" | "agency">(initialMode);
+
+  const isCustomNext =
+    rawNext &&
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    rawNext !== "/agency" &&
+    rawNext !== "/client";
+
+  const safeNext = isCustomNext
+    ? rawNext
+    : loginAs === "agency"
+      ? "/agency"
+      : "/client";
   const urlError = searchParams.get("error");
 
   const [loading, setLoading] = useState(false);
@@ -87,6 +99,32 @@ function LoginForm() {
             {error}
           </div>
         )}
+
+        {/* Client / Agency workspace selector */}
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-950 p-1 ring-1 ring-zinc-800">
+          <button
+            type="button"
+            onClick={() => setLoginAs("client")}
+            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+              loginAs === "client"
+                ? "bg-white text-black shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Client Review
+          </button>
+          <button
+            type="button"
+            onClick={() => setLoginAs("agency")}
+            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+              loginAs === "agency"
+                ? "bg-white text-black shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Agency Team
+          </button>
+        </div>
 
         <button
           type="button"

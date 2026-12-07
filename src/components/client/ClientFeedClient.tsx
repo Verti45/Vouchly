@@ -1458,15 +1458,15 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      {/* Native flush bottom tab bar (no boxed border rectangle) */}
-      <nav className="mx-auto mt-2 grid w-full max-w-md shrink-0 grid-cols-4 border-t border-white/[0.08] pt-2 pb-1">
+      {/* Floating Instagram-style frosted-glass pill bottom nav */}
+      <nav className="mx-auto mt-2 mb-1 grid w-full max-w-[330px] shrink-0 grid-cols-4 gap-1 rounded-full bg-[#161616]/90 px-2 py-1.5 backdrop-blur-xl ring-1 ring-white/[0.12] shadow-[0_14px_40px_rgba(0,0,0,0.85)]">
         <button
           type="button"
           onClick={() => setActiveTab("feed")}
-          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
+          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
             activeTab === "feed"
-              ? "text-white"
-              : "text-neutral-500 hover:text-neutral-300"
+              ? "bg-white/[0.12] text-white"
+              : "text-neutral-400 hover:text-neutral-200"
           }`}
         >
           <Flame className="h-5 w-5" />
@@ -1475,10 +1475,10 @@ export function ClientFeedClient() {
         <button
           type="button"
           onClick={() => setActiveTab("approved")}
-          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
+          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
             activeTab === "approved"
-              ? "text-white"
-              : "text-neutral-500 hover:text-neutral-300"
+              ? "bg-white/[0.12] text-white"
+              : "text-neutral-400 hover:text-neutral-200"
           }`}
         >
           <CheckCircle2 className="h-5 w-5" />
@@ -1487,10 +1487,10 @@ export function ClientFeedClient() {
         <button
           type="button"
           onClick={() => setActiveTab("activity")}
-          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
+          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
             activeTab === "activity"
-              ? "text-white"
-              : "text-neutral-500 hover:text-neutral-300"
+              ? "bg-white/[0.12] text-white"
+              : "text-neutral-400 hover:text-neutral-200"
           }`}
         >
           <History className="h-5 w-5" />
@@ -1499,10 +1499,10 @@ export function ClientFeedClient() {
         <button
           type="button"
           onClick={() => setActiveTab("profile")}
-          className={`flex flex-col items-center gap-1 py-1 text-[10px] font-medium transition ${
+          className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition ${
             activeTab === "profile"
-              ? "text-white"
-              : "text-neutral-500 hover:text-neutral-300"
+              ? "bg-white/[0.12] text-white"
+              : "text-neutral-400 hover:text-neutral-200"
           }`}
         >
           <User className="h-5 w-5" />

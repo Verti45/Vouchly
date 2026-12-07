@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -14,8 +14,14 @@ import {
 import type { ContentItem } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 
+type CalendarPost = ContentItem & {
+  media_type?: "video" | "image";
+  media_url?: string;
+  poster_url?: string;
+};
+
 interface ApprovedCalendarProps {
-  items: ContentItem[];
+  items: CalendarPost[];
   onGoToFeed?: () => void;
 }
 
@@ -48,6 +54,12 @@ const PLATFORM_META: Record<
     badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
     dot: "bg-sky-400",
     short: "IN",
+  },
+  blog: {
+    label: "Blog",
+    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    dot: "bg-emerald-400",
+    short: "BG",
   },
   facebook: {
     label: "Facebook",
@@ -86,15 +98,6 @@ function parseDateKey(dateKey: string): Date {
   return new Date(y, (m || 1) - 1, d || 1);
 }
 
-function formatAgendaDate(dateKey: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
-  return parseDateKey(dateKey).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 function formatShortDate(dateKey: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
   return parseDateKey(dateKey).toLocaleDateString("en-US", {
@@ -103,10 +106,26 @@ function formatShortDate(dateKey: string): string {
   });
 }
 
+function formatWeekday(dateKey: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return "";
+  return parseDateKey(dateKey).toLocaleDateString("en-US", {
+    weekday: "long",
+  });
+}
+
 export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
+  const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
-  const [selectedPost, setSelectedPost] = useState<ContentItem | null>(null);
+  const [selectedPost, setSelectedPost] = useState<CalendarPost | null>(null);
+
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const dragState = useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    dragged: false,
+  });
 
   const filteredItems = useMemo(() => {
     if (platformFilter === "all") return items;
@@ -115,28 +134,22 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
     );
   }, [items, platformFilter]);
 
-  const { byDate, unscheduled, sortedDates, availablePlatforms } = useMemo(() => {
-    const map = new Map<string, ContentItem[]>();
-    const noDate: ContentItem[] = [];
+  const { byDate, sortedDates, availablePlatforms } = useMemo(() => {
+    const map = new Map<string, CalendarPost[]>();
     const platforms = new Set<string>();
     for (const item of filteredItems) {
       platforms.add(item.platform.toLowerCase());
-      const key = item.planned_post_date?.slice(0, 10);
-      if (key && /^\d{4}-\d{2}-\d{2}$/.test(key)) {
-        const list = map.get(key) ?? [];
-        list.push(item);
-        map.set(key, list);
-      } else {
-        noDate.push(item);
-      }
+      const key = item.planned_post_date?.slice(0, 10) || todayKey;
+      const list = map.get(key) ?? [];
+      list.push(item);
+      map.set(key, list);
     }
     return {
       byDate: map,
-      unscheduled: noDate,
       sortedDates: Array.from(map.keys()).sort(),
       availablePlatforms: Array.from(platforms).sort(),
     };
-  }, [filteredItems]);
+  }, [filteredItems, todayKey]);
 
   const initialDateKey = useMemo(() => {
     const upcoming = sortedDates.find((d) => d >= todayKey);
@@ -149,11 +162,35 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
     return new Date(dt.getFullYear(), dt.getMonth(), 1);
   });
 
+  // Build horizontal swipeable day cards (all days in current month, starting with scheduled days or around today)
+  const dayCards = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startDate = parseDateKey(initialDateKey);
+    const startDay =
+      startDate.getFullYear() === year && startDate.getMonth() === month
+        ? Math.max(1, startDate.getDate() - 1)
+        : 1;
+
+    const result: { dateKey: string; label: string; weekday: string; isToday: boolean }[] = [];
+    for (let d = startDay; d <= daysInMonth; d++) {
+      const key = toDateKey(new Date(year, month, d));
+      result.push({
+        dateKey: key,
+        label: formatShortDate(key),
+        weekday: formatWeekday(key),
+        isToday: key === todayKey,
+      });
+    }
+    return result;
+  }, [viewMonth, initialDateKey, todayKey]);
+
   const monthCells = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const firstDay = new Date(year, month, 1);
-    const startOffset = firstDay.getDay(); // Sun-first like iOS Calendar
+    const startOffset = firstDay.getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
 
@@ -174,39 +211,29 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
     year: "numeric",
   });
 
-  const selectedDayPosts = byDate.get(selectedDateKey) ?? [];
-
-  function selectDate(dateKey: string) {
-    setSelectedDateKey(dateKey);
-    const dt = parseDateKey(dateKey);
-    if (
-      dt.getFullYear() !== viewMonth.getFullYear() ||
-      dt.getMonth() !== viewMonth.getMonth()
-    ) {
-      setViewMonth(new Date(dt.getFullYear(), dt.getMonth(), 1));
-    }
+  function shiftMonth(delta: number) {
+    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
   }
 
   if (items.length === 0) {
     return (
-      <section className="my-4 flex-1 flex flex-col gap-3 overflow-y-auto">
-        <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 sm:p-10 text-center space-y-3">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400">
+      <section className="my-auto flex flex-1 flex-col items-center justify-center">
+        <div className="w-full rounded-[28px] bg-[#121212] p-8 text-center ring-1 ring-white/[0.08]">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400">
             <CalendarIcon className="h-5 w-5" />
           </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-zinc-200">
-              No approved posts scheduled yet
-            </p>
-            <p className="text-xs text-zinc-500 max-w-sm mx-auto">
-              Approved posts automatically appear on their scheduled date here.
-            </p>
-          </div>
+          <p className="mt-4 text-sm font-semibold text-white">
+            No approved posts yet
+          </p>
+          <p className="mt-1.5 text-xs leading-relaxed text-neutral-400">
+            Swipe right on posts in your Feed and they&apos;ll appear here by
+            their posting date.
+          </p>
           {onGoToFeed && (
             <button
               type="button"
               onClick={onGoToFeed}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400/15 border border-amber-400/30 px-4 py-2 text-xs font-medium text-amber-300 hover:bg-amber-400/25 transition-colors cursor-pointer"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-black transition hover:bg-neutral-200 cursor-pointer"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>Go to Feed</span>
@@ -218,17 +245,67 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
   }
 
   return (
-    <section className="my-2 flex-1 flex flex-col gap-4 overflow-y-auto">
-      {/* Platform Filter Pills */}
+    <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
+      {/* Top Month + Mode Switcher */}
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => shiftMonth(-1)}
+            aria-label="Previous month"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="px-1 text-sm font-semibold tracking-tight text-white">
+            {monthLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => shiftMonth(1)}
+            aria-label="Next month"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.06] text-neutral-300 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="inline-flex rounded-full bg-white/[0.06] p-0.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setViewMode("cards")}
+            className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+              viewMode === "cards"
+                ? "bg-white text-black"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            Cards
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("month")}
+            className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+              viewMode === "month"
+                ? "bg-white text-black"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            Month
+          </button>
+        </div>
+      </div>
+
+      {/* Channel Filter Pills */}
       {availablePlatforms.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             onClick={() => setPlatformFilter("all")}
-            className={`shrink-0 rounded-full px-3.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer ${
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
               platformFilter === "all"
-                ? "border-zinc-50 bg-zinc-50 text-zinc-950"
-                : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:text-zinc-100"
+                ? "bg-white text-black"
+                : "bg-white/[0.06] text-neutral-400 hover:text-white"
             }`}
           >
             All ({items.length})
@@ -241,10 +318,10 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
                 key={plat}
                 type="button"
                 onClick={() => setPlatformFilter(plat)}
-                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer ${
                   active
-                    ? meta.badge
-                    : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:text-zinc-200"
+                    ? "bg-white text-black"
+                    : "bg-white/[0.06] text-neutral-400 hover:text-white"
                 }`}
               >
                 {meta.label}
@@ -254,275 +331,269 @@ export function ApprovedCalendar({ items, onGoToFeed }: ApprovedCalendarProps) {
         </div>
       )}
 
-      {/* iOS Calendar Split Layout: Month Grid + Selected Day Agenda */}
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr] items-start">
-        {/* ── iOS-Style Month Grid (Fits 100% on mobile, zero horizontal scroll) ── */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-3.5 sm:p-4 space-y-3">
-          {/* Month Header */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-100">
-              {monthLabel}
-            </h2>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => selectDate(todayKey)}
-                className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:bg-zinc-800 transition-colors cursor-pointer"
+      {/* ── HORIZONTAL SWIPEABLE DAY CARDS (Matching your sketch!) ── */}
+      {viewMode === "cards" && (
+        <div
+          ref={carouselRef}
+          onPointerDown={(e) => {
+            const el = carouselRef.current;
+            if (!el) return;
+            dragState.current = {
+              isDown: true,
+              startX: e.clientX,
+              scrollLeft: el.scrollLeft,
+              dragged: false,
+            };
+          }}
+          onPointerMove={(e) => {
+            const el = carouselRef.current;
+            if (!el || !dragState.current.isDown) return;
+            const dx = e.clientX - dragState.current.startX;
+            if (Math.abs(dx) > 5) {
+              dragState.current.dragged = true;
+              el.scrollLeft = dragState.current.scrollLeft - dx;
+            }
+          }}
+          onPointerUp={() => {
+            dragState.current.isDown = false;
+          }}
+          onPointerLeave={() => {
+            dragState.current.isDown = false;
+          }}
+          onWheel={(e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+              e.currentTarget.scrollLeft += e.deltaY;
+            }
+          }}
+          className="flex min-h-0 flex-1 cursor-grab touch-pan-x snap-x snap-mandatory gap-3 overflow-x-auto pb-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {dayCards.map((day) => {
+            const dayPosts = byDate.get(day.dateKey) ?? [];
+            return (
+              <article
+                key={day.dateKey}
+                className="flex h-full w-[78%] max-w-[320px] shrink-0 snap-center flex-col overflow-hidden rounded-[26px] bg-[#121212] p-4 ring-1 ring-white/[0.08]"
               >
-                Today
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setViewMonth(
-                    (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
-                  )
-                }
-                aria-label="Previous month"
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setViewMonth(
-                    (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
-                  )
-                }
-                aria-label="Next month"
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 transition-colors cursor-pointer"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+                {/* Day Card Header (e.g. Dec 8 · Tuesday) */}
+                <div className="flex shrink-0 items-center justify-between pb-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-lg font-bold tracking-tight text-white">
+                        {day.label}
+                      </h3>
+                      {day.isToday && (
+                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          Today
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-neutral-500">{day.weekday}</p>
+                  </div>
+                  <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium tabular-nums text-neutral-300">
+                    {dayPosts.length} {dayPosts.length === 1 ? "post" : "posts"}
+                  </span>
+                </div>
+
+                {/* Day Card Body: Visual Scheduled Post Tiles */}
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {dayPosts.length === 0 ? (
+                    <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-white/[0.08] bg-black/40 p-6 text-center">
+                      <CalendarIcon className="h-5 w-5 text-neutral-600" />
+                      <p className="mt-2 text-xs text-neutral-500">
+                        No posts scheduled
+                      </p>
+                    </div>
+                  ) : (
+                    dayPosts.map((post) => {
+                      const plat = getPlatformMeta(post.platform);
+                      const isVideo =
+                        post.media_type === "video" ||
+                        post.platform === "tiktok" ||
+                        post.platform === "youtube";
+                      return (
+                        <button
+                          key={post.id}
+                          type="button"
+                          onClick={() => {
+                            if (dragState.current.dragged) {
+                              dragState.current.dragged = false;
+                              return;
+                            }
+                            setSelectedPost(post);
+                          }}
+                          className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-2xl bg-black text-left ring-1 ring-white/[0.08] transition hover:ring-white/25 cursor-pointer"
+                        >
+                          <div className="relative min-h-0 flex-1 w-full overflow-hidden bg-neutral-900">
+                            {post.media_url ? (
+                              isVideo ? (
+                                <video
+                                  src={post.media_url}
+                                  poster={post.poster_url}
+                                  muted
+                                  playsInline
+                                  className="pointer-events-none h-full w-full object-cover"
+                                />
+                              ) : (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={post.media_url}
+                                  alt={post.title}
+                                  draggable={false}
+                                  className="pointer-events-none h-full w-full object-cover"
+                                />
+                              )
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-neutral-600">
+                                {isVideo ? (
+                                  <Play className="h-8 w-8" />
+                                ) : (
+                                  <ImageIcon className="h-8 w-8" />
+                                )}
+                              </div>
+                            )}
+                            <span
+                              className={`absolute top-2.5 left-2.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-md ${plat.badge}`}
+                            >
+                              {plat.label}
+                            </span>
+                          </div>
+                          <div className="shrink-0 space-y-1 p-3">
+                            <p className="line-clamp-1 text-xs font-semibold text-white">
+                              {post.title}
+                            </p>
+                            {post.caption && (
+                              <p className="line-clamp-2 text-[11px] leading-snug text-neutral-400">
+                                {post.caption}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── COMPACT MONTH GRID VIEW ── */}
+      {viewMode === "month" && (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="rounded-[24px] bg-[#121212] p-4 ring-1 ring-white/[0.08]">
+            <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
+              {WEEKDAYS.map((d, i) => (
+                <div key={i}>{d}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-y-2">
+              {monthCells.map((cell) => {
+                const count = byDate.get(cell.dateKey)?.length ?? 0;
+                const isSelected = cell.dateKey === selectedDateKey;
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setSelectedDateKey(cell.dateKey)}
+                    className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
+                      cell.inMonth ? "" : "opacity-30"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
+                        isSelected
+                          ? "bg-white font-semibold text-black"
+                          : cell.isToday
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "text-neutral-200 hover:bg-white/[0.08]"
+                      }`}
+                    >
+                      {cell.dayNum}
+                    </span>
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        count > 0 ? "bg-emerald-400" : "bg-transparent"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Weekday Row */}
-          <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-zinc-500">
-            {WEEKDAYS.map((wd, idx) => (
-              <div key={`${wd}-${idx}`} className="py-1">
-                {wd}
-              </div>
-            ))}
-          </div>
-
-          {/* 7-Column Days Grid */}
-          <div className="grid grid-cols-7 gap-y-1 text-center">
-            {monthCells.map((cell) => {
-              const dayPosts = byDate.get(cell.dateKey) ?? [];
-              const isSelected = cell.dateKey === selectedDateKey;
-              const hasPosts = dayPosts.length > 0;
-
+          <div className="space-y-2">
+            {(byDate.get(selectedDateKey) ?? []).map((post) => {
+              const plat = getPlatformMeta(post.platform);
               return (
                 <button
-                  key={cell.dateKey}
+                  key={post.id}
                   type="button"
-                  onClick={() => selectDate(cell.dateKey)}
-                  className={`flex flex-col items-center justify-center py-1 rounded-xl transition cursor-pointer ${
-                    !cell.inMonth ? "opacity-30" : ""
-                  }`}
+                  onClick={() => setSelectedPost(post)}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#121212] p-3.5 text-left ring-1 ring-white/[0.08] transition hover:ring-white/20 cursor-pointer"
                 >
-                  <span
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
-                      isSelected
-                        ? "bg-zinc-50 text-zinc-950 font-semibold"
-                        : cell.isToday
-                          ? "bg-zinc-900 text-zinc-100 font-semibold ring-1 ring-zinc-600"
-                          : hasPosts
-                            ? "text-zinc-100 hover:bg-zinc-800"
-                            : "text-zinc-500 hover:bg-zinc-800/60"
-                    }`}
-                  >
-                    {cell.dayNum}
-                  </span>
-
-                  {/* Colored Platform Dots */}
-                  <div className="mt-1 flex h-1.5 items-center justify-center gap-0.5">
-                    {dayPosts.slice(0, 3).map((post) => (
-                      <span
-                        key={post.id}
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          getPlatformMeta(post.platform).dot
-                        }`}
-                      />
-                    ))}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-white">
+                      {post.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-400">
+                      {plat.label} · {formatShortDate(selectedDateKey)}
+                    </p>
                   </div>
+                  <StatusBadge status={post.status} />
                 </button>
               );
             })}
           </div>
-
-          {/* Quick Jump Pills */}
-          {sortedDates.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-zinc-800/80">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 shrink-0">
-                Scheduled:
-              </span>
-              {sortedDates.map((dk) => {
-                const active = dk === selectedDateKey;
-                return (
-                  <button
-                    key={dk}
-                    type="button"
-                    onClick={() => selectDate(dk)}
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium border transition cursor-pointer ${
-                      active
-                        ? "border-zinc-50 bg-zinc-50 text-zinc-950 font-semibold"
-                        : "border-zinc-800 bg-zinc-900/70 text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {formatShortDate(dk)} ({byDate.get(dk)?.length ?? 0})
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
-
-        {/* ── Selected Day Agenda (Updates immediately on date tap) ── */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-sm font-semibold text-zinc-100">
-              {formatAgendaDate(selectedDateKey)}
-            </h3>
-            <span className="text-xs text-zinc-400">
-              {selectedDayPosts.length}{" "}
-              {selectedDayPosts.length === 1 ? "post" : "posts"}
-            </span>
-          </div>
-
-          {selectedDayPosts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/30 p-6 text-center text-xs text-zinc-500">
-              No approved posts scheduled for {formatShortDate(selectedDateKey)}.
-              Tap any date with a colored dot to view scheduled posts.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {selectedDayPosts.map((post) => {
-                const plat = getPlatformMeta(post.platform);
-                const isVideo =
-                  post.platform.toLowerCase() === "tiktok" ||
-                  post.platform.toLowerCase() === "youtube";
-                return (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => setSelectedPost(post)}
-                    className="w-full text-left rounded-2xl border border-zinc-800 bg-zinc-900/75 hover:border-zinc-700 p-4 transition cursor-pointer flex items-start justify-between gap-3"
-                  >
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border ${plat.badge}`}
-                        >
-                          {plat.label}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300">
-                          <Clock className="h-3 w-3" />
-                          <span>Ready to post</span>
-                        </span>
-                      </div>
-                      <p className="text-sm font-semibold text-zinc-100">
-                        {post.title}
-                      </p>
-                      {post.caption && (
-                        <p className="text-xs text-zinc-400 line-clamp-2 leading-relaxed">
-                          {post.caption}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="h-12 w-12 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center shrink-0">
-                      {isVideo ? (
-                        <Play className="h-4 w-4 text-zinc-300 fill-zinc-300" />
-                      ) : (
-                        <ImageIcon className="h-4 w-4 text-zinc-400" />
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Unscheduled Approved Posts */}
-          {unscheduled.length > 0 && (
-            <div className="pt-2 space-y-2">
-              <p className="px-1 text-xs font-semibold text-zinc-400">
-                Unscheduled Approved ({unscheduled.length})
-              </p>
-              <div className="space-y-2">
-                {unscheduled.map((post) => (
-                  <button
-                    key={post.id}
-                    type="button"
-                    onClick={() => setSelectedPost(post)}
-                    className="w-full text-left rounded-2xl border border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 p-3.5 flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-semibold uppercase text-zinc-400">
-                        {post.platform}
-                      </span>
-                      <p className="truncate text-sm font-medium text-zinc-100">
-                        {post.title}
-                      </p>
-                    </div>
-                    <StatusBadge status={post.status} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Post Detail Modal */}
       {selectedPost && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           onClick={() => setSelectedPost(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#141414] p-5 ring-1 ring-white/[0.1] shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-semibold border ${
-                    getPlatformMeta(selectedPost.platform).badge
-                  }`}
-                >
-                  {getPlatformMeta(selectedPost.platform).label}
-                </span>
-                <StatusBadge status={selectedPost.status} />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      getPlatformMeta(selectedPost.platform).badge
+                    }`}
+                  >
+                    {getPlatformMeta(selectedPost.platform).label}
+                  </span>
+                  <StatusBadge status={selectedPost.status} />
+                </div>
+                <h3 className="mt-2 text-sm font-semibold text-white">
+                  {selectedPost.title}
+                </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedPost(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+                aria-label="Close"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-neutral-300 hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <h3 className="text-base font-semibold text-zinc-100">
-              {selectedPost.title}
-            </h3>
-
-            {selectedPost.planned_post_date && (
-              <div className="inline-flex items-center gap-1.5 text-xs text-emerald-300">
-                <CalendarIcon className="h-3.5 w-3.5" />
-                <span>
-                  Planned: {formatAgendaDate(selectedPost.planned_post_date.slice(0, 10))}
-                </span>
-              </div>
+            {selectedPost.caption && (
+              <p className="mt-3 text-xs leading-relaxed text-neutral-300">
+                {selectedPost.caption}
+              </p>
             )}
 
-            {selectedPost.caption && (
-              <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-wrap rounded-xl border border-zinc-800 bg-zinc-950/60 p-3">
-                {selectedPost.caption}
+            {selectedPost.planned_post_date && (
+              <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-neutral-400">
+                <Clock className="h-3.5 w-3.5" />
+                <span>Scheduled for {selectedPost.planned_post_date.slice(0, 10)}</span>
               </p>
             )}
           </div>
