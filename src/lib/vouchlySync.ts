@@ -20,6 +20,8 @@ export interface SharedFeedbackEntry {
   annotation_count?: number;
   lines?: AnnotationLine[];
   texts?: AnnotationText[];
+  stage_width?: number;
+  stage_height?: number;
   author_name?: string;
   created_at: string;
 }
@@ -44,7 +46,17 @@ export function readSharedContent<T extends SharedContentItem>(
       return fallback;
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+    if (!Array.isArray(parsed)) return fallback;
+    const seen = new Set<string>();
+    const deduped = (parsed as T[]).filter((item) => {
+      if (!item?.id || seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    });
+    if (deduped.length !== parsed.length) {
+      window.localStorage.setItem(CONTENT_KEY, JSON.stringify(deduped));
+    }
+    return deduped;
   } catch {
     return fallback;
   }

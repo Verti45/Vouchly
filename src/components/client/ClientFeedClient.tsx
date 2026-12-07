@@ -501,6 +501,8 @@ export function ClientFeedClient() {
       annotation_count: totalMarks,
       lines: payload.lines,
       texts: payload.texts,
+      stage_width: previewRef.current?.clientWidth || 360,
+      stage_height: previewRef.current?.clientHeight || 400,
       author_name: userProfile.name,
       created_at: new Date().toISOString(),
     });
