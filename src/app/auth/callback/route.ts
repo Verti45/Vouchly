@@ -10,40 +10,10 @@ export async function GET(request: Request) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
-  if (error) {
+  if (error || !data.user) {
     return NextResponse.redirect(`${origin}/login?error=auth_failed`);
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.redirect(`${origin}/login`);
-  }
-
-  const { data: agencyMembership } = await supabase
-    .from("agency_members")
-    .select("id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .maybeSingle();
-
-  if (agencyMembership) {
-    return NextResponse.redirect(`${origin}/client`);
-  }
-
-  const { data: clientMembership } = await supabase
-    .from("client_members")
-    .select("id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .maybeSingle();
-
-  if (clientMembership) {
-    return NextResponse.redirect(`${origin}/client`);
   }
 
   return NextResponse.redirect(`${origin}/client`);

@@ -1,7 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { X, Undo2, Send, Pencil, Eraser, Mic, MicOff } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import {
+  X,
+  Undo2,
+  Send,
+  Pencil,
+  Eraser,
+  Mic,
+  MicOff,
+  Play,
+  Pause,
+  Rewind,
+  FastForward,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import {
   PreviewAnnotationCanvas,
   type AnnotationLine,
@@ -47,6 +61,47 @@ export function ImageAnnotatorModal({
   const [texts, setTexts] = useState<AnnotationText[]>(initialTexts);
   const [comment, setComment] = useState(initialComment);
   const [activeTool, setActiveTool] = useState<AnnotationTool>("draw");
+
+  // Video editor transport state (only active when mediaType === "video")
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(true);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  function formatTime(sec: number) {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const mins = Math.floor(sec / 60);
+    const secs = Math.floor(sec % 60);
+    return `${mins}:${secs.toString().padStart(2, "0")}`;
+  }
+
+  function togglePlay() {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(() => {});
+    } else {
+      vid.pause();
+    }
+  }
+
+  function seekBy(deltaSeconds: number) {
+    const vid = videoRef.current;
+    if (!vid) return;
+    const next = Math.max(0, Math.min(vid.duration || 0, vid.currentTime + deltaSeconds));
+    vid.currentTime = next;
+    setCurrentTime(next);
+  }
+
+  function handleScrub(e: React.ChangeEvent<HTMLInputElement>) {
+    const vid = videoRef.current;
+    const next = Number(e.target.value);
+    if (vid) {
+      vid.currentTime = next;
+    }
+    setCurrentTime(next);
+  }
 
   const voice = useVoiceDictation((spoken) => {
     setComment((prev) => {
@@ -95,7 +150,7 @@ export function ImageAnnotatorModal({
       <header className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3">
         <div className="min-w-0 pr-3">
           <h2 className="text-sm font-semibold text-zinc-50">
-            Annotate &amp; Request Changes
+            Draw &amp; Request Changes
           </h2>
           <p className="truncate text-xs text-zinc-400">{title}</p>
         </div>
@@ -114,12 +169,20 @@ export function ImageAnnotatorModal({
         {mediaUrl ? (
           mediaType === "video" ? (
             <video
+              ref={videoRef}
               src={mediaUrl}
               poster={posterUrl}
-              muted
+              muted={isMuted}
               loop
               playsInline
-              autoPlay
+              onPlay={() => setIsPlaying(true)}
+              onPause={() => setIsPlaying(false)}
+              onLoadedMetadata={(e) =>
+                setDuration(e.currentTarget.duration || 0)
+              }
+              onTimeUpdate={(e) =>
+                setCurrentTime(e.currentTarget.currentTime || 0)
+              }
               className="pointer-events-none max-h-full max-w-full object-contain"
             />
           ) : (
@@ -209,6 +272,83 @@ export function ImageAnnotatorModal({
           </button>
         </div>
       </div>
+
+      {/* Video timeline scrubber & rewind/pause/forward controls (videos only — hidden for photos/blogs) */}
+      {mediaUrl && mediaType === "video" && (
+        <div className="mx-auto w-full max-w-xl shrink-0 border-t border-zinc-800/80 bg-zinc-950 px-4 pt-2.5 pb-1">
+          <div className="flex items-center gap-2.5">
+            <span className="w-10 text-right font-mono text-[11px] text-zinc-300">
+              {formatTime(currentTime)}
+            </span>
+            <input
+              id="video-timeline-scrubber"
+              name="video-timeline-scrubber"
+              type="range"
+              min={0}
+              max={duration || 1}
+              step={0.05}
+              value={currentTime}
+              onChange={handleScrub}
+              aria-label="Seek video timeline"
+              className="h-1.5 flex-1 cursor-pointer accent-amber-400"
+            />
+            <span className="w-10 font-mono text-[11px] text-zinc-500">
+              {formatTime(duration)}
+            </span>
+          </div>
+
+          <div className="mt-2 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setIsMuted((m) => !m)}
+              aria-label={isMuted ? "Unmute video" : "Mute video"}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+            >
+              {isMuted ? (
+                <VolumeX className="h-4 w-4" />
+              ) : (
+                <Volume2 className="h-4 w-4" />
+              )}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => seekBy(-2)}
+                aria-label="Rewind 2 seconds"
+                title="Rewind 2s"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800"
+              >
+                <Rewind className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause video" : "Play video"}
+                title={isPlaying ? "Pause" : "Play"}
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow transition hover:bg-amber-300"
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => seekBy(2)}
+                aria-label="Forward 2 seconds"
+                title="Forward 2s"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800"
+              >
+                <FastForward className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="w-8" />
+          </div>
+        </div>
+      )}
 
       {/* Bottom feedback & submit bar */}
       <form

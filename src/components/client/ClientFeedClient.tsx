@@ -28,13 +28,13 @@ import {
   Clock,
   RefreshCw,
   ShieldCheck,
-  HelpCircle,
   X,
-  ArrowRight,
-  ArrowLeft,
+  MoreHorizontal,
+  Play,
+  Pause,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { ContentItem } from "@/types/database";
+import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import {
@@ -83,7 +83,21 @@ interface DemoFeedItem extends ContentItem {
   version_number: number;
   previous_feedback?: string;
   last_feedback?: string;
+  brand_name?: string;
+  read_time?: string;
+  blog_excerpt?: string[];
 }
+
+type PlatformFilter = "all" | SocialPlatform;
+
+const PLATFORM_TABS: { id: PlatformFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram" },
+  { id: "youtube", label: "YouTube" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "blog", label: "Blog" },
+];
 
 const INK_COLOR_OPTIONS = [
   { label: "Amber", value: "#f59e0b" },
@@ -107,10 +121,7 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     media_type: "video",
-    media_url:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-    poster_url:
-      "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=900&q=80",
+    media_url: "/demo/reel-1.mp4",
     version_number: 1,
   },
   {
@@ -145,10 +156,7 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     media_type: "video",
-    media_url:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    poster_url:
-      "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80",
+    media_url: "/demo/reel-2.mp4",
     version_number: 2,
     previous_feedback: "v1 feedback: Make the intro hook brighter and speed up the cut at 0:04.",
   },
@@ -157,7 +165,7 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     client_id: "client-1",
     title: "Q4 Brand Refresh — Studio Spotlight",
     caption:
-      "Behind-the-scenes visual for LinkedIn announcing the new packaging rollout.",
+      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette. Proud of the team behind this launch!",
     platform: "linkedin",
     planned_post_date: "2026-12-12",
     status: "pending",
@@ -169,6 +177,32 @@ const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
     media_url:
       "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
     version_number: 1,
+    brand_name: "GlowLab Skincare",
+  },
+  {
+    id: "preview-5",
+    client_id: "client-1",
+    title: "5 Winter Hydration Myths Every Skincare Routine Should Drop",
+    caption:
+      "Long-form SEO blog post covering 5 winter hydration myths + product links for the website.",
+    platform: "blog",
+    planned_post_date: "2026-12-15",
+    status: "pending",
+    current_version_id: "ver-5",
+    created_by: "agency-user",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    media_type: "image",
+    media_url:
+      "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=900&q=80",
+    version_number: 1,
+    brand_name: "glowlab.com/blog",
+    read_time: "4 min read",
+    blog_excerpt: [
+      "Cold air strips moisture faster than most people realize — and heavier creams alone aren't always the answer.",
+      "1. Layering a humectant serum on damp skin locks in 2x more hydration before you seal it with moisturizer.",
+      "2. Skipping SPF in winter still exposes your skin barrier to UVA rays that accelerate dryness.",
+    ],
   },
 ];
 
@@ -177,15 +211,18 @@ const SWIPE_THRESHOLD = 110;
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("feed");
+  const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>(INITIAL_FEED_ITEMS);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [confirmApproveItem, setConfirmApproveItem] =
     useState<DemoFeedItem | null>(null);
   const [annotateItem, setAnnotateItem] = useState<DemoFeedItem | null>(null);
   const [isMuted, setIsMuted] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
-  const [showPrevFeedback, setShowPrevFeedback] = useState(false);
-  const [showQuickGuide, setShowQuickGuide] = useState(true);
+  const [showDetailsSheet, setShowDetailsSheet] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -232,6 +269,13 @@ export function ClientFeedClient() {
   const [texts, setTexts] = useState<AnnotationText[]>([]);
   const previewRef = useRef<HTMLDivElement>(null);
   const micControlsRef = useRef<HTMLDivElement>(null);
+  const tabsScrollRef = useRef<HTMLDivElement>(null);
+  const tabsDragState = useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    dragged: false,
+  });
 
   const voice = useVoiceDictation();
 
@@ -253,13 +297,17 @@ export function ClientFeedClient() {
   }, [activeTool]);
 
   // Prioritize resubmitted (fixed) posts at the top of the review feed
-  const pendingItems = items
+  const allPendingItems = items
     .filter((item) => item.status === "pending" || item.status === "resubmitted")
     .sort((a, b) => {
       if (a.status === "resubmitted" && b.status !== "resubmitted") return -1;
       if (b.status === "resubmitted" && a.status !== "resubmitted") return 1;
       return 0;
     });
+  const pendingItems =
+    platformFilter === "all"
+      ? allPendingItems
+      : allPendingItems.filter((item) => item.platform === platformFilter);
   const approvedItems = items.filter((item) => item.status === "approved");
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
@@ -274,9 +322,22 @@ export function ClientFeedClient() {
   }, []);
 
   useEffect(() => {
-    setShowPrevFeedback(false);
+    setShowDetailsSheet(false);
+    setIsPaused(false);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
+
+  function toggleVideoPlayback() {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(() => {});
+      setIsPaused(false);
+    } else {
+      vid.pause();
+      setIsPaused(true);
+    }
+  }
 
   useEffect(() => {
     return () => {
@@ -464,78 +525,98 @@ export function ClientFeedClient() {
   return (
     <main
       className={`mx-auto flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 px-4 pt-4 pb-3 text-zinc-50 transition-all ${
-        activeTab === "approved" ? "max-w-5xl" : "max-w-md"
+        activeTab === "approved" && approvedItems.length > 0
+          ? "max-w-5xl"
+          : "max-w-md"
       }`}
     >
       <header className="flex shrink-0 items-center justify-end pb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-400">
-            {pendingItems.length} left to review
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowQuickGuide((v) => !v)}
-            aria-label="How it works"
-            title="How it works"
-            className={`flex h-7 w-7 items-center justify-center rounded-full border transition ${
-              showQuickGuide
-                ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
-                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            <HelpCircle className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <span className="text-xs text-zinc-400">
+          {pendingItems.length} left to review
+        </span>
       </header>
 
       {activeTab === "feed" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
-          {/* Skippable 3-step quick guide for non-techy clients */}
-          {showQuickGuide && currentItem && (
-            <div className="mt-3 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-3 text-[11px]">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-zinc-200">
-                  3 Easy Steps to Review
-                </span>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-1">
+          {/* Platform / Channel Classification Tabs (swipe/drag + mouse-wheel horizontal scroll, hidden scrollbar) */}
+          <div
+            ref={tabsScrollRef}
+            onPointerDown={(e) => {
+              const el = tabsScrollRef.current;
+              if (!el) return;
+              tabsDragState.current = {
+                isDown: true,
+                startX: e.clientX,
+                scrollLeft: el.scrollLeft,
+                dragged: false,
+              };
+            }}
+            onPointerMove={(e) => {
+              const el = tabsScrollRef.current;
+              if (!el || !tabsDragState.current.isDown) return;
+              const dx = e.clientX - tabsDragState.current.startX;
+              if (Math.abs(dx) > 4) {
+                tabsDragState.current.dragged = true;
+                el.scrollLeft = tabsDragState.current.scrollLeft - dx;
+              }
+            }}
+            onPointerUp={() => {
+              tabsDragState.current.isDown = false;
+            }}
+            onPointerLeave={() => {
+              tabsDragState.current.isDown = false;
+            }}
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+            className="mb-2 flex shrink-0 cursor-grab touch-pan-x items-center gap-1.5 overflow-x-auto pb-0.5 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {PLATFORM_TABS.map((tab) => {
+              const count =
+                tab.id === "all"
+                  ? allPendingItems.length
+                  : allPendingItems.filter((i) => i.platform === tab.id).length;
+              const isSelected = platformFilter === tab.id;
+              return (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() => setShowQuickGuide(false)}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
+                  onClick={(e) => {
+                    if (tabsDragState.current.dragged) {
+                      tabsDragState.current.dragged = false;
+                      return;
+                    }
+                    setPlatformFilter(tab.id);
+                    e.currentTarget.scrollIntoView({
+                      behavior: "smooth",
+                      inline: "center",
+                      block: "nearest",
+                    });
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                    isSelected
+                      ? "border-amber-400/60 bg-amber-400 text-zinc-950"
+                      : "border-zinc-800 bg-zinc-900/90 text-zinc-300 hover:border-zinc-700 hover:text-white"
+                  }`}
                 >
-                  <span>Got it</span>
-                  <X className="h-3 w-3" />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 text-[10px] font-semibold ${
+                      isSelected
+                        ? "bg-zinc-950/20 text-zinc-950"
+                        : "bg-zinc-800 text-zinc-400"
+                    }`}
+                  >
+                    {count}
+                  </span>
                 </button>
-              </div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-                <div className="rounded-xl bg-emerald-500/10 px-2 py-1.5 text-emerald-300">
-                  <div className="inline-flex items-center gap-1 font-semibold">
-                    <span>Right</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-emerald-200/80">
-                    Approve post
-                  </p>
-                </div>
-                <div className="rounded-xl bg-red-500/10 px-2 py-1.5 text-red-300">
-                  <div className="inline-flex items-center gap-1 font-semibold">
-                    <ArrowLeft className="h-3 w-3" />
-                    <span>Left</span>
-                  </div>
-                  <p className="mt-0.5 text-[10px] text-red-200/80">
-                    Ask for edits
-                  </p>
-                </div>
-                <div className="rounded-xl bg-amber-500/10 px-2 py-1.5 text-amber-300">
-                  <div className="font-semibold">Draw + Mic</div>
-                  <p className="mt-0.5 text-[10px] text-amber-200/80">
-                    Point &amp; explain
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+              );
+            })}
+          </div>
 
-          <section className="my-3 flex flex-1 flex-col justify-center">
+          <section className="flex min-h-0 flex-1 flex-col">
             {currentItem ? (
               <motion.article
                 key={currentItem.id}
@@ -545,7 +626,7 @@ export function ClientFeedClient() {
                 dragElastic={0.45}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.98 }}
-                className={`relative rounded-3xl border border-zinc-800 bg-zinc-900/85 p-5 shadow-2xl ${
+                className={`relative flex min-h-0 flex-1 flex-col rounded-3xl border border-zinc-800 bg-zinc-900/85 p-3.5 shadow-2xl ${
                   activeTool
                     ? "cursor-default"
                     : "cursor-grab active:cursor-grabbing"
@@ -564,7 +645,7 @@ export function ClientFeedClient() {
                 >
                   CHANGES
                 </motion.div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-2">
                   <span className="rounded-lg bg-zinc-800 px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-zinc-300">
                     {currentItem.platform}
                   </span>
@@ -582,72 +663,204 @@ export function ClientFeedClient() {
                   </div>
                 </div>
 
-                {/* Preview frame with real demo image/video + inline Konva canvas + Messenger-style right tool rail */}
+                {/* Preview frame uses flex-1 min-h-0 so the card header, ... More row, Mic, and Nav are NEVER cropped */}
                 <div
                   ref={previewRef}
-                  className="relative mt-4 aspect-[4/5] overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
+                  className="relative mt-2.5 min-h-0 w-full flex-1 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950"
                 >
-                  {currentItem.media_type === "video" ? (
-                    <video
-                      key={currentItem.media_url}
-                      src={currentItem.media_url}
-                      poster={currentItem.poster_url}
-                      autoPlay
-                      loop
-                      muted={isMuted}
-                      playsInline
-                      className="pointer-events-none h-full w-full object-cover"
-                    />
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={currentItem.media_url}
-                      alt={currentItem.title}
-                      draggable={false}
-                      className="pointer-events-none h-full w-full select-none object-cover"
-                    />
-                  )}
-
-                  {/* Subtle bottom gradient + title overlay */}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
-                        v{currentItem.version_number}
-                      </span>
-                      <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
-                        {currentItem.media_type === "video" ? "Video Reel" : "Photo Post"}
-                      </span>
+                  {/* 1. Video preview (YouTube & TikTok only) */}
+                  {(currentItem.platform === "tiktok" ||
+                    currentItem.platform === "youtube") &&
+                  currentItem.media_type === "video" ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        key={currentItem.media_url}
+                        src={currentItem.media_url}
+                        poster={currentItem.poster_url}
+                        autoPlay
+                        loop
+                        muted={isMuted}
+                        playsInline
+                        className="pointer-events-none h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
+                            v{currentItem.version_number}
+                          </span>
+                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
+                            {currentItem.platform === "tiktok"
+                              ? "TikTok Reel"
+                              : "YouTube Short"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
+                          {currentItem.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
+                          {activeTool === "draw"
+                            ? "Doodle mode · Speak into the mic while drawing"
+                            : activeTool === "text"
+                            ? "Text mode · Tap anywhere to place a note"
+                            : activeTool === "eraser"
+                            ? "Eraser · Drag over doodles or tap text"
+                            : "Swipe right to approve · Swipe left for changes"}
+                        </p>
+                      </div>
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="absolute top-3 left-3 z-20 flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={toggleVideoPlayback}
+                          aria-label={isPaused ? "Play video" : "Pause video"}
+                          title={isPaused ? "Play" : "Pause to annotate frame"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                        >
+                          {isPaused ? (
+                            <Play className="h-3.5 w-3.5 fill-current" />
+                          ) : (
+                            <Pause className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsMuted((m) => !m)}
+                          aria-label={isMuted ? "Unmute video" : "Mute video"}
+                          title={isMuted ? "Unmute" : "Mute"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                        >
+                          {isMuted ? (
+                            <VolumeX className="h-4 w-4" />
+                          ) : (
+                            <Volume2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </>
+                  ) : currentItem.platform === "blog" ? (
+                    /* 2. Authentic Blog Article preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
+                      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+                          {currentItem.brand_name ?? "yourbrand.com/blog"}
+                        </span>
+                      </div>
+                      <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-12">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                          <span>Blog Article</span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            {currentItem.read_time ?? "3 min read"}
+                          </span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            v{currentItem.version_number}
+                          </span>
+                        </div>
+                        <h3 className="text-base leading-snug font-bold text-zinc-50">
+                          {currentItem.title}
+                        </h3>
+                        <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                          {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
+                            (para, idx) => (
+                              <p key={idx} className="line-clamp-2">
+                                {para}
+                              </p>
+                            )
+                          )}
+                        </div>
+                      </div>
                     </div>
-                    <p className="mt-1 text-sm font-semibold text-white drop-shadow">
-                      {currentItem.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-zinc-300/90">
-                      {activeTool === "draw"
-                        ? "Doodle mode · Speak into the mic while drawing"
-                        : activeTool === "text"
-                        ? "Text mode · Tap anywhere to place a note"
-                        : activeTool === "eraser"
-                        ? "Eraser · Drag over doodles or tap text"
-                        : "Swipe right to approve · Swipe left for changes"}
-                    </p>
-                  </div>
-
-                  {/* Mute / Unmute toggle for video posts */}
-                  {currentItem.media_type === "video" && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setIsMuted((m) => !m)}
-                      aria-label={isMuted ? "Unmute video" : "Mute video"}
-                      title={isMuted ? "Unmute" : "Mute"}
-                      className="absolute top-3 left-3 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                    >
-                      {isMuted ? (
-                        <VolumeX className="h-4 w-4" />
-                      ) : (
-                        <Volume2 className="h-4 w-4" />
-                      )}
-                    </button>
+                  ) : currentItem.platform === "linkedin" ? (
+                    /* 3. Authentic LinkedIn Post preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
+                      <div className="flex shrink-0 items-center gap-2.5 px-3.5 pt-3.5 pb-2">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                          {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 pr-10">
+                          <p className="truncate text-xs font-semibold text-zinc-100">
+                            {currentItem.brand_name ?? "Brand Page"}
+                          </p>
+                          <p className="text-[10px] text-zinc-400">
+                            Company Update · v{currentItem.version_number} · Public
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 px-3.5 pb-2.5 pr-12">
+                        <p className="text-xs font-semibold text-zinc-100">
+                          {currentItem.title}
+                        </p>
+                        {currentItem.caption && (
+                          <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                            {currentItem.caption}
+                          </p>
+                        )}
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                      <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
+                        <span>Like</span>
+                        <span>Comment</span>
+                        <span>Repost</span>
+                        <span>Send</span>
+                      </div>
+                    </div>
+                  ) : (
+                    /* 4. Instagram / Photo Post preview */
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={currentItem.media_url}
+                        alt={currentItem.title}
+                        draggable={false}
+                        className="pointer-events-none h-full w-full select-none object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
+                            v{currentItem.version_number}
+                          </span>
+                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
+                            Photo Post
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
+                          {currentItem.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
+                          {activeTool === "draw"
+                            ? "Doodle mode · Speak into the mic while drawing"
+                            : activeTool === "text"
+                            ? "Text mode · Tap anywhere to place a note"
+                            : activeTool === "eraser"
+                            ? "Eraser · Drag over doodles or tap text"
+                            : "Swipe right to approve · Swipe left for changes"}
+                        </p>
+                      </div>
+                    </>
                   )}
 
                   <PreviewAnnotationCanvas
@@ -721,40 +934,46 @@ export function ClientFeedClient() {
                   </div>
                 </div>
 
-                <div className="mt-4 space-y-2">
-                  {currentItem.status === "resubmitted" &&
-                    currentItem.previous_feedback && (
-                      <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs">
-                        <button
-                          type="button"
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onClick={() => setShowPrevFeedback((v) => !v)}
-                          className="flex w-full items-center justify-between font-medium text-sky-300"
-                        >
-                          <span>
-                            Revised to v{currentItem.version_number} ·{" "}
-                            {showPrevFeedback ? "Hide" : "Compare"} previous feedback
-                          </span>
-                          <RefreshCw className="h-3 w-3" />
-                        </button>
-                        {showPrevFeedback && (
-                          <p className="mt-1.5 text-[11px] leading-relaxed text-sky-100/90">
-                            {currentItem.previous_feedback}
-                          </p>
-                        )}
-                      </div>
+                {/* Compact 1-line caption + "... more" button (opens full details & previous feedback sheet) */}
+                <div className="mt-2.5 flex shrink-0 items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    {currentItem.caption && (
+                      <p className="truncate text-xs text-zinc-300">
+                        {currentItem.caption}
+                      </p>
                     )}
-                  {currentItem.caption && (
-                    <p className="text-sm leading-relaxed text-zinc-300">
-                      {currentItem.caption}
-                    </p>
-                  )}
-                  {currentItem.planned_post_date && (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span>Planned: {currentItem.planned_post_date}</span>
-                    </p>
-                  )}
+                    <div className="mt-0.5 flex items-center gap-2 text-[11px] text-zinc-500">
+                      {currentItem.planned_post_date && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          <span>{currentItem.planned_post_date}</span>
+                        </span>
+                      )}
+                      {currentItem.status === "resubmitted" &&
+                        currentItem.previous_feedback && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => setShowDetailsSheet(true)}
+                            className="inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
+                          >
+                            <RefreshCw className="h-2.5 w-2.5" />
+                            <span>v{currentItem.version_number} changes</span>
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setShowDetailsSheet(true)}
+                    aria-label="See more details"
+                    title="See full caption & previous feedback"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950/90 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                    <span>More</span>
+                  </button>
                 </div>
               </motion.article>
             ) : (
@@ -781,76 +1000,80 @@ export function ClientFeedClient() {
               </div>
             )}
           </section>
+        </div>
+      )}
 
-          {/* Live voice transcript + center Mic button (only shown when there is a post to review) */}
-          {currentItem && (
-            <div ref={micControlsRef} className="mb-4 flex flex-col items-center gap-2.5">
-              {(voice.isListening || voice.fullText || voice.error) && (
-                <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-center text-xs">
-                  {voice.error ? (
-                    <p className="text-red-400">{voice.error}</p>
-                  ) : (
-                    <p className="text-zinc-200">
-                      {voice.isListening && (
-                        <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle" />
-                      )}
-                      {voice.fullText || "Listening... speak your instructions while doodling"}
-                    </p>
+      {/* Pinned Mic bar (outside scroll area so it is never cropped) */}
+      {activeTab === "feed" && currentItem && (
+        <div
+          ref={micControlsRef}
+          className="mt-2 flex shrink-0 flex-col items-center gap-1.5"
+        >
+          {(voice.isListening || voice.fullText || voice.error) && (
+            <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 text-center text-xs">
+              {voice.error ? (
+                <p className="text-red-400">{voice.error}</p>
+              ) : (
+                <p className="text-zinc-200">
+                  {voice.isListening && (
+                    <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle" />
                   )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={voice.toggle}
-                  aria-label={
-                    voice.isListening
-                      ? "Stop voice instructions"
-                      : "Record voice instructions"
-                  }
-                  title={
-                    voice.isListening
-                      ? "Stop voice instructions"
-                      : "Speak instructions while doodling"
-                  }
-                  className={`flex h-14 w-14 items-center justify-center rounded-full border transition ${
-                    voice.isListening
-                      ? "animate-pulse border-red-400 bg-red-500 text-white shadow-lg shadow-red-500/30"
-                      : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-amber-400/60 hover:bg-zinc-800"
-                  }`}
-                >
-                  {voice.isListening ? (
-                    <MicOff className="h-6 w-6" />
-                  ) : (
-                    <Mic className="h-6 w-6" />
-                  )}
-                </button>
-
-                {hasDraftFeedback && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      voice.stop();
-                      handleFeedbackSubmit({
-                        comment: voice.fullText,
-                        lines,
-                        texts,
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2.5 text-xs font-semibold text-zinc-950 shadow-lg transition hover:bg-amber-300"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Send Feedback</span>
-                  </button>
-                )}
-              </div>
-              {!voice.isListening && !hasDraftFeedback && (
-                <p className="text-[11px] text-zinc-500">
-                  Tap mic to speak instructions while drawing
+                  {voice.fullText ||
+                    "Listening... speak your instructions while doodling"}
                 </p>
               )}
             </div>
+          )}
+
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={voice.toggle}
+              aria-label={
+                voice.isListening
+                  ? "Stop voice instructions"
+                  : "Record voice instructions"
+              }
+              title={
+                voice.isListening
+                  ? "Stop voice instructions"
+                  : "Speak instructions while doodling"
+              }
+              className={`flex h-12 w-12 items-center justify-center rounded-full border transition ${
+                voice.isListening
+                  ? "animate-pulse border-red-400 bg-red-500 text-white shadow-lg shadow-red-500/30"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:border-amber-400/60 hover:bg-zinc-800"
+              }`}
+            >
+              {voice.isListening ? (
+                <MicOff className="h-5 w-5" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
+            </button>
+
+            {hasDraftFeedback && (
+              <button
+                type="button"
+                onClick={() => {
+                  voice.stop();
+                  handleFeedbackSubmit({
+                    comment: voice.fullText,
+                    lines,
+                    texts,
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-4 py-2 text-xs font-semibold text-zinc-950 shadow-lg transition hover:bg-amber-300"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Send Feedback</span>
+              </button>
+            )}
+          </div>
+          {!voice.isListening && !hasDraftFeedback && (
+            <p className="text-[10px] text-zinc-500">
+              Tap mic to speak instructions while drawing
+            </p>
           )}
         </div>
       )}
@@ -970,7 +1193,7 @@ export function ClientFeedClient() {
                     key={item.id}
                     className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex shrink-0 items-center justify-between gap-2">
                       <p className="truncate text-xs font-medium text-zinc-100">
                         {item.title}
                       </p>
@@ -1061,7 +1284,7 @@ export function ClientFeedClient() {
           {/* Sign Out */}
           <button
             type="button"
-            onClick={handleSignOut}
+            onClick={() => setShowSignOutConfirm(true)}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -1070,7 +1293,7 @@ export function ClientFeedClient() {
         </section>
       )}
 
-      <nav className="mt-2 grid shrink-0 grid-cols-4 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-1.5">
+      <nav className="mx-auto mt-2 grid w-full max-w-md shrink-0 grid-cols-4 gap-1 rounded-2xl border border-zinc-800 bg-zinc-900/90 p-1.5">
         <button
           type="button"
           onClick={() => setActiveTab("feed")}
@@ -1132,6 +1355,120 @@ export function ClientFeedClient() {
           >
             Undo
           </button>
+        </div>
+      )}
+
+      {/* Post Details ("More") bottom sheet */}
+      {showDetailsSheet && currentItem && (
+        <div
+          onClick={() => setShowDetailsSheet(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                    {currentItem.platform}
+                  </span>
+                  <span className="rounded bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                    v{currentItem.version_number}
+                  </span>
+                  <StatusBadge status={currentItem.status} />
+                </div>
+                <h3 className="mt-2 text-base font-semibold text-zinc-50">
+                  {currentItem.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDetailsSheet(false)}
+                aria-label="Close details"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-300 transition hover:bg-zinc-700 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {currentItem.caption && (
+              <div className="mt-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Caption
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-200">
+                  {currentItem.caption}
+                </p>
+              </div>
+            )}
+
+            {currentItem.planned_post_date && (
+              <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-zinc-400">
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Planned post date: {currentItem.planned_post_date}</span>
+              </p>
+            )}
+
+            {currentItem.status === "resubmitted" &&
+              currentItem.previous_feedback && (
+                <div className="mt-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Previous Feedback (Before v{currentItem.version_number})</span>
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-sky-100/90">
+                    {currentItem.previous_feedback}
+                  </p>
+                </div>
+              )}
+          </div>
+        </div>
+      )}
+
+      {showSignOutConfirm && (
+        <div
+          onClick={() => setShowSignOutConfirm(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-3 text-red-400">
+              <LogOut className="h-5 w-5" />
+              <h2 className="text-base font-semibold text-zinc-50">
+                Sign Out?
+              </h2>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+              Are you sure you want to sign out of{" "}
+              <span className="font-medium text-zinc-200">
+                {userProfile.email}
+              </span>
+              ? You&apos;ll need to sign in again with Google to review posts.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSignOutConfirm(false)}
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowSignOutConfirm(false);
+                  await handleSignOut();
+                }}
+                className="rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-400"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
