@@ -26,7 +26,7 @@ export interface SharedFeedbackEntry {
   created_at: string;
 }
 
-const CONTENT_KEY = "vouchly_shared_content_v1";
+const CONTENT_KEY = "vouchly_shared_content_v6";
 const FEEDBACK_KEY = "vouchly_shared_feedback_v1";
 export const VOUCHLY_SYNC_EVENT = "vouchly:sync";
 
