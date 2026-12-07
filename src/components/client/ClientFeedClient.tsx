@@ -1151,9 +1151,10 @@ export function ClientFeedClient() {
 
                   {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
                   <div
+                    ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
                     className={`absolute top-3 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
-                      activeTool
+                      activeTool || voice.isListening
                         ? "opacity-100"
                         : "opacity-40 hover:opacity-80"
                     }`}
@@ -1197,6 +1198,35 @@ export function ClientFeedClient() {
                     >
                       <Eraser className="h-4 w-4" />
                     </button>
+                    <motion.button
+                      type="button"
+                      onClick={voice.toggle}
+                      whileHover={{ scale: 1.08 }}
+                      whileTap={{ scale: 1.16 }}
+                      animate={{ scale: voice.isListening ? 1.12 : 1 }}
+                      transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                      aria-label={
+                        voice.isListening
+                          ? "Stop voice instructions"
+                          : "Record voice instructions"
+                      }
+                      title={
+                        voice.isListening
+                          ? "Stop voice instructions"
+                          : "Speak instructions while doodling"
+                      }
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
+                        voice.isListening
+                          ? "bg-rose-500 text-white shadow-lg shadow-rose-500/40"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      {voice.isListening ? (
+                        <MicOff className="h-4 w-4" />
+                      ) : (
+                        <Mic className="h-4 w-4" />
+                      )}
+                    </motion.button>
                     {(lines.length > 0 || texts.length > 0) && (
                       <button
                         type="button"
@@ -1209,22 +1239,19 @@ export function ClientFeedClient() {
                       </button>
                     )}
                   </div>
-                </div>
 
-                {/* Single unified caption + centered Mic (expands upward with blur over the whole card — zero duplication) */}
-                {!captionExpanded && (
-                  <>
+                  {/* Floating live transcript & Send pill when recording or drafting feedback */}
+                  {(voice.isListening || voice.fullText || voice.error || hasDraftFeedback) && (
                     <div
-                      ref={micControlsRef}
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="pointer-events-none relative z-30 -mt-7 -mb-5 flex flex-col items-center gap-2 px-4"
+                      className="absolute right-3 bottom-3 left-3 z-20 flex flex-col items-center gap-2"
                     >
                       {(voice.isListening || voice.fullText || voice.error) && (
-                        <div className="pointer-events-auto w-full rounded-2xl bg-[#141414]/95 px-4 py-2 text-center text-xs backdrop-blur-xl ring-1 ring-white/[0.12] shadow-xl">
+                        <div className="w-full rounded-2xl bg-black/75 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
                           {voice.error ? (
                             <p className="text-rose-400">{voice.error}</p>
                           ) : (
-                            <p className="text-neutral-200">
+                            <p>
                               {voice.isListening && (
                                 <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
                               )}
@@ -1233,103 +1260,64 @@ export function ClientFeedClient() {
                           )}
                         </div>
                       )}
-
-                      <div className="pointer-events-auto flex items-center gap-2.5">
-                        <motion.button
+                      {hasDraftFeedback && (
+                        <button
                           type="button"
-                          onClick={voice.toggle}
-                          whileHover={{ scale: 1.06, y: -2 }}
-                          whileTap={{ scale: 1.16 }}
-                          animate={{
-                            scale: voice.isListening ? 1.12 : 1,
-                            y: voice.isListening ? -3 : 0,
+                          onClick={() => {
+                            voice.stop();
+                            handleFeedbackSubmit({
+                              comment: voice.fullText,
+                              lines,
+                              texts,
+                            });
                           }}
-                          transition={{
-                            type: "spring",
-                            stiffness: 420,
-                            damping: 22,
-                          }}
-                          aria-label={
-                            voice.isListening
-                              ? "Stop voice instructions"
-                              : "Record voice instructions"
-                          }
-                          title={
-                            voice.isListening
-                              ? "Stop voice instructions"
-                              : "Speak instructions while doodling"
-                          }
-                          className={`flex h-13 w-13 items-center justify-center rounded-full backdrop-blur-xl transition-colors cursor-pointer ${
-                            voice.isListening
-                              ? "bg-rose-500 text-white shadow-[0_14px_34px_rgba(244,63,94,0.5)] ring-4 ring-rose-500/25"
-                              : isLight
-                              ? "bg-white/95 text-neutral-900 shadow-[0_12px_28px_rgba(0,0,0,0.22)] ring-1 ring-black/10 hover:bg-white"
-                              : "bg-[#1e1e22]/95 text-white shadow-[0_14px_34px_rgba(0,0,0,0.85)] ring-1 ring-white/20 hover:bg-[#2a2a30]"
-                          }`}
+                          className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-black shadow-xl transition hover:bg-neutral-200 cursor-pointer"
                         >
-                          {voice.isListening ? (
-                            <MicOff className="h-5 w-5" />
-                          ) : (
-                            <Mic className="h-5 w-5" />
-                          )}
-                        </motion.button>
-
-                        {hasDraftFeedback && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              voice.stop();
-                              handleFeedbackSubmit({
-                                comment: voice.fullText,
-                                lines,
-                                texts,
-                              });
-                            }}
-                            className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-xs font-semibold text-black shadow-2xl transition hover:bg-neutral-200 cursor-pointer"
-                          >
-                            <Send className="h-3.5 w-3.5" />
-                            <span>Send</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setCaptionExpanded(true)}
-                      className={`shrink-0 cursor-pointer border-t px-4 pt-6 pb-3.5 text-left ${
-                        isLight
-                          ? "border-black/[0.06] bg-white"
-                          : "border-white/[0.06] bg-[#0e0e0e]"
-                      }`}
-                    >
-                      {currentItem.caption && (
-                        <p
-                          className={`line-clamp-2 text-[13px] leading-relaxed ${
-                            isLight ? "text-neutral-700" : "text-neutral-200"
-                          }`}
-                        >
-                          <span
-                            className={`mr-1.5 font-semibold ${
-                              isLight ? "text-neutral-950" : "text-white"
-                            }`}
-                          >
-                            {currentItem.brand_name ?? currentItem.platform}
-                          </span>
-                          {currentItem.caption}
-                        </p>
+                          <Send className="h-3.5 w-3.5" />
+                          <span>Send Feedback</span>
+                        </button>
                       )}
-                      <span
-                        className={`mt-1 inline-block text-xs font-medium ${
-                          isLight
-                            ? "text-neutral-500 hover:text-neutral-900"
-                            : "text-neutral-400 hover:text-white"
+                    </div>
+                  )}
+                </div>
+
+                {/* Single unified caption (expands upward with blur over the whole card) */}
+                {!captionExpanded && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setCaptionExpanded(true)}
+                    className={`shrink-0 cursor-pointer border-t px-4 py-3.5 text-left ${
+                      isLight
+                        ? "border-black/[0.06] bg-white"
+                        : "border-white/[0.06] bg-[#0e0e0e]"
+                    }`}
+                  >
+                    {currentItem.caption && (
+                      <p
+                        className={`line-clamp-2 text-[13px] leading-relaxed ${
+                          isLight ? "text-neutral-700" : "text-neutral-200"
                         }`}
                       >
-                        ... See more
-                      </span>
-                    </div>
-                  </>
+                        <span
+                          className={`mr-1.5 font-semibold ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? currentItem.platform}
+                        </span>
+                        {currentItem.caption}
+                      </p>
+                    )}
+                    <span
+                      className={`mt-1 inline-block text-xs font-medium ${
+                        isLight
+                          ? "text-neutral-500 hover:text-neutral-900"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      ... See more
+                    </span>
+                  </div>
                 )}
 
                 {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
