@@ -1220,17 +1220,16 @@ export function ClientFeedClient() {
                         : "opacity-40 hover:opacity-80"
                     }`}
                   >
-                    {(lines.length > 0 || texts.length > 0) && (
-                      <button
-                        type="button"
-                        onClick={handleUndo}
-                        aria-label="Undo"
-                        title="Undo"
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
-                      >
-                        <Undo2 className="h-4 w-4" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={lines.length === 0 && texts.length === 0}
+                      aria-label="Undo"
+                      title="Undo"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 disabled:opacity-35 cursor-pointer"
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => toggleTool("draw")}
