@@ -36,7 +36,20 @@ export async function GET(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json({ feedback: data ?? [] });
+  // Attach short-lived signed URLs for any voice note recordings
+  const enriched = await Promise.all(
+    (data ?? []).map(async (row) => {
+      if (!row.voice_note_path) {
+        return { ...row, voice_note_url: null };
+      }
+      const { data: signed } = await supabase.storage
+        .from("feedback-audio")
+        .createSignedUrl(row.voice_note_path, 3600);
+      return { ...row, voice_note_url: signed?.signedUrl ?? null };
+    })
+  );
+
+  return NextResponse.json({ feedback: enriched });
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {

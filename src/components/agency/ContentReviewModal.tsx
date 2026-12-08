@@ -38,6 +38,8 @@ const PreviewAnnotationCanvas = dynamic(
 export interface ReviewFeedbackNote {
   id: string;
   comment: string;
+  voice_note_url?: string | null;
+  voice_note_duration_sec?: number | null;
   annotation_count?: number;
   lines?: AnnotationLine[];
   texts?: AnnotationText[];
@@ -473,9 +475,18 @@ export function ContentReviewModal({
                         })}
                       </span>
                     </div>
-                    <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                      {note.comment}
-                    </p>
+                    {note.comment && (
+                      <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                        {note.comment}
+                      </p>
+                    )}
+                    {note.voice_note_url && (
+                      <audio
+                        src={note.voice_note_url}
+                        controls
+                        className="mt-2 h-9 w-full"
+                      />
+                    )}
                     {note.annotation_count && note.annotation_count > 0 ? (
                       <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
                         Includes {note.annotation_count} visual mark(s) on preview

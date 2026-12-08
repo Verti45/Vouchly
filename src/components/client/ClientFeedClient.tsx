@@ -607,7 +607,10 @@ export function ClientFeedClient() {
   }
 
   const hasDraftFeedback =
-    lines.length > 0 || texts.length > 0 || voice.fullText.length > 0;
+    lines.length > 0 ||
+    texts.length > 0 ||
+    voice.fullText.length > 0 ||
+    typedComment.trim().length > 0;
 
   function clearInlineDraft() {
     setActiveTool(null);
@@ -637,14 +640,28 @@ export function ClientFeedClient() {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
       }
-      voice.stop();
       if (hasDraftFeedback) {
-        handleFeedbackSubmit({
-          comment: voice.fullText,
-          lines,
-          texts,
-        });
+        void (async () => {
+          const { blob, durationSec } = await voice.stopAndGetBlob();
+          const voiceLabel =
+            blob && blob.size > 0
+              ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
+              : "";
+          const combined = [voiceLabel, typedComment.trim()]
+            .filter(Boolean)
+            .join(" · ");
+          await handleFeedbackSubmit({
+            comment: combined,
+            lines,
+            texts,
+            voiceBlob: blob,
+            voiceDurationSec: durationSec,
+          });
+          setTypedComment("");
+          setShowCommentInput(false);
+        })();
       } else {
+        voice.stop();
         approveItem(currentItem);
       }
     } else if (info.offset.x < -SWIPE_THRESHOLD) {
@@ -688,7 +705,20 @@ export function ClientFeedClient() {
           version_id: targetVersionId,
           decision: "approved",
         }),
-      }).catch(() => {});
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson.error || `Failed to save approval (${res.status})`;
+            setItems((prev) =>
+              prev.map((item) =>
+                item.id === targetId ? { ...item, status: prevStatus } : item
+              )
+            );
+            showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
+          }
+        })
+        .catch(() => {});
     }
     setConfirmApproveItem(null);
     setFocusedItemId(nextFocusId);
@@ -701,10 +731,12 @@ export function ClientFeedClient() {
     approveItem(confirmApproveItem);
   }
 
-  function handleFeedbackSubmit(payload: {
+  async function handleFeedbackSubmit(payload: {
     comment: string;
     lines: AnnotationLine[];
     texts: AnnotationText[];
+    voiceBlob?: Blob | null;
+    voiceDurationSec?: number;
   }) {
     const target = annotateItem ?? currentItem;
     if (!target) return;
@@ -746,6 +778,27 @@ export function ClientFeedClient() {
       target.current_version_id &&
       UUID_RE.test(target.current_version_id)
     ) {
+      let voiceNotePath: string | null = null;
+      let voiceNoteDurationSec: number | null = null;
+      if (payload.voiceBlob && payload.voiceBlob.size > 0 && target.client_id) {
+        try {
+          const supabase = createClient();
+          const path = `${target.client_id}/${target.id}/vm-${Date.now()}.webm`;
+          const { error: upErr } = await supabase.storage
+            .from("feedback-audio")
+            .upload(path, payload.voiceBlob, {
+              contentType: payload.voiceBlob.type || "audio/webm",
+              upsert: false,
+            });
+          if (!upErr) {
+            voiceNotePath = path;
+            voiceNoteDurationSec = payload.voiceDurationSec ?? null;
+          }
+        } catch {
+          // Non-fatal: still submit feedback even if audio upload fails
+        }
+      }
+
       fetch(`/api/content/${target.id}/approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -753,11 +806,13 @@ export function ClientFeedClient() {
           version_id: target.current_version_id,
           decision: "changes_requested",
           comment: noteSummary,
+          voice_note_path: voiceNotePath,
+          voice_note_duration_sec: voiceNoteDurationSec,
           annotation_data:
             totalMarks > 0
               ? {
-                  stageWidth: 360,
-                  stageHeight: 450,
+                  stageWidth: previewRef.current?.clientWidth || 360,
+                  stageHeight: previewRef.current?.clientHeight || 450,
                   shapes: [
                     ...payload.lines.map((l) => ({
                       type: "freehand" as const,
@@ -777,7 +832,20 @@ export function ClientFeedClient() {
                 }
               : null,
         }),
-      }).catch(() => {});
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson.error || `Failed to save feedback (${res.status})`;
+            setItems((prev) =>
+              prev.map((item) =>
+                item.id === target.id ? { ...item, status: prevStatus } : item
+              )
+            );
+            showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
+          }
+        })
+        .catch(() => {});
     }
     const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
@@ -1377,15 +1445,22 @@ export function ClientFeedClient() {
                         </motion.button>
                         <button
                           type="button"
-                          onClick={() => {
-                            voice.stop();
-                            const combined = [voice.fullText, typedComment.trim()]
+                          onClick={async () => {
+                            const { blob, durationSec } =
+                              await voice.stopAndGetBlob();
+                            const voiceLabel =
+                              blob && blob.size > 0
+                                ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
+                                : "";
+                            const combined = [voiceLabel, typedComment.trim()]
                               .filter(Boolean)
-                              .join(" ");
-                            handleFeedbackSubmit({
+                              .join(" · ");
+                            await handleFeedbackSubmit({
                               comment: combined,
                               lines,
                               texts,
+                              voiceBlob: blob,
+                              voiceDurationSec: durationSec,
                             });
                             setTypedComment("");
                             setShowCommentInput(false);

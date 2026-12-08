@@ -71,6 +71,43 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     setIsPaused(false);
   }, [clearTimer, stopTracks]);
 
+  const stopAndGetBlob = useCallback(async (): Promise<{
+    blob: Blob | null;
+    durationSec: number;
+  }> => {
+    clearTimer();
+    const rec = mediaRecorderRef.current;
+    const dur = durationRef.current;
+    if (rec && rec.state !== "inactive") {
+      await new Promise<void>((resolve) => {
+        const prevOnStop = rec.onstop;
+        rec.onstop = (ev) => {
+          if (typeof prevOnStop === "function") {
+            prevOnStop.call(rec, ev);
+          }
+          resolve();
+        };
+        try {
+          rec.stop();
+        } catch {
+          resolve();
+        }
+      });
+      mediaRecorderRef.current = null;
+      stopTracks();
+      setIsListening(false);
+      setIsPaused(false);
+    }
+    if (chunksRef.current.length === 0) {
+      return { blob: audioBlob, durationSec: dur };
+    }
+    const mimeType = chunksRef.current[0]?.type || "audio/webm";
+    return {
+      blob: new Blob(chunksRef.current, { type: mimeType }),
+      durationSec: dur,
+    };
+  }, [audioBlob, clearTimer, stopTracks]);
+
   const reset = useCallback(() => {
     stop();
     chunksRef.current = [];
@@ -214,6 +251,7 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     error,
     toggle,
     stop,
+    stopAndGetBlob,
     reset,
   };
 }

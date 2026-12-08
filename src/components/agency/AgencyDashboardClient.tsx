@@ -574,9 +574,65 @@ export function AgencyDashboardClient() {
       const res = await fetch(`/api/content/${contentId}/feedback`);
       if (!res.ok) return;
       const json = await res.json();
+      const rawList = (json.feedback ?? []) as Array<{
+        id: string;
+        comment: string;
+        created_at: string;
+        voice_note_url?: string | null;
+        voice_note_duration_sec?: number | null;
+        profiles?: { full_name?: string | null; email?: string | null } | null;
+        annotation_data?: {
+          stageWidth?: number;
+          stageHeight?: number;
+          shapes?: Array<{
+            id?: string;
+            type?: string;
+            points?: number[];
+            x?: number;
+            y?: number;
+            stroke?: string;
+            strokeWidth?: number;
+            label?: string;
+          }>;
+        } | null;
+      }>;
+      const normalized = rawList.map((row) => {
+        const shapes = row.annotation_data?.shapes ?? [];
+        const lines = shapes
+          .filter((s) => s.type === "freehand" && Array.isArray(s.points))
+          .map((s) => ({
+            tool: "draw" as const,
+            points: s.points ?? [],
+            color: s.stroke ?? "#f59e0b",
+            strokeWidth: s.strokeWidth ?? 3.5,
+          }));
+        const texts = shapes
+          .filter((s) => s.type === "pin" && typeof s.label === "string")
+          .map((s, idx) => ({
+            id: s.id ?? `txt-${idx}`,
+            x: s.x ?? 0,
+            y: s.y ?? 0,
+            text: s.label ?? "",
+            color: s.stroke ?? "#f59e0b",
+          }));
+        return {
+          id: row.id,
+          comment: row.comment,
+          created_at: row.created_at,
+          voice_note_url: row.voice_note_url ?? null,
+          voice_note_duration_sec: row.voice_note_duration_sec ?? null,
+          author_name:
+            row.profiles?.full_name || row.profiles?.email || undefined,
+          lines,
+          texts,
+          stage_width: row.annotation_data?.stageWidth,
+          stage_height: row.annotation_data?.stageHeight,
+          annotation_count: lines.length + texts.length,
+        };
+      });
       setFeedbackByContentId((prev) => ({
         ...prev,
-        [contentId]: json.feedback ?? [],
+        [contentId]: normalized,
       }));
     } catch {}
   }
