@@ -1323,21 +1323,37 @@ export function ClientFeedClient() {
         </div>
       )}
 
-      {activeTab === "approved" && (
-        <ApprovedCalendar
-          items={items}
-          isLight={isLight}
-          onGoToFeed={() => {
-            setFocusedItemId(null);
-            setActiveTab("feed");
-          }}
-          onSelectPost={(post) => {
-            clearInlineDraft();
-            setFocusedItemId(post.id);
-            setActiveTab("feed");
-          }}
-        />
-      )}
+      {activeTab === "approved" &&
+        (isLoadingFeed ? (
+          <section
+            aria-busy="true"
+            aria-label="Loading calendar"
+            className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
+          >
+            <div className="flex items-center justify-between">
+              <div className="h-8 w-40 animate-pulse rounded-full bg-white/[0.06]" />
+              <div className="h-8 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+            </div>
+            <div className="my-auto flex gap-3 overflow-hidden px-1 py-2">
+              <div className="h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 animate-pulse rounded-[22px] bg-[#121212] ring-1 ring-white/[0.06]" />
+              <div className="h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 animate-pulse rounded-[22px] bg-[#121212] ring-1 ring-white/[0.06]" />
+            </div>
+          </section>
+        ) : (
+          <ApprovedCalendar
+            items={items}
+            isLight={isLight}
+            onGoToFeed={() => {
+              setFocusedItemId(null);
+              setActiveTab("feed");
+            }}
+            onSelectPost={(post) => {
+              clearInlineDraft();
+              setFocusedItemId(post.id);
+              setActiveTab("feed");
+            }}
+          />
+        ))}
 
       {activeTab === "profile" && (
         <section className="my-4 flex-1 space-y-4 overflow-y-auto pr-0.5">

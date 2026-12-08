@@ -224,49 +224,6 @@ export function ApprovedCalendar({
     setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
   }
 
-  if (items.length === 0) {
-    return (
-      <section className="my-auto flex flex-1 flex-col items-center justify-center">
-        <div
-          className={`w-full rounded-[28px] p-8 text-center ring-1 ${
-            isLight
-              ? "bg-white ring-black/[0.08] shadow-sm"
-              : "bg-[#121212] ring-white/[0.08]"
-          }`}
-        >
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500">
-            <CalendarIcon className="h-5 w-5" />
-          </div>
-          <p
-            className={`mt-4 text-sm font-semibold ${
-              isLight ? "text-neutral-950" : "text-white"
-            }`}
-          >
-            No approved posts yet
-          </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">
-            Swipe right on posts in your Feed and they&apos;ll appear here by
-            their posting date.
-          </p>
-          {onGoToFeed && (
-            <button
-              type="button"
-              onClick={onGoToFeed}
-              className={`mt-5 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold transition cursor-pointer ${
-                isLight
-                  ? "bg-neutral-900 text-white hover:bg-neutral-800"
-                  : "bg-white text-black hover:bg-neutral-200"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Go to Feed</span>
-            </button>
-          )}
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {/* Top Month + Mode Switcher */}
