@@ -633,10 +633,12 @@ export function ClientFeedClient() {
   }
 
   function getNextItemId(afterId: string): string | null {
-    if (items.length <= 1) return null;
-    const idx = items.findIndex((item) => item.id === afterId);
-    if (idx === -1) return items[0]?.id ?? null;
-    return items[(idx + 1) % items.length]?.id ?? null;
+    const remaining = items.filter(
+      (item) =>
+        item.id !== afterId &&
+        (item.status === "pending" || item.status === "resubmitted")
+    );
+    return remaining[0]?.id ?? null;
   }
 
   function confirmApproval() {
