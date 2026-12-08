@@ -701,10 +701,12 @@ export function ClientFeedClient() {
     approveItem(confirmApproveItem);
   }
 
-  function handleFeedbackSubmit(payload: {
+  async function handleFeedbackSubmit(payload: {
     comment: string;
     lines: AnnotationLine[];
     texts: AnnotationText[];
+    voiceBlob?: Blob | null;
+    voiceDurationSec?: number;
   }) {
     const target = annotateItem ?? currentItem;
     if (!target) return;
@@ -746,6 +748,27 @@ export function ClientFeedClient() {
       target.current_version_id &&
       UUID_RE.test(target.current_version_id)
     ) {
+      let voiceNotePath: string | null = null;
+      let voiceNoteDurationSec: number | null = null;
+      if (payload.voiceBlob && payload.voiceBlob.size > 0 && target.client_id) {
+        try {
+          const supabase = createClient();
+          const path = `${target.client_id}/${target.id}/vm-${Date.now()}.webm`;
+          const { error: upErr } = await supabase.storage
+            .from("feedback-audio")
+            .upload(path, payload.voiceBlob, {
+              contentType: payload.voiceBlob.type || "audio/webm",
+              upsert: false,
+            });
+          if (!upErr) {
+            voiceNotePath = path;
+            voiceNoteDurationSec = payload.voiceDurationSec ?? null;
+          }
+        } catch {
+          // Non-fatal: still submit feedback even if audio upload fails
+        }
+      }
+
       fetch(`/api/content/${target.id}/approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -753,6 +776,8 @@ export function ClientFeedClient() {
           version_id: target.current_version_id,
           decision: "changes_requested",
           comment: noteSummary,
+          voice_note_path: voiceNotePath,
+          voice_note_duration_sec: voiceNoteDurationSec,
           annotation_data:
             totalMarks > 0
               ? {
@@ -1377,15 +1402,22 @@ export function ClientFeedClient() {
                         </motion.button>
                         <button
                           type="button"
-                          onClick={() => {
-                            voice.stop();
-                            const combined = [voice.fullText, typedComment.trim()]
+                          onClick={async () => {
+                            const { blob, durationSec } =
+                              await voice.stopAndGetBlob();
+                            const voiceLabel =
+                              blob && blob.size > 0
+                                ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
+                                : "";
+                            const combined = [voiceLabel, typedComment.trim()]
                               .filter(Boolean)
-                              .join(" ");
-                            handleFeedbackSubmit({
+                              .join(" · ");
+                            await handleFeedbackSubmit({
                               comment: combined,
                               lines,
                               texts,
+                              voiceBlob: blob,
+                              voiceDurationSec: durationSec,
                             });
                             setTypedComment("");
                             setShowCommentInput(false);
