@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -128,8 +128,86 @@ export function ApprovedCalendar({
     isDown: false,
     startX: 0,
     scrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
     dragged: false,
   });
+  const scrollAnim = useRef<{
+    rafId: number | null;
+    target: number | null;
+    velocity: number;
+  }>({
+    rafId: null,
+    target: null,
+    velocity: 0,
+  });
+
+  function stopScrollAnim() {
+    if (scrollAnim.current.rafId !== null) {
+      cancelAnimationFrame(scrollAnim.current.rafId);
+      scrollAnim.current.rafId = null;
+    }
+    scrollAnim.current.target = null;
+    scrollAnim.current.velocity = 0;
+  }
+
+  function startWheelLerp() {
+    if (scrollAnim.current.rafId !== null) return;
+    const step = () => {
+      const el = carouselRef.current;
+      const target = scrollAnim.current.target;
+      if (!el || target === null) {
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const diff = target - el.scrollLeft;
+      if (Math.abs(diff) < 0.5) {
+        el.scrollLeft = target;
+        scrollAnim.current.target = null;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      el.scrollLeft += diff * 0.12;
+      scrollAnim.current.rafId = requestAnimationFrame(step);
+    };
+    scrollAnim.current.rafId = requestAnimationFrame(step);
+  }
+
+  function startDragMomentum(initialVelocity: number) {
+    stopScrollAnim();
+    scrollAnim.current.velocity = initialVelocity;
+    const step = () => {
+      const el = carouselRef.current;
+      if (!el) {
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const v = scrollAnim.current.velocity;
+      if (Math.abs(v) < 0.25) {
+        scrollAnim.current.velocity = 0;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const next = Math.max(0, Math.min(maxScroll, el.scrollLeft - v));
+      el.scrollLeft = next;
+      if (next <= 0 || next >= maxScroll) {
+        scrollAnim.current.velocity = 0;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      scrollAnim.current.velocity = v * 0.94;
+      scrollAnim.current.rafId = requestAnimationFrame(step);
+    };
+    scrollAnim.current.rafId = requestAnimationFrame(step);
+  }
+
+  useEffect(() => {
+    return () => {
+      stopScrollAnim();
+    };
+  }, []);
 
   const filteredItems = useMemo(() => {
     if (platformFilter === "all") return items;
@@ -308,37 +386,65 @@ export function ApprovedCalendar({
             onPointerDown={(e) => {
               const el = carouselRef.current;
               if (!el) return;
+              stopScrollAnim();
               dragState.current = {
                 isDown: true,
                 startX: e.clientX,
                 scrollLeft: el.scrollLeft,
+                lastX: e.clientX,
+                lastTime: performance.now(),
+                velocity: 0,
                 dragged: false,
               };
             }}
             onPointerMove={(e) => {
               const el = carouselRef.current;
               if (!el || !dragState.current.isDown) return;
+              const now = performance.now();
+              const dt = Math.max(1, now - dragState.current.lastTime);
               const dx = e.clientX - dragState.current.startX;
+              const stepDx = e.clientX - dragState.current.lastX;
               if (Math.abs(dx) > 5) {
                 dragState.current.dragged = true;
                 el.scrollLeft = dragState.current.scrollLeft - dx;
+                dragState.current.velocity = (stepDx / dt) * 16;
               }
+              dragState.current.lastX = e.clientX;
+              dragState.current.lastTime = now;
             }}
             onPointerUp={() => {
+              if (!dragState.current.isDown) return;
               dragState.current.isDown = false;
-            }}
-            onPointerLeave={() => {
-              dragState.current.isDown = false;
-            }}
-            onWheel={(e) => {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                e.currentTarget.scrollBy({
-                  left: e.deltaY * 1.4,
-                  behavior: "smooth",
-                });
+              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
+                startDragMomentum(dragState.current.velocity);
               }
             }}
-            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-4 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onPointerLeave={() => {
+              if (!dragState.current.isDown) return;
+              dragState.current.isDown = false;
+              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
+                startDragMomentum(dragState.current.velocity);
+              }
+            }}
+            onWheel={(e) => {
+              const el = carouselRef.current;
+              if (!el) return;
+              const delta =
+                Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+              if (delta === 0) return;
+              e.preventDefault();
+              const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+              const base =
+                scrollAnim.current.target !== null
+                  ? scrollAnim.current.target
+                  : el.scrollLeft;
+              scrollAnim.current.target = Math.max(
+                0,
+                Math.min(maxScroll, base + delta * 1.5)
+              );
+              startWheelLerp();
+            }}
+            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto px-4 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
           {dayCards.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
