@@ -31,6 +31,8 @@ import {
   MoreHorizontal,
   Play,
   Pause,
+  Rewind,
+  FastForward,
   Menu,
   ArrowLeft,
   Image as ImageIcon,
@@ -1001,53 +1003,58 @@ export function ClientFeedClient() {
                         playsInline
                         className="pointer-events-none h-full w-full bg-black object-contain"
                       />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
-                            v{currentItem.version_number}
-                          </span>
-                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
-                            {currentItem.platform === "tiktok"
-                              ? "TikTok Reel"
-                              : "YouTube Short"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
-                          {currentItem.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
-                          {activeTool === "draw"
-                            ? "Doodle mode · Speak into the mic while drawing"
-                            : activeTool === "text"
-                            ? "Text mode · Tap anywhere to place a note"
-                            : activeTool === "eraser"
-                            ? "Eraser · Drag over doodles or tap text"
-                            : "Swipe right to approve · Swipe left for changes"}
-                        </p>
-                      </div>
                       <div
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute top-3 left-3 z-20 flex items-center gap-2"
+                        className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-full bg-black/55 p-1 backdrop-blur-md"
                       >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const v = videoRef.current;
+                            if (v) v.currentTime = Math.max(0, v.currentTime - 5);
+                          }}
+                          aria-label="Rewind 5 seconds"
+                          title="Rewind 5s"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                        >
+                          <Rewind className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={toggleVideoPlayback}
                           aria-label={isPaused ? "Play video" : "Pause video"}
-                          title={isPaused ? "Play" : "Pause to annotate frame"}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                          title={isPaused ? "Play" : "Pause"}
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
                         >
                           {isPaused ? (
-                            <Play className="h-4 w-4 fill-current" />
+                            <Play className="h-4 w-4 translate-x-0.5 fill-current" />
                           ) : (
-                            <Pause className="h-4 w-4" />
+                            <Pause className="h-4 w-4 fill-current" />
                           )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const v = videoRef.current;
+                            if (v) {
+                              v.currentTime = Math.min(
+                                v.duration || v.currentTime + 5,
+                                v.currentTime + 5
+                              );
+                            }
+                          }}
+                          aria-label="Forward 5 seconds"
+                          title="Forward 5s"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                        >
+                          <FastForward className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setIsMuted((m) => !m)}
                           aria-label={isMuted ? "Unmute video" : "Mute video"}
                           title={isMuted ? "Unmute" : "Mute"}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
                         >
                           {isMuted ? (
                             <VolumeX className="h-4 w-4" />
