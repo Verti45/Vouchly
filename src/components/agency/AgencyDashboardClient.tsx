@@ -359,16 +359,19 @@ export function AgencyDashboardClient() {
   }, [agencyId, queryClient]);
 
   async function confirmSignOutAction() {
+    setConfirmSignOut(false);
+    setProfileMenuOpen(false);
     if (typeof window !== "undefined") {
       window.sessionStorage.removeItem(PROFILE_STORAGE_KEY);
+      window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
     }
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
     } catch {}
-    setConfirmSignOut(false);
-    setActiveProfile(null);
-    setProfileMenuOpen(false);
+    if (typeof window !== "undefined") {
+      window.location.replace("/login");
+    }
   }
 
   const scopedContent = useMemo(() => {
@@ -991,7 +994,7 @@ export function AgencyDashboardClient() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
           >
-            <ApprovedCalendar items={approvedItems} />
+            <ApprovedCalendar items={approvedItems} isLight={theme === "light"} />
           </motion.div>
         ) : activeTab === "clients" ? (
           <motion.section

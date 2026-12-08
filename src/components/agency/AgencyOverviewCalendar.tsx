@@ -237,17 +237,6 @@ export function AgencyOverviewCalendar({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              const now = new Date();
-              setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-            }}
-            className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            Today
-          </button>
-
           {/* Month | Cards View Toggle */}
           <div className="inline-flex items-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 p-0.5">
             <button
@@ -285,12 +274,9 @@ export function AgencyOverviewCalendar({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search posts or clients..."
-              className="w-60 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 pl-8 pr-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none"
+              className="w-80 sm:w-96 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 pl-8 pr-3 py-1.5 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:border-zinc-400 dark:focus:border-zinc-600 focus:outline-none"
             />
           </div>
-          <span className="hidden xl:inline text-[11px] text-zinc-500">
-            Click a day to inspect · Drag &amp; drop media onto any day
-          </span>
         </div>
       </div>
 
@@ -469,7 +455,7 @@ export function AgencyOverviewCalendar({
                   }
                 }}
                 onClick={() => setSelectedDateKey(day.dateKey)}
-                className={`group w-[268px] shrink-0 min-h-[540px] h-[calc(100dvh-270px)] max-h-[760px] rounded-2xl border p-3.5 flex flex-col gap-3 snap-start transition cursor-pointer ${
+                className={`group w-[300px] shrink-0 h-[400px] rounded-2xl border p-3.5 flex flex-col gap-3 snap-start transition cursor-pointer ${
                   isDragTarget
                     ? "border-zinc-400 dark:border-zinc-300 bg-zinc-100 dark:bg-zinc-900 ring-2 ring-zinc-400/40"
                     : day.isToday
@@ -809,15 +795,7 @@ export function AgencyOverviewCalendar({
               </div>
 
               {/* Modal Footer */}
-              <div className="flex items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 px-5 py-3.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDateKey(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-4 py-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Return</span>
-                </button>
+              <div className="flex items-center justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800 px-5 py-3.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => {

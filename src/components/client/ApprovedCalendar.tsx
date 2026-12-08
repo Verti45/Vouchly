@@ -482,7 +482,7 @@ export function ApprovedCalendar({
             return (
               <article
                 key={day.dateKey}
-                className={`flex h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 flex-col overflow-hidden rounded-[22px] p-3 ring-1 ${
+                className={`flex w-[300px] shrink-0 h-[400px] flex-col overflow-hidden rounded-[22px] p-3.5 ring-1 ${
                   isLight
                     ? "bg-white ring-black/[0.08] shadow-sm"
                     : "bg-[#121212] ring-white/[0.08]"
@@ -634,72 +634,113 @@ export function ApprovedCalendar({
         </div>
       )}
 
-      {/* ── COMPACT MONTH GRID VIEW ── */}
+      {/* ── FULL-WIDTH 7-COLUMN MONTH GRID VIEW ── */}
       {viewMode === "month" && (
-        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="rounded-[24px] bg-[#121212] p-4 ring-1 ring-white/[0.08]">
-            <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
-              {WEEKDAYS.map((d, i) => (
-                <div key={i}>{d}</div>
+        <div className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            className={`overflow-hidden rounded-2xl border ${
+              isLight
+                ? "border-zinc-200 bg-white"
+                : "border-zinc-800 bg-zinc-950"
+            }`}
+          >
+            <div
+              className={`grid grid-cols-7 border-b ${
+                isLight
+                  ? "border-zinc-200 bg-zinc-50"
+                  : "border-zinc-800 bg-zinc-900/50"
+              }`}
+            >
+              {["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"].map((d) => (
+                <div
+                  key={d}
+                  className="py-2.5 text-center text-[11px] font-medium uppercase tracking-wider text-zinc-500"
+                >
+                  {d}
+                </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-y-2">
-              {monthCells.map((cell) => {
-                const count = byDate.get(cell.dateKey)?.length ?? 0;
+            <div className="grid grid-cols-7">
+              {monthCells.map((cell, idx) => {
+                const dayPosts = byDate.get(cell.dateKey) ?? [];
                 const isSelected = cell.dateKey === selectedDateKey;
+                const isLastCol = idx % 7 === 6;
                 return (
-                  <button
+                  <div
                     key={cell.dateKey}
-                    type="button"
                     onClick={() => setSelectedDateKey(cell.dateKey)}
-                    className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
-                      cell.inMonth ? "" : "opacity-30"
+                    className={`min-h-[96px] sm:min-h-[112px] p-2 sm:p-2.5 border-b transition flex flex-col gap-1.5 cursor-pointer ${
+                      isLight ? "border-zinc-200/80" : "border-zinc-800/80"
+                    } ${!isLastCol ? "border-r" : ""} ${
+                      !cell.inMonth
+                        ? isLight
+                          ? "bg-zinc-50/70 opacity-45"
+                          : "bg-zinc-950/60 opacity-45"
+                        : isSelected
+                          ? isLight
+                            ? "bg-zinc-100/80"
+                            : "bg-zinc-900/60"
+                          : isLight
+                            ? "bg-white hover:bg-zinc-50"
+                            : "bg-zinc-950 hover:bg-zinc-900/40"
                     }`}
                   >
-                    <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
-                        isSelected
-                          ? "bg-white font-semibold text-black"
-                          : cell.isToday
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "text-neutral-200 hover:bg-white/[0.08]"
-                      }`}
-                    >
-                      {cell.dayNum}
-                    </span>
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        count > 0 ? "bg-emerald-400" : "bg-transparent"
-                      }`}
-                    />
-                  </button>
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-medium ${
+                          cell.isToday
+                            ? isLight
+                              ? "bg-zinc-900 text-white font-semibold"
+                              : "bg-zinc-100 text-zinc-950 font-semibold"
+                            : isLight
+                              ? "text-zinc-700"
+                              : "text-zinc-300"
+                        }`}
+                      >
+                        {cell.dayNum}
+                      </span>
+                      {dayPosts.length > 0 && (
+                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                          {dayPosts.length}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-1 overflow-hidden">
+                      {dayPosts.slice(0, 3).map((post) => {
+                        const plat = getPlatformMeta(post.platform);
+                        return (
+                          <button
+                            key={post.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectPost?.(post);
+                            }}
+                            className={`flex items-center gap-1.5 rounded-lg border px-1.5 py-1 text-left text-[11px] font-medium transition cursor-pointer ${
+                              isLight
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-900 hover:border-emerald-500/60"
+                                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100 hover:border-emerald-500/60"
+                            }`}
+                          >
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                            <span className="truncate flex-1">{post.title}</span>
+                            <span className="shrink-0 text-[9.5px] opacity-60">
+                              {plat.short}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {dayPosts.length > 3 && (
+                        <span className="px-1 text-[10px] font-medium text-zinc-500">
+                          +{dayPosts.length - 3} more
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 );
               })}
             </div>
-          </div>
-
-          <div className="space-y-2">
-            {(byDate.get(selectedDateKey) ?? []).map((post) => {
-              const plat = getPlatformMeta(post.platform);
-              return (
-                <button
-                  key={post.id}
-                  type="button"
-                  onClick={() => onSelectPost?.(post)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#121212] p-3.5 text-left ring-1 ring-white/[0.08] transition hover:ring-white/20 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-white">
-                      {post.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-400">
-                      {plat.label} · {formatShortDate(selectedDateKey)}
-                    </p>
-                  </div>
-                  <StatusBadge status={post.status} />
-                </button>
-              );
-            })}
           </div>
         </div>
       )}
