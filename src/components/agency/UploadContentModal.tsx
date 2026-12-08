@@ -79,7 +79,8 @@ export function UploadContentModal({
     if (initialFile) {
       if (
         initialFile.type.startsWith("image/") ||
-        initialFile.type.startsWith("video/")
+        initialFile.type.startsWith("video/") ||
+        initialFile.type.startsWith("audio/")
       ) {
         setErrorMsg(null);
         setFile(initialFile);
@@ -87,7 +88,7 @@ export function UploadContentModal({
           setTitle(filenameToTitle(initialFile.name));
         }
       } else {
-        setErrorMsg("Only image or video files are supported.");
+        setErrorMsg("Only image, video, or audio files are supported.");
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,8 +109,12 @@ export function UploadContentModal({
 
   function applySelectedFile(selected: File | null) {
     if (!selected) return;
-    if (!selected.type.startsWith("image/") && !selected.type.startsWith("video/")) {
-      setErrorMsg("Only image or video files are supported.");
+    if (
+      !selected.type.startsWith("image/") &&
+      !selected.type.startsWith("video/") &&
+      !selected.type.startsWith("audio/")
+    ) {
+      setErrorMsg("Only image, video, or audio files are supported.");
       return;
     }
     setErrorMsg(null);
@@ -239,7 +244,16 @@ export function UploadContentModal({
                       <video
                         src={previewUrl}
                         controls
+                        playsInline
+                        preload="metadata"
                         className="max-h-44 w-auto object-contain"
+                      />
+                    ) : file.type.startsWith("audio/") ? (
+                      <audio
+                        src={previewUrl}
+                        controls
+                        preload="metadata"
+                        className="w-full max-w-sm p-3"
                       />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -276,7 +290,7 @@ export function UploadContentModal({
               )}
               <input
                 type="file"
-                accept="image/*,video/*"
+                accept="image/*,video/*,audio/*"
                 className="hidden"
                 onChange={(e) =>
                   applySelectedFile(e.target.files?.[0] ?? null)

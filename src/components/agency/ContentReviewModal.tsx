@@ -244,6 +244,8 @@ export function ContentReviewModal({
                         ref={videoRef}
                         src={detail.media_url}
                         poster={detail.poster_url}
+                        playsInline
+                        preload="metadata"
                         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
                         onPlay={() => setIsPlaying(true)}
@@ -251,6 +253,15 @@ export function ContentReviewModal({
                         onClick={togglePlay}
                         className="max-h-[400px] w-auto object-contain block cursor-pointer"
                       />
+                    ) : (detail.media_type as string) === "audio" ? (
+                      <div className="flex w-full min-w-[280px] max-w-md flex-col items-center gap-3 p-6 text-zinc-200">
+                        <audio
+                          src={detail.media_url}
+                          controls
+                          preload="metadata"
+                          className="w-full"
+                        />
+                      </div>
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -427,7 +438,7 @@ export function ContentReviewModal({
                 <span>Upload Revision</span>
                 <input
                   type="file"
-                  accept="image/*,video/*"
+                  accept="image/*,video/*,audio/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
