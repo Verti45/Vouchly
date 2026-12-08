@@ -1594,11 +1594,11 @@ export function ClientFeedClient() {
                     {currentItem.caption && (() => {
                       const raw = currentItem.caption;
                       const isLong =
-                        raw.length > 125 || raw.split("\n").length > 3;
+                        raw.length > 145 || raw.split("\n").length > 3;
                       const previewText = isLong
                         ? raw
                             .replace(/\s+/g, " ")
-                            .slice(0, 115)
+                            .slice(0, 138)
                             .replace(/\s+\S*$/, "")
                         : raw;
                       return (
