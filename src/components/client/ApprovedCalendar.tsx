@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -305,12 +305,18 @@ export function ApprovedCalendar({
     stopScrollAnim();
     setStartFromFirst(true);
     setSelectedDateKey(toDateKey(targetMonth));
-    requestAnimationFrame(() => {
-      if (carouselRef.current) {
-        carouselRef.current.scrollLeft = 0;
-      }
-    });
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
   }
+
+  useLayoutEffect(() => {
+    if (!startFromFirst) return;
+    stopScrollAnim();
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+  }, [viewMonth, startFromFirst]);
 
   function shiftMonth(delta: number) {
     const nextMonth = new Date(
