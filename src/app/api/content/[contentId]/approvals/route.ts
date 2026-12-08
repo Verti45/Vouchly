@@ -87,19 +87,27 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { data: approval, error: approvalError } = await supabase
     .from("approvals")
-    .insert({
-      content_id: contentId,
-      version_id: data.version_id,
-      user_id: user.id,
-      decision: data.decision,
-    })
+    .upsert(
+      {
+        content_id: contentId,
+        version_id: data.version_id,
+        user_id: user.id,
+        decision: data.decision,
+      },
+      { onConflict: "version_id,user_id" }
+    )
     .select("*")
     .single();
 
   if (approvalError) {
-    const status = approvalError.code === "23505" ? 409 : 403;
-    return NextResponse.json({ error: approvalError.message }, { status });
+    return NextResponse.json({ error: approvalError.message }, { status: 403 });
   }
+
+  // Ensure content.status is synced to the latest decision
+  await supabase
+    .from("content")
+    .update({ status: data.decision })
+    .eq("id", contentId);
 
   let feedback = null;
   if (data.comment || data.annotation_data || data.voice_note_path) {
