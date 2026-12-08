@@ -45,8 +45,23 @@ export interface ReviewFeedbackNote {
   texts?: AnnotationText[];
   stage_width?: number;
   stage_height?: number;
+  timestamp_seconds?: number | null;
+  annotation_data?: {
+    timestamp_seconds?: number | null;
+  } | null;
   author_name?: string;
   created_at: string;
+}
+
+function getNoteTimestamp(note: ReviewFeedbackNote): number | null {
+  const ts = note.timestamp_seconds ?? note.annotation_data?.timestamp_seconds;
+  return typeof ts === "number" && Number.isFinite(ts) && ts >= 0 ? ts : null;
+}
+
+function formatSimpleTimestamp(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 interface ContentReviewModalProps {
@@ -87,6 +102,8 @@ export function ContentReviewModal({
   const [duration, setDuration] = useState(0);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -98,7 +115,31 @@ export function ContentReviewModal({
     setDuration(0);
     setConfirmDelete(false);
     setDeleting(false);
+    setActiveNoteId(null);
+    setSlideIndex(0);
   }, [detail?.id]);
+
+  const carouselSlides =
+    detail && ((detail as SharedContentItem & { media_urls?: string[] }).media_urls?.length ?? 0) > 0
+      ? (detail as SharedContentItem & { media_urls?: string[] }).media_urls!
+      : detail?.media_url
+        ? [detail.media_url]
+        : [];
+
+  useEffect(() => {
+    if (!detail || carouselSlides.length <= 1) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setSlideIndex((i) => (i === 0 ? carouselSlides.length - 1 : i - 1));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setSlideIndex((i) => (i === carouselSlides.length - 1 ? 0 : i + 1));
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [detail, carouselSlides.length]);
 
   useEffect(() => {
     const el = mediaViewportRef.current;
@@ -116,12 +157,36 @@ export function ContentReviewModal({
 
   if (!detail) return null;
 
-  const latestWithMarks = notes.find(
+  const activeSlideUrl = carouselSlides[slideIndex] ?? detail.media_url;
+  const notesWithMarks = notes.filter(
     (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
   );
-  const detailLines = latestWithMarks?.lines ?? [];
-  const detailTexts = latestWithMarks?.texts ?? [];
-  const hasMarks = detailLines.length > 0 || detailTexts.length > 0;
+  const syncedNote =
+    detail.media_type === "video"
+      ? notesWithMarks.find((n) => {
+          const ts = getNoteTimestamp(n);
+          return ts !== null && Math.abs(ts - currentTime) <= 0.5;
+        }) ??
+        notesWithMarks.find((n) => n.id === activeNoteId) ??
+        (notesWithMarks.some((n) => getNoteTimestamp(n) === null)
+          ? notesWithMarks.find((n) => getNoteTimestamp(n) === null)
+          : undefined)
+      : notesWithMarks.find((n) => n.id === activeNoteId) ?? notesWithMarks[0];
+  const detailLines = syncedNote?.lines ?? [];
+  const detailTexts = syncedNote?.texts ?? [];
+  const hasMarks = notesWithMarks.length > 0;
+  const timedNotes = notes.filter((n) => getNoteTimestamp(n) !== null);
+
+  function jumpToTimestamp(seconds: number, noteId?: string) {
+    if (noteId) setActiveNoteId(noteId);
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.pause();
+    setIsPlaying(false);
+    const clamped = Math.max(0, Math.min(vid.duration || duration || seconds, seconds));
+    vid.currentTime = clamped;
+    setCurrentTime(clamped);
+  }
 
   function stepFrame(deltaFrames: number) {
     const vid = videoRef.current;
@@ -161,6 +226,11 @@ export function ContentReviewModal({
         <div className="flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 px-5 py-3.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <StatusBadge status={detail.status} />
+            {carouselSlides.length > 1 && (
+              <span className="inline-flex items-center rounded-full border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+                Carousel · {carouselSlides.length}
+              </span>
+            )}
             <h2 className="truncate text-base font-semibold text-zinc-900 dark:text-zinc-50">
               {detail.title}
             </h2>
@@ -279,6 +349,53 @@ export function ContentReviewModal({
                       )
                     )}
                   </div>
+
+                  {carouselSlides.length > 1 && (
+                    <div className="absolute inset-x-3 top-1/2 z-30 flex -translate-y-1/2 items-center justify-between pointer-events-none">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlideIndex((i) =>
+                            i === 0 ? carouselSlides.length - 1 : i - 1
+                          )
+                        }
+                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
+                        aria-label="Previous slide"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlideIndex((i) =>
+                            i === carouselSlides.length - 1 ? 0 : i + 1
+                          )
+                        }
+                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
+                        aria-label="Next slide"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {carouselSlides.length > 1 && (
+                    <div className="absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1">
+                      {carouselSlides.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSlideIndex(idx)}
+                          aria-label={`Slide ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === slideIndex
+                              ? "w-4 bg-white"
+                              : "w-1.5 bg-white/45 hover:bg-white/75"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Zoomable Media Viewport */}
@@ -319,7 +436,7 @@ export function ContentReviewModal({
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={detail.media_url}
+                        src={activeSlideUrl}
                         alt={detail.title}
                         className="max-h-[400px] w-auto object-contain block"
                       />
@@ -332,14 +449,61 @@ export function ContentReviewModal({
                           color="#f59e0b"
                           lines={detailLines}
                           texts={detailTexts}
-                          sourceWidth={latestWithMarks?.stage_width}
-                          sourceHeight={latestWithMarks?.stage_height}
+                          sourceWidth={syncedNote?.stage_width}
+                          sourceHeight={syncedNote?.stage_height}
                           onLinesChange={() => {}}
                           onTextsChange={() => {}}
                         />
                       </div>
                     )}
                   </div>
+
+                  {carouselSlides.length > 1 && (
+                    <div className="absolute inset-x-3 top-1/2 z-30 flex -translate-y-1/2 items-center justify-between pointer-events-none">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlideIndex((i) =>
+                            i === 0 ? carouselSlides.length - 1 : i - 1
+                          )
+                        }
+                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
+                        aria-label="Previous slide"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSlideIndex((i) =>
+                            i === carouselSlides.length - 1 ? 0 : i + 1
+                          )
+                        }
+                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
+                        aria-label="Next slide"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {carouselSlides.length > 1 && (
+                    <div className="absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1">
+                      {carouselSlides.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSlideIndex(idx)}
+                          aria-label={`Slide ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === slideIndex
+                              ? "w-4 bg-white"
+                              : "w-1.5 bg-white/45 hover:bg-white/75"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Frame-by-Frame Video Controls */}
@@ -378,23 +542,40 @@ export function ContentReviewModal({
                       </button>
                     </div>
 
-                    <input
-                      type="range"
-                      min={0}
-                      max={duration || 0}
-                      step={FRAME_DURATION}
-                      value={currentTime}
-                      onChange={(e) => {
-                        const t = Number(e.target.value);
-                        if (videoRef.current) {
-                          videoRef.current.pause();
-                          videoRef.current.currentTime = t;
-                        }
-                        setIsPlaying(false);
-                        setCurrentTime(t);
-                      }}
-                      className="flex-1 min-w-[120px] accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
-                    />
+                    <div className="relative flex-1 min-w-[120px] flex items-center">
+                      <input
+                        type="range"
+                        min={0}
+                        max={duration || 0}
+                        step={FRAME_DURATION}
+                        value={currentTime}
+                        onChange={(e) => {
+                          const t = Number(e.target.value);
+                          if (videoRef.current) {
+                            videoRef.current.pause();
+                            videoRef.current.currentTime = t;
+                          }
+                          setIsPlaying(false);
+                          setCurrentTime(t);
+                        }}
+                        className="w-full accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
+                      />
+                      {duration > 0 &&
+                        timedNotes.map((n) => {
+                          const ts = getNoteTimestamp(n)!;
+                          const pct = Math.max(0, Math.min(100, (ts / duration) * 100));
+                          return (
+                            <button
+                              key={n.id}
+                              type="button"
+                              onClick={() => jumpToTimestamp(ts, n.id)}
+                              title={`${formatSimpleTimestamp(ts)} — ${n.comment}`}
+                              style={{ left: `${pct}%` }}
+                              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-zinc-950 hover:scale-125 transition cursor-pointer"
+                            />
+                          );
+                        })}
+                    </div>
 
                     <span className="text-[11px] font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
                       {formatTimecode(currentTime)} / {formatTimecode(duration)}
@@ -457,24 +638,52 @@ export function ContentReviewModal({
                   </p>
                 </div>
               ) : (
-                notes.map((note) => (
-                  <div
-                    key={note.id}
-                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs space-y-1.5 shadow-xs"
-                  >
-                    <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                        {note.author_name ?? clientName}
-                      </span>
-                      <span>
-                        {new Date(note.created_at).toLocaleString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </div>
+                notes.map((note) => {
+                  const ts = getNoteTimestamp(note);
+                  const isActiveNote = activeNoteId === note.id || syncedNote?.id === note.id;
+                  return (
+                    <div
+                      key={note.id}
+                      onClick={() => {
+                        if (ts !== null) {
+                          jumpToTimestamp(ts, note.id);
+                        } else {
+                          setActiveNoteId(note.id);
+                        }
+                      }}
+                      className={`rounded-xl border p-3.5 text-xs space-y-1.5 shadow-xs transition cursor-pointer ${
+                        isActiveNote
+                          ? "border-amber-500/60 bg-amber-500/5 dark:bg-amber-500/10"
+                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                            {note.author_name ?? clientName}
+                          </span>
+                          {ts !== null && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                jumpToTimestamp(ts, note.id);
+                              }}
+                              className="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                            >
+                              {formatSimpleTimestamp(ts)}
+                            </button>
+                          )}
+                        </div>
+                        <span className="shrink-0">
+                          {new Date(note.created_at).toLocaleString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
                     {note.comment && (
                       <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
                         {note.comment}
@@ -493,7 +702,8 @@ export function ContentReviewModal({
                       </p>
                     ) : null}
                   </div>
-                ))
+                  );
+                })
               )}
             </div>
 

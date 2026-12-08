@@ -305,33 +305,58 @@ export function AgencyDashboardClient() {
         > = contentJson.content ?? [];
         const hydrated = await Promise.all(
           serverContent.map(async (row) => {
-            const version = row.current_version;
-            let signedUrl = row.media_url ?? "";
-            if (!signedUrl && version?.media_path) {
+            const version = row.current_version as
+              | (typeof row.current_version & { media_paths?: string[] | null })
+              | null
+              | undefined;
+            let localPaths: string[] = [];
+            if (typeof window !== "undefined") {
               try {
-                const urlRes = await fetch("/api/media/signed-url", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ media_path: version.media_path }),
-                });
-                if (urlRes.ok) {
-                  const urlJson = (await urlRes.json()) as {
-                    signed_url?: string;
-                  };
-                  signedUrl = urlJson.signed_url ?? "";
+                const raw = window.localStorage.getItem("vouchly_carousel_paths_v1");
+                if (raw) {
+                  const map = JSON.parse(raw) as Record<string, string[]>;
+                  if (Array.isArray(map[row.id])) localPaths = map[row.id];
                 }
-              } catch {
-                // Leave media_url empty if signing fails
-              }
+              } catch {}
             }
+            const allPaths =
+              (version?.media_paths?.length ?? 0) > 1
+                ? version!.media_paths!
+                : localPaths.length > 1
+                  ? localPaths
+                  : version?.media_path
+                    ? [version.media_path]
+                    : [];
+
+            const signedUrls = await Promise.all(
+              allPaths.map(async (p) => {
+                try {
+                  const urlRes = await fetch("/api/media/signed-url", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ media_path: p }),
+                  });
+                  if (urlRes.ok) {
+                    const urlJson = (await urlRes.json()) as {
+                      signed_url?: string;
+                    };
+                    return urlJson.signed_url ?? "";
+                  }
+                } catch {}
+                return "";
+              })
+            );
+            const validUrls = signedUrls.filter(Boolean);
+            const signedUrl = row.media_url || validUrls[0] || "";
             return {
               ...row,
               media_type: version?.media_type?.startsWith("video")
                 ? ("video" as const)
                 : ("image" as const),
               media_url: signedUrl || undefined,
+              media_urls: validUrls.length > 1 ? validUrls : undefined,
               version_number: version?.version_number ?? row.version_number ?? 1,
-            };
+            } as SharedContentItem;
           })
         );
         setContent(hydrated);
@@ -491,19 +516,26 @@ export function AgencyDashboardClient() {
     platform: SocialPlatform;
     plannedPostDate: string;
     file: File | null;
+    files?: File[];
   }) {
-    if (!payload.file) {
-      throw new Error("Please select an image or video file.");
+    const uploadFiles =
+      payload.files && payload.files.length > 0
+        ? payload.files
+        : payload.file
+          ? [payload.file]
+          : [];
+    if (uploadFiles.length === 0) {
+      throw new Error("Please select an image, video, or audio file.");
     }
     if (!agencyId) {
       throw new Error(
         "No agency membership found in Supabase (public.agency_members). Add your user as an agency owner before uploading."
       );
     }
-    const { media_path, media_type } = await uploadFileToStorage(
-      payload.clientId,
-      payload.file
+    const uploaded = await Promise.all(
+      uploadFiles.map((f) => uploadFileToStorage(payload.clientId, f))
     );
+    const { media_path, media_type } = uploaded[0];
 
     const plannedIso = payload.plannedPostDate
       ? `${payload.plannedPostDate}T12:00:00.000Z`
@@ -526,14 +558,25 @@ export function AgencyDashboardClient() {
     if (!res.ok) {
       throw new Error(json.error || "Failed to save content item");
     }
-    const previewUrl =
-      typeof URL !== "undefined" ? URL.createObjectURL(payload.file) : undefined;
-    const createdItem: SharedContentItem = {
+    const previewUrls =
+      typeof URL !== "undefined"
+        ? uploadFiles.map((f) => URL.createObjectURL(f))
+        : [];
+    if (uploaded.length > 1 && json.content?.id && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem("vouchly_carousel_paths_v1");
+        const map = raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+        map[json.content.id] = uploaded.map((u) => u.media_path);
+        window.localStorage.setItem("vouchly_carousel_paths_v1", JSON.stringify(map));
+      } catch {}
+    }
+    const createdItem = {
       ...json.content,
       media_type: media_type.startsWith("video") ? "video" : "image",
-      media_url: previewUrl,
+      media_url: previewUrls[0],
+      media_urls: previewUrls.length > 1 ? previewUrls : undefined,
       version_number: 1,
-    };
+    } as SharedContentItem;
     setContent((prev) => [createdItem, ...prev]);
   }
 

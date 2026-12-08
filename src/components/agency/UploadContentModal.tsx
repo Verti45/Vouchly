@@ -19,6 +19,7 @@ interface UploadContentModalProps {
     platform: SocialPlatform;
     plannedPostDate: string;
     file: File | null;
+    files?: File[];
   }) => Promise<void> | void;
 }
 
@@ -53,6 +54,8 @@ export function UploadContentModal({
   const [platform, setPlatform] = useState<SocialPlatform>("instagram");
   const [plannedPostDate, setPlannedPostDate] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -107,20 +110,36 @@ export function UploadContentModal({
 
   if (!open) return null;
 
-  function applySelectedFile(selected: File | null) {
-    if (!selected) return;
-    if (
-      !selected.type.startsWith("image/") &&
-      !selected.type.startsWith("video/") &&
-      !selected.type.startsWith("audio/")
-    ) {
+  function applySelectedFiles(selectedList: FileList | File[] | null) {
+    if (!selectedList) return;
+    const arr = Array.from(selectedList);
+    if (arr.length === 0) return;
+
+    const valid = arr.filter(
+      (f) =>
+        f.type.startsWith("image/") ||
+        f.type.startsWith("video/") ||
+        f.type.startsWith("audio/")
+    );
+    if (valid.length === 0) {
       setErrorMsg("Only image, video, or audio files are supported.");
       return;
     }
     setErrorMsg(null);
-    setFile(selected);
+    if (valid.length > 1) {
+      const imagesOnly = valid.filter((f) => f.type.startsWith("image/"));
+      const next = imagesOnly.length > 0 ? imagesOnly : [valid[0]];
+      setFiles(next);
+      setFile(next[0]);
+      if (!title.trim()) {
+        setTitle(filenameToTitle(next[0].name));
+      }
+      return;
+    }
+    setFiles([valid[0]]);
+    setFile(valid[0]);
     if (!title.trim()) {
-      setTitle(filenameToTitle(selected.name));
+      setTitle(filenameToTitle(valid[0].name));
     }
   }
 
@@ -169,11 +188,13 @@ export function UploadContentModal({
         platform,
         plannedPostDate,
         file,
+        files,
       });
       setTitle("");
       setCaption("");
       setPlannedPostDate("");
       setFile(null);
+      setFiles([]);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to upload content.");
@@ -228,8 +249,7 @@ export function UploadContentModal({
               onDrop={(e) => {
                 e.preventDefault();
                 setDragOver(false);
-                const dropped = e.dataTransfer.files?.[0] ?? null;
-                applySelectedFile(dropped);
+                applySelectedFiles(e.dataTransfer.files);
               }}
               className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-4 text-center transition cursor-pointer ${
                 dragOver
@@ -270,9 +290,79 @@ export function UploadContentModal({
                     ) : (
                       <ImageIcon className="h-3.5 w-3.5 text-amber-400" />
                     )}
-                    <span className="truncate max-w-[240px]">{file.name}</span>
+                    <span className="truncate max-w-[240px]">
+                      {files.length > 1
+                        ? `${files.length} images selected (Carousel)`
+                        : file.name}
+                    </span>
                     <span className="text-zinc-500">· Click to change</span>
                   </div>
+                  {files.length > 1 && (
+                    <div
+                      className="flex gap-1.5 overflow-x-auto pt-1"
+                      onClick={(e) => e.preventDefault()}
+                    >
+                      {files.map((f, idx) => (
+                        <div
+                          key={`${f.name}-${idx}`}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDragSlideIdx(idx);
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            if (dragSlideIdx === null || dragSlideIdx === idx) {
+                              setDragSlideIdx(null);
+                              return;
+                            }
+                            const next = [...files];
+                            const [moved] = next.splice(dragSlideIdx, 1);
+                            next.splice(idx, 0, moved);
+                            setFiles(next);
+                            setFile(next[0] ?? null);
+                            setDragSlideIdx(null);
+                          }}
+                          onDragEnd={() => setDragSlideIdx(null)}
+                          title="Drag to reorder slide"
+                          className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border bg-zinc-900 cursor-grab active:cursor-grabbing transition ${
+                            dragSlideIdx === idx
+                              ? "border-amber-400 opacity-60 scale-95"
+                              : "border-zinc-700 hover:border-zinc-500"
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={URL.createObjectURL(f)}
+                            alt={f.name}
+                            className="h-full w-full object-cover pointer-events-none"
+                          />
+                          <span className="absolute left-0.5 bottom-0.5 rounded bg-black/75 px-1 text-[9px] font-semibold text-white">
+                            {idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              const next = files.filter((_, i) => i !== idx);
+                              setFiles(next);
+                              setFile(next[0] ?? null);
+                            }}
+                            className="absolute right-0.5 top-0.5 rounded-full bg-black/75 p-0.5 text-white hover:bg-red-600 cursor-pointer"
+                            aria-label={`Remove slide ${idx + 1}`}
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-1.5 py-2">
@@ -291,10 +381,9 @@ export function UploadContentModal({
               <input
                 type="file"
                 accept="image/*,video/*,audio/*"
+                multiple
                 className="hidden"
-                onChange={(e) =>
-                  applySelectedFile(e.target.files?.[0] ?? null)
-                }
+                onChange={(e) => applySelectedFiles(e.target.files)}
               />
             </label>
           </div>
