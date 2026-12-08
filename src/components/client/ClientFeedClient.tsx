@@ -991,10 +991,17 @@ export function ClientFeedClient() {
                   className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
                 />
 
-                {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
+                {/* Full-bleed media preview (smoothly shrinks like IG Reels when See more is open, keeping video playing) */}
                 <div
                   ref={previewRef}
-                  className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
+                  onClick={() => {
+                    if (captionExpanded) setCaptionExpanded(false);
+                  }}
+                  className={`relative min-h-0 overflow-hidden bg-black transition-all duration-300 ease-out ${
+                    captionExpanded
+                      ? "mx-auto my-2.5 h-[36%] w-[62%] shrink-0 cursor-pointer rounded-2xl shadow-lg"
+                      : "w-full flex-1"
+                  }`}
                 >
                   {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
                   {currentItem.media_type === "video" && currentItem.media_url ? (
@@ -1210,7 +1217,8 @@ export function ClientFeedClient() {
                     }}
                   />
 
-                  {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
+                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded) */}
+                  {!captionExpanded && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1283,8 +1291,30 @@ export function ClientFeedClient() {
                       <MessageSquareText className="h-4 w-4" />
                     </button>
                   </div>
+                  )}
 
-                  {/* Floating live transcript & bottom-center Mic + Send buttons */}
+                  {/* Mute button overlay on shrunken video when caption is expanded */}
+                  {captionExpanded && currentItem.media_type === "video" && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsMuted((m) => !m);
+                      }}
+                      aria-label={isMuted ? "Unmute video" : "Mute video"}
+                      className="absolute right-2.5 bottom-2.5 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md transition hover:bg-black/85 cursor-pointer"
+                    >
+                      {isMuted ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+
+                  {/* Floating live transcript & bottom-center Mic + Send buttons (hidden while caption is expanded) */}
+                  {!captionExpanded && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
@@ -1477,6 +1507,7 @@ export function ClientFeedClient() {
                         </button>
                       </div>
                     </div>
+                  )}
                 </div>
 
                 {/* Bottom-sheet Comment Drawer with darkened backdrop */}
@@ -1585,34 +1616,71 @@ export function ClientFeedClient() {
                   </div>
                 )}
 
-                {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
+                {/* IG-style expanded caption sheet below the shrunken playing media */}
                 {captionExpanded && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setCaptionExpanded(false)}
-                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/75 p-5 text-left backdrop-blur-sm"
+                    className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-5 text-left ${
+                      isLight
+                        ? "border-black/[0.08] bg-white text-neutral-900"
+                        : "border-white/[0.1] bg-[#161618] text-neutral-100"
+                    }`}
                   >
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="max-h-[85%] space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    >
-                      <div className="flex items-center gap-2 text-[11px] font-medium text-neutral-300">
-                        <span className="font-semibold uppercase tracking-wider text-white">
-                          {currentItem.platform}
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => setCaptionExpanded(false)}
+                      aria-label="Collapse caption"
+                      className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-neutral-400/50 transition hover:bg-neutral-400 cursor-pointer"
+                    />
+                    <div className="mb-3 flex shrink-0 items-center gap-2.5">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isLight
+                            ? "bg-neutral-900 text-white"
+                            : "bg-white/15 text-white"
+                        }`}
+                      >
+                        {(currentItem.brand_name ?? "GL")
+                          .slice(0, 2)
+                          .toUpperCase()}
                       </div>
-                      <h3 className="text-base font-bold leading-snug text-white">
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-sm font-semibold ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? "glowlab.ph"}
+                        </p>
+                        {currentItem.audio_label && (
+                          <p className="truncate text-[11px] text-neutral-500">
+                            ♪ {currentItem.audio_label}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <h3
+                        className={`text-sm font-bold leading-snug ${
+                          isLight ? "text-neutral-950" : "text-white"
+                        }`}
+                      >
                         {currentItem.title}
                       </h3>
                       {currentItem.caption && (
-                        <p className="text-sm leading-relaxed whitespace-pre-wrap text-neutral-100">
+                        <p
+                          className={`text-[13px] leading-relaxed whitespace-pre-wrap ${
+                            isLight ? "text-neutral-700" : "text-neutral-200"
+                          }`}
+                        >
                           {currentItem.caption}
                         </p>
                       )}
                       <button
                         type="button"
                         onClick={() => setCaptionExpanded(false)}
-                        className="pt-1 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
+                        className="pt-2 text-xs font-semibold text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
                       >
                         See less
                       </button>
