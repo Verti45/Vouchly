@@ -1003,66 +1003,6 @@ export function ClientFeedClient() {
                         playsInline
                         className="pointer-events-none h-full w-full bg-black object-contain"
                       />
-                      <div
-                        onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-full bg-black/55 p-1 backdrop-blur-md"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const v = videoRef.current;
-                            if (v) v.currentTime = Math.max(0, v.currentTime - 5);
-                          }}
-                          aria-label="Rewind 5 seconds"
-                          title="Rewind 5s"
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                        >
-                          <Rewind className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={toggleVideoPlayback}
-                          aria-label={isPaused ? "Play video" : "Pause video"}
-                          title={isPaused ? "Play" : "Pause"}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
-                        >
-                          {isPaused ? (
-                            <Play className="h-4 w-4 translate-x-0.5 fill-current" />
-                          ) : (
-                            <Pause className="h-4 w-4 fill-current" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const v = videoRef.current;
-                            if (v) {
-                              v.currentTime = Math.min(
-                                v.duration || v.currentTime + 5,
-                                v.currentTime + 5
-                              );
-                            }
-                          }}
-                          aria-label="Forward 5 seconds"
-                          title="Forward 5s"
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                        >
-                          <FastForward className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsMuted((m) => !m)}
-                          aria-label={isMuted ? "Unmute video" : "Mute video"}
-                          title={isMuted ? "Unmute" : "Mute"}
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                        >
-                          {isMuted ? (
-                            <VolumeX className="h-4 w-4" />
-                          ) : (
-                            <Volume2 className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
                     </>
                   ) : currentItem.platform === "blog" ? (
                     /* 2. Authentic Blog Article preview */
@@ -1396,6 +1336,66 @@ export function ClientFeedClient() {
                               }`}
                             />
                           ))}
+                        </div>
+                      )}
+                      {/* Video transport pill above Record + Send for video posts */}
+                      {currentItem.media_type === "video" && currentItem.media_url && (
+                        <div className="mb-1 flex items-center gap-1.5 rounded-full bg-black/65 p-1 ring-1 ring-white/15 backdrop-blur-md">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = videoRef.current;
+                              if (v) v.currentTime = Math.max(0, v.currentTime - 5);
+                            }}
+                            aria-label="Rewind 5 seconds"
+                            title="Rewind 5s"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            <Rewind className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={toggleVideoPlayback}
+                            aria-label={isPaused ? "Play video" : "Pause video"}
+                            title={isPaused ? "Play" : "Pause"}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
+                          >
+                            {isPaused ? (
+                              <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                            ) : (
+                              <Pause className="h-4 w-4 fill-current" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = videoRef.current;
+                              if (v) {
+                                v.currentTime = Math.min(
+                                  v.duration || v.currentTime + 5,
+                                  v.currentTime + 5
+                                );
+                              }
+                            }}
+                            aria-label="Forward 5 seconds"
+                            title="Forward 5s"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            <FastForward className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsMuted((m) => !m)}
+                            aria-label={isMuted ? "Unmute video" : "Mute video"}
+                            title={isMuted ? "Unmute" : "Mute"}
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            {isMuted ? (
+                              <VolumeX className="h-4 w-4" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </button>
                         </div>
                       )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
