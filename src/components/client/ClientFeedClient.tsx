@@ -861,8 +861,12 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
-        activeTab === "approved" || activeTab === "feed" ? "px-0" : "px-4"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${
+        activeTab === "feed"
+          ? "px-0 pb-0"
+          : activeTab === "approved"
+            ? "px-0 pb-4"
+            : "px-4 pb-4"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -1544,16 +1548,16 @@ export function ClientFeedClient() {
                         >
                           {currentItem.brand_name ?? "glowlab.ph"}
                         </p>
-                        <p
-                          className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
-                            isLight ? "text-neutral-500" : "text-neutral-400"
-                          }`}
-                        >
-                          <span aria-hidden="true">♪</span>
-                          <span>
-                            Original audio · {currentItem.brand_name ?? "glowlab.ph"}
-                          </span>
-                        </p>
+                        {currentItem.audio_label && (
+                          <p
+                            className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
+                              isLight ? "text-neutral-500" : "text-neutral-400"
+                            }`}
+                          >
+                            <span aria-hidden="true">♪</span>
+                            <span>{currentItem.audio_label}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
 
