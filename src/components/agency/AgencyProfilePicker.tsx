@@ -70,7 +70,7 @@ export function AgencyProfilePicker({
         <div className="space-y-2">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-medium text-zinc-200">
             <Sparkles className="h-3.5 w-3.5 text-zinc-400" />
-            <span>Vouchly Agency</span>
+            <span>Okapi Agency</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
             Who&apos;s managing today?

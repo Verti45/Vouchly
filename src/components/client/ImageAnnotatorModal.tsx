@@ -8,6 +8,7 @@ import {
   Send,
   Pencil,
   Eraser,
+  MessageSquareText,
   Mic,
   MicOff,
   Play,
@@ -64,6 +65,7 @@ export function ImageAnnotatorModal({
   const [activeTool, setActiveTool] = useState<AnnotationTool>("draw");
   const [selectedColor, setSelectedColor] = useState<string>(inkColor);
   const [showColorPicker, setShowColorPicker] = useState(false);
+  const [showCommentInput, setShowCommentInput] = useState(false);
 
   const COLOR_SWATCHES = [
     { hex: "#f59e0b", label: "Yellow" },
@@ -161,19 +163,30 @@ export function ImageAnnotatorModal({
       initial={{ opacity: 0, scale: 0.96, y: 18 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 380, damping: 30 }}
-      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-zinc-950 text-zinc-50"
+      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-white text-neutral-950"
     >
       {/* Full-screen uncropped media + Konva annotation canvas */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-neutral-50">
         {/* Top-left floating Back button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Back"
-          className="absolute top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
+          className="absolute top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.07] text-neutral-900 backdrop-blur-md transition hover:bg-black/[0.12] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
+
+        {/* Top-right Done button when a tool is active */}
+        {activeTool && (
+          <button
+            type="button"
+            onClick={() => setActiveTool(null)}
+            className="absolute top-4 right-4 z-30 rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
+          >
+            Done
+          </button>
+        )}
         {mediaUrl ? (
           mediaType === "video" ? (
             <video
@@ -225,7 +238,7 @@ export function ImageAnnotatorModal({
 
         {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}
         <div
-          className={`absolute top-14 right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+          className={`absolute top-16 right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
             activeTool ? "opacity-100" : "opacity-40 hover:opacity-80"
           }`}
         >
@@ -267,6 +280,19 @@ export function ImageAnnotatorModal({
             }`}
           >
             <Eraser className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCommentInput((v) => !v)}
+            aria-label="Add comment"
+            title="Comment"
+            className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+              showCommentInput || comment.trim()
+                ? "bg-amber-400 text-zinc-950 shadow-md"
+                : "bg-black/60 text-white hover:bg-black/80"
+            }`}
+          >
+            <MessageSquareText className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -330,7 +356,7 @@ export function ImageAnnotatorModal({
 
         {/* Bottom-center floating Mic + Send buttons */}
         <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
-          {comment.trim() && (
+          {!showCommentInput && comment.trim() && (
             <div className="max-w-[280px] rounded-full bg-black/75 px-3.5 py-1.5 text-center text-xs text-zinc-100 ring-1 ring-white/15 backdrop-blur-md">
               {comment}
             </div>
@@ -344,15 +370,16 @@ export function ImageAnnotatorModal({
             <button
               type="button"
               onClick={voice.toggle}
-              aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
-              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg backdrop-blur-md transition cursor-pointer ${
+              aria-label={voice.isListening ? "Pause recording" : "Record voice feedback"}
+              title={voice.isListening ? "Pause recording" : "Record / Resume"}
+              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
                 voice.isListening
-                  ? "animate-pulse bg-red-500 text-white ring-4 ring-red-500/30"
-                  : "bg-white text-black hover:bg-neutral-200"
+                  ? "animate-pulse bg-red-600 text-white ring-4 ring-red-500/35"
+                  : "bg-red-500 text-white hover:bg-red-600"
               }`}
             >
               {voice.isListening ? (
-                <MicOff className="h-5 w-5" />
+                <Pause className="h-5 w-5 fill-current" />
               ) : (
                 <Mic className="h-5 w-5" />
               )}
@@ -360,11 +387,12 @@ export function ImageAnnotatorModal({
             <button
               type="button"
               onClick={() => handleSubmit()}
-              aria-label="Submit feedback"
-              title="Submit feedback"
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow-lg transition hover:bg-amber-300 active:scale-95 cursor-pointer"
+              aria-label="Send feedback"
+              title="Send feedback"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg transition hover:bg-neutral-100 active:scale-95 cursor-pointer"
             >
-              <Send className="h-5 w-5" />
+              <Send className="h-4 w-4" />
+              <span>Send</span>
             </button>
           </div>
         </div>
@@ -443,6 +471,41 @@ export function ImageAnnotatorModal({
             </div>
 
             <div className="w-8" />
+          </div>
+        </div>
+      )}
+
+      {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+      {showCommentInput && (
+        <div
+          onClick={() => setShowCommentInput(false)}
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
+            <h3 className="text-sm font-bold text-neutral-950">
+              Add your comment
+            </h3>
+            <textarea
+              rows={3}
+              autoFocus
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Add your comment here..."
+              className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
+            />
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCommentInput(false)}
+                className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       )}
