@@ -758,7 +758,9 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden px-4 pt-3 pb-4 transition-colors duration-200 ${
+      className={`relative mx-auto flex h-[100dvh] flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
+        activeTab === "approved" ? "w-full px-0" : "max-w-md px-4"
+      } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >

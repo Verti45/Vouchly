@@ -227,7 +227,7 @@ export function ApprovedCalendar({
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {/* Top Month + Mode Switcher */}
-      <div className="flex shrink-0 items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -338,7 +338,7 @@ export function ApprovedCalendar({
                 });
               }
             }}
-            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-1 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-4 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
           {dayCards.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
@@ -499,7 +499,7 @@ export function ApprovedCalendar({
 
       {/* ── COMPACT MONTH GRID VIEW ── */}
       {viewMode === "month" && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="rounded-[24px] bg-[#121212] p-4 ring-1 ring-white/[0.08]">
             <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
               {WEEKDAYS.map((d, i) => (
