@@ -1563,13 +1563,6 @@ export function ClientFeedClient() {
                           isLight ? "text-neutral-700" : "text-neutral-200"
                         }`}
                       >
-                        <span
-                          className={`mr-1.5 font-semibold ${
-                            isLight ? "text-neutral-950" : "text-white"
-                          }`}
-                        >
-                          {currentItem.brand_name ?? currentItem.platform}
-                        </span>
                         {currentItem.caption}
                       </p>
                     )}
