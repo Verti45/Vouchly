@@ -23,6 +23,8 @@ interface ApprovedCalendarProps {
   isLight?: boolean;
   onGoToFeed?: () => void;
   onSelectPost?: (post: CalendarPost) => void;
+  onApprovePost?: (post: CalendarPost) => void;
+  onDisapprovePost?: (post: CalendarPost) => void;
 }
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
