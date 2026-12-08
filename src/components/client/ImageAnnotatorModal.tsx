@@ -43,6 +43,8 @@ interface ImageAnnotatorModalProps {
     comment: string;
     lines: AnnotationLine[];
     texts: AnnotationText[];
+    voiceBlob?: Blob | null;
+    voiceDurationSec?: number;
   }) => void;
 }
 
@@ -146,15 +148,28 @@ export function ImageAnnotatorModal({
     }
   }
 
-  function handleSubmit(e?: React.FormEvent) {
+  async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
-    voice.stop();
-    const finalComment = comment.trim();
-    if (!finalComment && lines.length === 0 && texts.length === 0) return;
-    onSubmit({ comment: finalComment, lines, texts });
+    const { blob, durationSec } = await voice.stopAndGetBlob();
+    const hasVoice = Boolean(blob && blob.size > 0);
+    const voiceLabel = hasVoice
+      ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
+      : "";
+    const finalComment = [voiceLabel, comment.trim()].filter(Boolean).join(" · ");
+    if (!finalComment && lines.length === 0 && texts.length === 0 && !hasVoice) {
+      return;
+    }
+    onSubmit({
+      comment: finalComment,
+      lines,
+      texts,
+      voiceBlob: blob,
+      voiceDurationSec: durationSec,
+    });
     setComment("");
     setLines([]);
     setTexts([]);
+    voice.reset();
     onClose();
   }
 

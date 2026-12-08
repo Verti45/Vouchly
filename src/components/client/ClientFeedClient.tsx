@@ -607,7 +607,10 @@ export function ClientFeedClient() {
   }
 
   const hasDraftFeedback =
-    lines.length > 0 || texts.length > 0 || voice.fullText.length > 0;
+    lines.length > 0 ||
+    texts.length > 0 ||
+    voice.fullText.length > 0 ||
+    typedComment.trim().length > 0;
 
   function clearInlineDraft() {
     setActiveTool(null);
@@ -637,14 +640,28 @@ export function ClientFeedClient() {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
       }
-      voice.stop();
       if (hasDraftFeedback) {
-        handleFeedbackSubmit({
-          comment: voice.fullText,
-          lines,
-          texts,
-        });
+        void (async () => {
+          const { blob, durationSec } = await voice.stopAndGetBlob();
+          const voiceLabel =
+            blob && blob.size > 0
+              ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
+              : "";
+          const combined = [voiceLabel, typedComment.trim()]
+            .filter(Boolean)
+            .join(" · ");
+          await handleFeedbackSubmit({
+            comment: combined,
+            lines,
+            texts,
+            voiceBlob: blob,
+            voiceDurationSec: durationSec,
+          });
+          setTypedComment("");
+          setShowCommentInput(false);
+        })();
       } else {
+        voice.stop();
         approveItem(currentItem);
       }
     } else if (info.offset.x < -SWIPE_THRESHOLD) {
@@ -781,8 +798,8 @@ export function ClientFeedClient() {
           annotation_data:
             totalMarks > 0
               ? {
-                  stageWidth: 360,
-                  stageHeight: 450,
+                  stageWidth: previewRef.current?.clientWidth || 360,
+                  stageHeight: previewRef.current?.clientHeight || 450,
                   shapes: [
                     ...payload.lines.map((l) => ({
                       type: "freehand" as const,
