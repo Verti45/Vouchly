@@ -244,19 +244,22 @@ export function ApprovedCalendar({
   }, [sortedDates, todayKey]);
 
   const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
+  const [startFromFirst, setStartFromFirst] = useState<boolean>(false);
   const [viewMonth, setViewMonth] = useState<Date>(() => {
     const dt = parseDateKey(initialDateKey);
     return new Date(dt.getFullYear(), dt.getMonth(), 1);
   });
 
-  // Build horizontal swipeable day cards (all days in current month, starting with scheduled days or around today)
+  // Build horizontal swipeable day cards
   const dayCards = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const startDate = parseDateKey(initialDateKey);
     const startDay =
-      startDate.getFullYear() === year && startDate.getMonth() === month
+      !startFromFirst &&
+      startDate.getFullYear() === year &&
+      startDate.getMonth() === month
         ? Math.max(1, startDate.getDate() - 1)
         : 1;
 
@@ -271,7 +274,7 @@ export function ApprovedCalendar({
       });
     }
     return result;
-  }, [viewMonth, initialDateKey, todayKey]);
+  }, [viewMonth, initialDateKey, todayKey, startFromFirst]);
 
   const monthCells = useMemo(() => {
     const year = viewMonth.getFullYear();
@@ -298,8 +301,25 @@ export function ApprovedCalendar({
     year: "numeric",
   });
 
+  function jumpToFirstOfMonth(targetMonth: Date) {
+    stopScrollAnim();
+    setStartFromFirst(true);
+    setSelectedDateKey(toDateKey(targetMonth));
+    requestAnimationFrame(() => {
+      if (carouselRef.current) {
+        carouselRef.current.scrollLeft = 0;
+      }
+    });
+  }
+
   function shiftMonth(delta: number) {
-    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
+    const nextMonth = new Date(
+      viewMonth.getFullYear(),
+      viewMonth.getMonth() + delta,
+      1
+    );
+    setViewMonth(nextMonth);
+    jumpToFirstOfMonth(nextMonth);
   }
 
   return (
@@ -319,13 +339,18 @@ export function ApprovedCalendar({
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span
-            className={`px-1 text-sm font-semibold tracking-tight ${
-              isLight ? "text-neutral-950" : "text-white"
+          <button
+            type="button"
+            onClick={() => jumpToFirstOfMonth(viewMonth)}
+            title="Jump to 1st of month"
+            className={`rounded-full px-2 py-1 text-sm font-semibold tracking-tight transition cursor-pointer ${
+              isLight
+                ? "text-neutral-950 hover:bg-black/[0.06]"
+                : "text-white hover:bg-white/[0.08]"
             }`}
           >
             {monthLabel}
-          </span>
+          </button>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
