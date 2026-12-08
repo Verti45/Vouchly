@@ -93,7 +93,13 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     };
 
     recognition.onerror = (event) => {
-      if (event.error !== "no-speech" && event.error !== "aborted") {
+      if (event.error === "network") {
+        setError(
+          "Voice dictation is blocked in this browser (Brave blocks Google Speech API). Use Chrome, Edge, or Safari."
+        );
+      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setError("Microphone permission denied. Allow mic access in browser settings.");
+      } else if (event.error !== "no-speech" && event.error !== "aborted") {
         setError(`Mic error: ${event.error}`);
       }
       setIsListening(false);
