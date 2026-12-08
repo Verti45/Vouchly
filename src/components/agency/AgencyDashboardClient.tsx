@@ -1331,6 +1331,28 @@ export function AgencyDashboardClient() {
           await handleReuploadRevision(item, f);
           setSelectedContentDetail(null);
         }}
+        onDeleteContent={async (item) => {
+          try {
+            const res = await fetch(`/api/content/${item.id}`, {
+              method: "DELETE",
+            });
+            if (!res.ok) {
+              const json = await res.json().catch(() => ({}));
+              setErrorMsg(
+                json.error || `Failed to delete content (${res.status}).`
+              );
+              setSelectedContentDetail(null);
+              return;
+            }
+            setContent((prev) => prev.filter((c) => c.id !== item.id));
+            setSelectedContentDetail(null);
+          } catch (err) {
+            setErrorMsg(
+              err instanceof Error ? err.message : "Failed to delete content."
+            );
+            setSelectedContentDetail(null);
+          }
+        }}
       />
       <EditAgencyProfileModal
         open={Boolean(editingProfile)}

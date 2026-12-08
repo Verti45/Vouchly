@@ -17,6 +17,7 @@ import {
   Upload,
   Loader2,
   Calendar,
+  Trash2,
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { VersionHistoryTimeline } from "@/components/agency/VersionHistoryTimeline";
@@ -53,6 +54,7 @@ interface ContentReviewModalProps {
   reuploadingId: string | null;
   onClose: () => void;
   onReuploadRevision: (item: SharedContentItem, file: File) => Promise<void> | void;
+  onDeleteContent?: (item: SharedContentItem) => Promise<void> | void;
 }
 
 const FRAME_DURATION = 1 / 30;
@@ -74,12 +76,15 @@ export function ContentReviewModal({
   reuploadingId,
   onClose,
   onReuploadRevision,
+  onDeleteContent,
 }: ContentReviewModalProps) {
   const [zoom, setZoom] = useState(1);
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
 
@@ -89,6 +94,8 @@ export function ContentReviewModal({
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setConfirmDelete(false);
+    setDeleting(false);
   }, [detail?.id]);
 
   useEffect(() => {
@@ -131,7 +138,7 @@ export function ContentReviewModal({
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
-      void vid.play();
+      vid.play().catch(() => {});
       setIsPlaying(true);
     } else {
       vid.pause();
@@ -163,7 +170,7 @@ export function ContentReviewModal({
             type="button"
             onClick={onClose}
             aria-label="Close review"
-            className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+            className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -211,20 +218,65 @@ export function ContentReviewModal({
                     )}
                   </div>
 
-                  {hasMarks && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAnnotations((v) => !v)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      {showAnnotations ? (
-                        <Eye className="h-3.5 w-3.5 text-amber-500" />
+                  <div className="flex items-center gap-2">
+                    {hasMarks && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAnnotations((v) => !v)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                      >
+                        {showAnnotations ? (
+                          <Eye className="h-3.5 w-3.5 text-amber-500" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
+                        )}
+                        <span>{showAnnotations ? "Doodles On" : "Doodles Off"}</span>
+                      </button>
+                    )}
+
+                    {onDeleteContent && (
+                      confirmDelete ? (
+                        <div className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-2.5 py-1">
+                          <span className="text-[11px] font-medium text-red-700 dark:text-red-300">
+                            Delete?
+                          </span>
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={async () => {
+                              setDeleting(true);
+                              try {
+                                await onDeleteContent(detail);
+                              } finally {
+                                setDeleting(false);
+                              }
+                            }}
+                            className="rounded-lg bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+                          >
+                            {deleting ? "Deleting..." : "Confirm"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => setConfirmDelete(false)}
+                            className="rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       ) : (
-                        <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
-                      )}
-                      <span>{showAnnotations ? "Doodles On" : "Doodles Off"}</span>
-                    </button>
-                  )}
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(true)}
+                          aria-label="Delete content"
+                          title="Delete content"
+                          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1.5 text-zinc-500 dark:text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
 
                 {/* Zoomable Media Viewport */}
@@ -381,7 +433,7 @@ export function ContentReviewModal({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-              {notes.length === 0 ? (
+              {notes.length === 0 && !detail.last_feedback ? (
                 <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
                   <MessageSquare className="h-6 w-6 text-zinc-400 dark:text-zinc-600 mb-2" />
                   <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
@@ -389,6 +441,17 @@ export function ContentReviewModal({
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">
                     Comments and frame doodles from {clientName} will appear here.
+                  </p>
+                </div>
+              ) : notes.length === 0 && detail.last_feedback ? (
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs space-y-1.5 shadow-xs">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      {clientName}
+                    </span>
+                  </div>
+                  <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                    {detail.last_feedback}
                   </p>
                 </div>
               ) : (
