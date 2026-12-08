@@ -33,6 +33,7 @@ import {
   Pause,
   Menu,
   ArrowLeft,
+  Image as ImageIcon,
   Sun,
   Moon,
 } from "lucide-react";
@@ -294,6 +295,7 @@ export function ClientFeedClient() {
   const [isPaused, setIsPaused] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
+  const [showColorPicker, setShowColorPicker] = useState(false);
   const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -622,7 +624,7 @@ export function ClientFeedClient() {
         navigator.vibrate(12);
       }
       voice.stop();
-      setConfirmApproveItem(currentItem);
+      approveItem(currentItem);
     } else if (info.offset.x < -SWIPE_THRESHOLD) {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
@@ -641,12 +643,11 @@ export function ClientFeedClient() {
     return remaining[0]?.id ?? null;
   }
 
-  function confirmApproval() {
-    if (!confirmApproveItem) return;
-    const prevStatus = confirmApproveItem.status;
-    const targetId = confirmApproveItem.id;
-    const targetVersionId = confirmApproveItem.current_version_id;
-    const targetTitle = confirmApproveItem.title;
+  function approveItem(target: DemoFeedItem) {
+    const prevStatus = target.status;
+    const targetId = target.id;
+    const targetVersionId = target.current_version_id;
+    const targetTitle = target.title;
     const nextFocusId = getNextItemId(targetId);
     setItems((prev) => {
       const next = prev.map((item) =>
@@ -669,6 +670,11 @@ export function ClientFeedClient() {
     setFocusedItemId(nextFocusId);
     clearInlineDraft();
     showUndoNotice(targetId, prevStatus, `Approved "${targetTitle}"`);
+  }
+
+  function confirmApproval() {
+    if (!confirmApproveItem) return;
+    approveItem(confirmApproveItem);
   }
 
   function handleFeedbackSubmit(payload: {
@@ -758,12 +764,8 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
-        activeTab === "approved"
-          ? "w-full px-0"
-          : activeTab === "feed"
-            ? "max-w-md px-0"
-            : "max-w-md px-4"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
+        activeTab === "approved" || activeTab === "feed" ? "px-0" : "px-4"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -804,7 +806,13 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "feed" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <motion.div
+          key="feed-view"
+          initial={{ opacity: 0, scale: 0.96, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
           <section className="flex min-h-0 flex-1 flex-col">
             {isLoadingFeed ? (
               <div
@@ -850,9 +858,9 @@ export function ClientFeedClient() {
                 </motion.div>
                 <motion.div
                   style={{ opacity: changesStampOpacity }}
-                  className="pointer-events-none absolute top-14 right-6 z-30 rotate-12 rounded-xl border-2 border-rose-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-rose-400 backdrop-blur-md"
+                  className="pointer-events-none absolute top-14 right-6 z-30 rotate-12 rounded-xl border-2 border-amber-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-amber-400 backdrop-blur-md"
                 >
-                  DISAPPROVE
+                  FEEDBACK
                 </motion.div>
 
                 {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
@@ -871,21 +879,19 @@ export function ClientFeedClient() {
                       Done
                     </button>
                   )}
-                  {/* 1. Video preview (YouTube & TikTok only) */}
-                  {(currentItem.platform === "tiktok" ||
-                    currentItem.platform === "youtube") &&
-                  currentItem.media_type === "video" ? (
+                  {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
+                  {currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
                       <video
                         ref={videoRef}
                         key={currentItem.media_url}
                         src={currentItem.media_url}
-                        poster={currentItem.poster_url}
+                        poster={currentItem.poster_url || undefined}
                         autoPlay
                         loop
                         muted={isMuted}
                         playsInline
-                        className="pointer-events-none h-full w-full object-cover"
+                        className="pointer-events-none h-full w-full bg-black object-contain"
                       />
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
                         <div className="flex items-center gap-2">
@@ -1063,13 +1069,20 @@ export function ClientFeedClient() {
                           isLight ? "bg-neutral-100" : "bg-black"
                         }`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={currentItem.media_url}
-                          alt={currentItem.title}
-                          draggable={false}
-                          className="h-full w-full select-none object-contain"
-                        />
+                        {currentItem.media_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={currentItem.media_url}
+                            alt={currentItem.title}
+                            draggable={false}
+                            className="h-full w-full select-none object-contain"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
+                            <ImageIcon className="h-8 w-8 opacity-60" />
+                            <span className="text-xs">No media attached</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -1087,7 +1100,7 @@ export function ClientFeedClient() {
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-3 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+                    className={`absolute top-14 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
                       activeTool || voice.isListening
                         ? "opacity-100"
                         : "opacity-40 hover:opacity-80"
@@ -1161,6 +1174,56 @@ export function ClientFeedClient() {
                         <Mic className="h-4 w-4" />
                       )}
                     </motion.button>
+                    {(activeTool === "draw" || activeTool === "text") && (
+                      <div className="relative mt-1 flex flex-col items-center">
+                        <button
+                          type="button"
+                          onClick={() => setShowColorPicker((v) => !v)}
+                          aria-label="Choose color"
+                          title="Color"
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+                        >
+                          <span
+                            style={{ backgroundColor: inkColor }}
+                            className="h-5 w-5 rounded-full ring-2 ring-white"
+                          />
+                        </button>
+                        {showColorPicker && (
+                          <motion.div
+                            initial={{ opacity: 0, scale: 0.85, y: -6 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            transition={{ type: "spring", stiffness: 450, damping: 28 }}
+                            className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
+                          >
+                            {[
+                              { hex: "#f59e0b", label: "Yellow" },
+                              { hex: "#ef4444", label: "Red" },
+                              { hex: "#10b981", label: "Green" },
+                              { hex: "#3b82f6", label: "Blue" },
+                              { hex: "#ffffff", label: "White" },
+                              { hex: "#000000", label: "Black" },
+                            ].map((swatch) => (
+                              <button
+                                key={swatch.hex}
+                                type="button"
+                                onClick={() => {
+                                  setInkColor(swatch.hex);
+                                  setShowColorPicker(false);
+                                }}
+                                aria-label={`Color ${swatch.label}`}
+                                title={swatch.label}
+                                style={{ backgroundColor: swatch.hex }}
+                                className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                                  inkColor === swatch.hex
+                                    ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                                    : "ring-1 ring-white/30 hover:scale-110"
+                                }`}
+                              />
+                            ))}
+                          </motion.div>
+                        )}
+                      </div>
+                    )}
                     {(lines.length > 0 || texts.length > 0) && (
                       <button
                         type="button"
@@ -1326,7 +1389,7 @@ export function ClientFeedClient() {
               </div>
             )}
           </section>
-        </div>
+        </motion.div>
       )}
 
       {activeTab === "approved" &&
@@ -1336,13 +1399,87 @@ export function ClientFeedClient() {
             aria-label="Loading calendar"
             className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden"
           >
-            <div className="flex items-center justify-between">
-              <div className="h-8 w-40 animate-pulse rounded-full bg-white/[0.06]" />
-              <div className="h-8 w-28 animate-pulse rounded-full bg-white/[0.06]" />
+            {/* Top Month + Mode Switcher Skeleton */}
+            <div className="flex shrink-0 items-center justify-between px-4">
+              <div
+                className={`h-8 w-40 animate-pulse rounded-full ${
+                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                }`}
+              />
+              <div
+                className={`h-8 w-28 animate-pulse rounded-full ${
+                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                }`}
+              />
             </div>
-            <div className="my-auto flex gap-3 overflow-hidden px-1 py-2">
-              <div className="h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 animate-pulse rounded-[22px] bg-[#121212] ring-1 ring-white/[0.06]" />
-              <div className="h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 animate-pulse rounded-[22px] bg-[#121212] ring-1 ring-white/[0.06]" />
+
+            {/* Summary Strip Skeleton */}
+            <div className="shrink-0 px-4">
+              <div
+                className={`h-9 w-full animate-pulse rounded-2xl ${
+                  isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                }`}
+              />
+            </div>
+
+            {/* Horizontal Day Strip Skeleton */}
+            <div className="flex shrink-0 gap-1.5 overflow-hidden px-4 py-1">
+              {Array.from({ length: 7 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className={`h-14 w-12 shrink-0 animate-pulse rounded-2xl ${
+                    isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* Vertical Cards Skeleton */}
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4">
+              {[0, 1].map((idx) => (
+                <div
+                  key={idx}
+                  className={`animate-pulse rounded-[26px] p-4 ring-1 ${
+                    isLight
+                      ? "bg-white ring-black/[0.06]"
+                      : "bg-[#121214] ring-white/[0.06]"
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between">
+                    <div
+                      className={`h-4 w-32 rounded-full ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                      }`}
+                    />
+                    <div
+                      className={`h-3.5 w-14 rounded-full ${
+                        isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
+                      }`}
+                    />
+                  </div>
+                  <div
+                    className={`rounded-[20px] p-3 ${
+                      isLight ? "bg-neutral-50" : "bg-black/40"
+                    }`}
+                  >
+                    <div
+                      className={`aspect-[16/10] w-full rounded-2xl ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.07]"
+                      }`}
+                    />
+                    <div
+                      className={`mt-3 h-4 w-2/3 rounded-full ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                      }`}
+                    />
+                    <div
+                      className={`mt-2 h-3 w-1/2 rounded-full ${
+                        isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                      }`}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
         ) : (
@@ -1357,6 +1494,12 @@ export function ClientFeedClient() {
               clearInlineDraft();
               setFocusedItemId(post.id);
               setActiveTab("feed");
+            }}
+            onApprovePost={(post) => {
+              approveItem(post as DemoFeedItem);
+            }}
+            onDisapprovePost={(post) => {
+              setAnnotateItem(post as DemoFeedItem);
             }}
           />
         ))}
@@ -1669,7 +1812,7 @@ export function ClientFeedClient() {
 
       {/* Forgiving 5-second Undo toast after swiping */}
       {undoToast && (
-        <div className="fixed right-4 bottom-24 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+        <div className="fixed right-4 bottom-6 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
           <span className="truncate text-zinc-200">{undoToast.message}</span>
           <button
             type="button"
