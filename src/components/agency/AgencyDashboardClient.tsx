@@ -33,6 +33,7 @@ import {
   Sun,
   Moon,
   ArrowLeft,
+  ArrowLeftRight,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -43,9 +44,9 @@ import { createClient } from "@/lib/supabase/client";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadContentModal } from "@/components/agency/UploadContentModal";
 import {
-  AgencyProfilePicker,
   type AgencyAccountProfile,
 } from "@/components/agency/AgencyProfilePicker";
+import { AgencyClientPicker } from "@/components/agency/AgencyClientPicker";
 import { EditAgencyProfileModal } from "@/components/agency/EditAgencyProfileModal";
 import { AgencyOverviewCalendar } from "@/components/agency/AgencyOverviewCalendar";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
@@ -91,6 +92,7 @@ interface FeedbackNote {
 }
 
 const PROFILE_STORAGE_KEY = "vouchly_active_agency_profile_id";
+const ACTIVE_CLIENT_STORAGE_KEY = "vouchly_active_client_id";
 const LOCAL_PROFILES_KEY = "vouchly_local_agency_profiles";
 const DEFAULT_AGENCY_PROFILES: AgencyAccountProfile[] = [
   {
@@ -132,6 +134,7 @@ export function AgencyDashboardClient() {
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
 
   const [clients, setClients] = useState<ClientWorkspace[]>([]);
+  const [activeClient, setActiveClient] = useState<ClientWorkspace | null>(null);
   const [selectedClientFilter, setSelectedClientFilter] = useState<string>("all");
   const [content, setContent] = useState<SharedContentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -264,10 +267,10 @@ export function AgencyDashboardClient() {
 
       if (typeof window !== "undefined" && loadedProfiles.length > 0) {
         const savedId = window.sessionStorage.getItem(PROFILE_STORAGE_KEY);
-        if (savedId) {
-          const matched = loadedProfiles.find((p) => p.user_id === savedId);
-          if (matched) setActiveProfile(matched);
-        }
+        const matched = savedId
+          ? loadedProfiles.find((p) => p.user_id === savedId)
+          : null;
+        setActiveProfile(matched ?? loadedProfiles[0]);
       }
 
       if (clientsRes.ok) {
@@ -277,6 +280,18 @@ export function AgencyDashboardClient() {
           slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         }));
         setClients(loadedClients);
+        if (typeof window !== "undefined" && loadedClients.length > 0) {
+          const savedClientId = window.sessionStorage.getItem(ACTIVE_CLIENT_STORAGE_KEY);
+          if (savedClientId) {
+            const matchedClient = loadedClients.find(
+              (c: ClientWorkspace) => c.id === savedClientId
+            );
+            if (matchedClient) {
+              setActiveClient(matchedClient);
+              setSelectedClientFilter(matchedClient.id);
+            }
+          }
+        }
       }
 
       if (contentRes.ok) {
@@ -648,36 +663,22 @@ export function AgencyDashboardClient() {
     );
   }
 
-  // 2. Netflix-Style Agency Profile Picker (no Google OAuth required)
-  if (!activeProfile && profiles.length > 0) {
+  // 2. Netflix-Style Client Workspace Picker (prevents uploading to wrong client)
+  if (!activeClient) {
     return (
       <>
-        <AgencyProfilePicker
-          profiles={profiles}
-          currentUserId={currentUserId}
-          onSelectProfile={(prof) => {
-            setActiveProfile(prof);
+        <AgencyClientPicker
+          clients={clients}
+          content={content}
+          onSelectClient={(client) => {
+            setActiveClient(client);
+            setSelectedClientFilter(client.id);
+            setActiveTab("overview");
             if (typeof window !== "undefined") {
-              window.sessionStorage.setItem(PROFILE_STORAGE_KEY, prof.user_id);
+              window.sessionStorage.setItem(ACTIVE_CLIENT_STORAGE_KEY, client.id);
             }
           }}
-          onAddProfile={(name, role) => {
-            const created: AgencyAccountProfile = {
-              user_id: `agency-${Date.now()}`,
-              role,
-              full_name: name,
-              email: `${name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@vouchly.local`,
-              avatar_url: null,
-            };
-            const next = [...profiles, created];
-            setProfiles(next);
-            setActiveProfile(created);
-            if (typeof window !== "undefined") {
-              window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
-              window.sessionStorage.setItem(PROFILE_STORAGE_KEY, created.user_id);
-            }
-          }}
-          onEditProfile={(prof) => setEditingProfile(prof)}
+          onCreateClient={createClientWorkspace}
         />
         <EditAgencyProfileModal
           open={Boolean(editingProfile)}
@@ -741,21 +742,30 @@ export function AgencyDashboardClient() {
                 </span>
               </button>
 
-              {clients.length > 0 && (
-                <select
-                  value={selectedClientFilter}
-                  onChange={(e) => setSelectedClientFilter(e.target.value)}
-                  aria-label="Filter by client workspace"
-                  className="hidden sm:block max-w-[180px] truncate rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs text-zinc-800 dark:text-zinc-200 focus:border-amber-500 focus:outline-none"
+              <div className="hidden sm:flex items-center gap-1.5 min-w-0">
+                <span className="text-zinc-300 dark:text-zinc-700">/</span>
+                <div
+                  title={`Active client calendar: ${activeClient.name}`}
+                  className="inline-flex items-center gap-1.5 max-w-[200px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:text-zinc-100"
                 >
-                  <option value="all">All Clients ({clients.length})</option>
-                  {clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
+                  <span className="truncate">{activeClient.name}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveClient(null);
+                    if (typeof window !== "undefined") {
+                      window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
+                    }
+                  }}
+                  title="Switch client workspace"
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
+                >
+                  <ArrowLeftRight className="h-3 w-3" />
+                  <span>Switch</span>
+                </button>
+              </div>
             </div>
 
             {/* Right: Theme Toggle + Upload CTA + Profile Switcher */}
@@ -836,12 +846,15 @@ export function AgencyDashboardClient() {
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        setActiveProfile(null);
+                        setActiveClient(null);
+                        if (typeof window !== "undefined") {
+                          window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
+                        }
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                     >
-                      <UserCheck className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
-                      <span>Switch Profile</span>
+                      <ArrowLeftRight className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+                      <span>Switch Client</span>
                     </button>
                     <button
                       type="button"
@@ -1277,6 +1290,7 @@ export function AgencyDashboardClient() {
       <UploadContentModal
         open={uploadOpen}
         clients={clients}
+        lockedClient={activeClient}
         initialDate={uploadInitialDate}
         initialFile={uploadInitialFile}
         onClose={() => {

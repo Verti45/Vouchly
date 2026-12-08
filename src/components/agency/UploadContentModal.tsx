@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { X, Upload, Loader2, Plus, Image as ImageIcon, Film } from "lucide-react";
+import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock } from "lucide-react";
 import type { ClientWorkspace, SocialPlatform } from "@/types/database";
 
 interface UploadContentModalProps {
   open: boolean;
   clients: ClientWorkspace[];
+  lockedClient?: ClientWorkspace | null;
   initialDate?: string | null;
   initialFile?: File | null;
   onClose: () => void;
@@ -39,13 +40,14 @@ function filenameToTitle(filename: string): string {
 export function UploadContentModal({
   open,
   clients,
+  lockedClient,
   initialDate,
   initialFile,
   onClose,
   onCreateClient,
   onSubmit,
 }: UploadContentModalProps) {
-  const [clientId, setClientId] = useState(clients[0]?.id ?? "");
+  const [clientId, setClientId] = useState(lockedClient?.id ?? clients[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [caption, setCaption] = useState("");
   const [platform, setPlatform] = useState<SocialPlatform>("instagram");
@@ -60,10 +62,14 @@ export function UploadContentModal({
   const [creatingClient, setCreatingClient] = useState(false);
 
   useEffect(() => {
+    if (lockedClient) {
+      setClientId(lockedClient.id);
+      return;
+    }
     if (!clientId && clients.length > 0) {
       setClientId(clients[0].id);
     }
-  }, [clients, clientId]);
+  }, [lockedClient, clients, clientId]);
 
   useEffect(() => {
     if (!open) return;
@@ -279,13 +285,13 @@ export function UploadContentModal({
             </label>
           </div>
 
-          {/* Client Workspace Selector + Quick Inline Add */}
+          {/* Client Workspace Selector + Quick Inline Add (or Locked Active Client) */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="block text-xs font-medium text-zinc-300">
                 Client Workspace
               </label>
-              {onCreateClient && (
+              {!lockedClient && onCreateClient && (
                 <button
                   type="button"
                   onClick={() => setAddingClient((v) => !v)}
@@ -297,7 +303,20 @@ export function UploadContentModal({
               )}
             </div>
 
-            {addingClient ? (
+            {lockedClient ? (
+              <div
+                aria-label={`Locked client workspace: ${lockedClient.name}`}
+                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2.5 text-sm text-zinc-100 select-none"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span className="truncate font-medium">{lockedClient.name}</span>
+                </span>
+                <span className="shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                  Locked
+                </span>
+              </div>
+            ) : addingClient ? (
               <div className="flex gap-2">
                 <input
                   type="text"

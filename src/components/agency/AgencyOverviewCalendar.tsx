@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronLeft,
@@ -100,6 +100,27 @@ export function AgencyOverviewCalendar({
   const [dragOverDateKey, setDragOverDateKey] = useState<string | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [modalDragOver, setModalDragOver] = useState(false);
+  const cardsScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = cardsScrollRef.current;
+    if (!el || viewMode !== "cards") return;
+
+    function handleWheel(e: WheelEvent) {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      if (!el) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    }
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (viewMode !== "cards" || !cardsScrollRef.current) return;
+    cardsScrollRef.current.scrollLeft = 0;
+  }, [viewMonth, viewMode]);
 
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -417,7 +438,10 @@ export function AgencyOverviewCalendar({
         </div>
       ) : (
         /* Cards Mode: Tall Rounded Day Cards with Empty & Media Previews */
-        <div className="flex gap-3 overflow-x-auto pb-3 snap-x">
+        <div
+          ref={cardsScrollRef}
+          className="flex gap-3 overflow-x-auto pb-3"
+        >
           {cardDays.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
             const isDragTarget = dragOverDateKey === day.dateKey;
@@ -445,7 +469,7 @@ export function AgencyOverviewCalendar({
                   }
                 }}
                 onClick={() => setSelectedDateKey(day.dateKey)}
-                className={`group w-[228px] shrink-0 min-h-[360px] rounded-2xl border p-3.5 flex flex-col gap-3 snap-start transition cursor-pointer ${
+                className={`group w-[268px] shrink-0 min-h-[540px] h-[calc(100dvh-270px)] max-h-[760px] rounded-2xl border p-3.5 flex flex-col gap-3 snap-start transition cursor-pointer ${
                   isDragTarget
                     ? "border-zinc-400 dark:border-zinc-300 bg-zinc-100 dark:bg-zinc-900 ring-2 ring-zinc-400/40"
                     : day.isToday
