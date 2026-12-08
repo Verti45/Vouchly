@@ -475,7 +475,7 @@ export function ApprovedCalendar({
               );
               startWheelLerp();
             }}
-            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto px-4 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto px-0 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
           {dayCards.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
