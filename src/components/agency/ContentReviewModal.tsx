@@ -332,6 +332,9 @@ export function ContentReviewModal({
                           color="#f59e0b"
                           lines={detailLines}
                           texts={detailTexts}
+                          currentVideoTime={
+                            detail.media_type === "video" ? currentTime : undefined
+                          }
                           sourceWidth={latestWithMarks?.stage_width}
                           sourceHeight={latestWithMarks?.stage_height}
                           onLinesChange={() => {}}

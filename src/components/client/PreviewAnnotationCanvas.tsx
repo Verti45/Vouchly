@@ -11,6 +11,7 @@ export interface AnnotationLine {
   color: string;
   tool: "draw" | "eraser";
   strokeWidth?: number;
+  timestamp?: number;
 }
 
 export interface AnnotationText {
@@ -19,6 +20,7 @@ export interface AnnotationText {
   y: number;
   text: string;
   color: string;
+  timestamp?: number;
 }
 
 interface PreviewAnnotationCanvasProps {
@@ -29,6 +31,8 @@ interface PreviewAnnotationCanvasProps {
   onLinesChange: React.Dispatch<React.SetStateAction<AnnotationLine[]>>;
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
   onTextDragStateChange?: (dragging: boolean) => void;
+  currentVideoTime?: number;
+  onDrawStart?: () => void;
   sourceWidth?: number;
   sourceHeight?: number;
 }
@@ -41,6 +45,8 @@ export function PreviewAnnotationCanvas({
   onLinesChange,
   onTextsChange,
   onTextDragStateChange,
+  currentVideoTime,
+  onDrawStart,
   sourceWidth,
   sourceHeight,
 }: PreviewAnnotationCanvasProps) {
@@ -91,6 +97,7 @@ export function PreviewAnnotationCanvas({
       );
     }
 
+    onDrawStart?.();
     isDrawing.current = true;
     onLinesChange((prev) => [
       ...prev,
@@ -99,6 +106,10 @@ export function PreviewAnnotationCanvas({
         color,
         tool: activeTool === "eraser" ? "eraser" : "draw",
         strokeWidth: activeTool === "eraser" ? 18 : 3.5,
+        timestamp:
+          currentVideoTime !== undefined
+            ? Number(currentVideoTime.toFixed(2))
+            : undefined,
       },
     ]);
   }
@@ -107,6 +118,7 @@ export function PreviewAnnotationCanvas({
     if (activeTool !== "text") return;
     const pos = e.target.getStage()?.getPointerPosition();
     if (!pos) return;
+    onDrawStart?.();
     setPendingTextPos({ x: pos.x, y: pos.y });
     setDraftText("");
   }
@@ -139,6 +151,10 @@ export function PreviewAnnotationCanvas({
           y: pendingTextPos.y,
           text: draftText.trim(),
           color,
+          timestamp:
+            currentVideoTime !== undefined
+              ? Number(currentVideoTime.toFixed(2))
+              : undefined,
         },
       ]);
     }
@@ -147,6 +163,22 @@ export function PreviewAnnotationCanvas({
   }
 
   const interactive = activeTool !== null;
+  const visibleLines =
+    currentVideoTime === undefined
+      ? lines
+      : lines.filter(
+          (l) =>
+            l.timestamp === undefined ||
+            Math.abs(currentVideoTime - l.timestamp) <= 0.5
+        );
+  const visibleTexts =
+    currentVideoTime === undefined
+      ? texts
+      : texts.filter(
+          (t) =>
+            t.timestamp === undefined ||
+            Math.abs(currentVideoTime - t.timestamp) <= 0.5
+        );
 
   return (
     <div
@@ -178,7 +210,7 @@ export function PreviewAnnotationCanvas({
           scaleX={sourceWidth && sourceWidth > 0 ? size.width / sourceWidth : 1}
           scaleY={sourceHeight && sourceHeight > 0 ? size.height / sourceHeight : 1}
         >
-          {lines.map((line, idx) => (
+          {visibleLines.map((line, idx) => (
             <Line
               key={idx}
               points={line.points}
@@ -192,7 +224,7 @@ export function PreviewAnnotationCanvas({
               }
             />
           ))}
-          {texts.map((item) => (
+          {visibleTexts.map((item) => (
             <KonvaText
               key={item.id}
               x={item.x}
@@ -228,7 +260,7 @@ export function PreviewAnnotationCanvas({
 
       {/* Drag handles for placed text when no tool is active (so text is always draggable without blocking card swipe) */}
       {!interactive &&
-        texts.map((item) => {
+        visibleTexts.map((item) => {
           const sx = sourceWidth && sourceWidth > 0 ? size.width / sourceWidth : 1;
           const sy = sourceHeight && sourceHeight > 0 ? size.height / sourceHeight : 1;
           return (

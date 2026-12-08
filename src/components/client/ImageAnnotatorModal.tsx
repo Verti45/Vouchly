@@ -253,6 +253,14 @@ export function ImageAnnotatorModal({
           texts={texts}
           onLinesChange={setLines}
           onTextsChange={setTexts}
+          currentVideoTime={mediaType === "video" ? currentTime : undefined}
+          onDrawStart={() => {
+            const v = videoRef.current;
+            if (v && !v.paused) {
+              v.pause();
+              setIsPlaying(false);
+            }
+          }}
         />
 
         {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}

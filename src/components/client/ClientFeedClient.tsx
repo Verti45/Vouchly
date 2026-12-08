@@ -296,6 +296,7 @@ export function ClientFeedClient() {
   const [annotateItem, setAnnotateItem] = useState<DemoFeedItem | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const [videoTime, setVideoTime] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -821,6 +822,7 @@ export function ClientFeedClient() {
                       points: l.points,
                       stroke: l.color,
                       strokeWidth: l.strokeWidth ?? 3.5,
+                      timestamp: l.timestamp,
                     })),
                     ...payload.texts.map((t) => ({
                       id: t.id,
@@ -829,6 +831,7 @@ export function ClientFeedClient() {
                       y: t.y,
                       stroke: t.color,
                       label: t.text,
+                      timestamp: t.timestamp,
                     })),
                   ],
                 }
@@ -1001,6 +1004,9 @@ export function ClientFeedClient() {
                         loop
                         muted={isMuted}
                         playsInline
+                        onTimeUpdate={(e) =>
+                          setVideoTime(e.currentTarget.currentTime || 0)
+                        }
                         className="pointer-events-none h-full w-full bg-black object-contain"
                       />
                     </>
@@ -1188,6 +1194,16 @@ export function ClientFeedClient() {
                     onLinesChange={setLines}
                     onTextsChange={setTexts}
                     onTextDragStateChange={setIsDraggingText}
+                    currentVideoTime={
+                      currentItem.media_type === "video" ? videoTime : undefined
+                    }
+                    onDrawStart={() => {
+                      const v = videoRef.current;
+                      if (v && !v.paused) {
+                        v.pause();
+                        setIsPaused(true);
+                      }
+                    }}
                   />
 
                   {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
