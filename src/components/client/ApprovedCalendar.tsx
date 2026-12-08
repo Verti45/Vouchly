@@ -418,12 +418,15 @@ export function ApprovedCalendar({
     return Array.from({ length: daysInMonth }, (_, i) => {
       const dt = new Date(year, month, i + 1);
       const key = toDateKey(dt);
+      const pendingOnDay = (byDate.get(key) ?? []).filter(
+        (p) => p.status === "pending" || p.status === "resubmitted"
+      ).length;
       return {
         dateKey: key,
         dayNum: i + 1,
         shortWeekday: dt.toLocaleDateString("en-US", { weekday: "short" }),
         isToday: key === todayKey,
-        count: byDate.get(key)?.length ?? 0,
+        count: pendingOnDay,
       };
     });
   }, [viewMonth, todayKey, byDate]);
