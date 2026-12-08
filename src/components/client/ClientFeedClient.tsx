@@ -1591,28 +1591,37 @@ export function ClientFeedClient() {
                       </div>
                     </div>
 
-                    {currentItem.caption && (
-                      <p
-                        className={`line-clamp-3 text-[13px] leading-relaxed ${
-                          isLight ? "text-neutral-700" : "text-neutral-200"
-                        }`}
-                      >
-                        {currentItem.caption}
-                      </p>
-                    )}
-                    {currentItem.caption &&
-                      (currentItem.caption.length > 130 ||
-                        currentItem.caption.split("\n").length > 3) && (
-                        <span
-                          className={`mt-1 inline-block text-xs font-medium ${
-                            isLight
-                              ? "text-neutral-500 hover:text-neutral-900"
-                              : "text-neutral-400 hover:text-white"
+                    {currentItem.caption && (() => {
+                      const raw = currentItem.caption;
+                      const isLong =
+                        raw.length > 125 || raw.split("\n").length > 3;
+                      const previewText = isLong
+                        ? raw
+                            .replace(/\s+/g, " ")
+                            .slice(0, 115)
+                            .replace(/\s+\S*$/, "")
+                        : raw;
+                      return (
+                        <p
+                          className={`text-[13px] leading-relaxed ${
+                            isLight ? "text-neutral-700" : "text-neutral-200"
                           }`}
                         >
-                          ... See more
-                        </span>
-                      )}
+                          {previewText}
+                          {isLong && (
+                            <span
+                              className={`ml-1 font-medium ${
+                                isLight
+                                  ? "text-neutral-500 hover:text-neutral-900"
+                                  : "text-neutral-400 hover:text-white"
+                              }`}
+                            >
+                              ... See more
+                            </span>
+                          )}
+                        </p>
+                      );
+                    })()}
                   </div>
                 )}
 
