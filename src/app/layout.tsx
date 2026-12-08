@@ -3,14 +3,14 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Vouchly — Upload. Review. Swipe. Approve.",
+  title: "Okapi — Upload. Review. Swipe. Approve.",
   description:
     "Mobile-first social media content approval platform for marketing agencies and their clients.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Vouchly",
+    title: "Okapi",
   },
 };
 

@@ -285,75 +285,6 @@ export function UploadContentModal({
             </label>
           </div>
 
-          {/* Client Workspace Selector + Quick Inline Add (or Locked Active Client) */}
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label className="block text-xs font-medium text-zinc-300">
-                Client Workspace
-              </label>
-              {!lockedClient && onCreateClient && (
-                <button
-                  type="button"
-                  onClick={() => setAddingClient((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400 hover:text-amber-300 cursor-pointer"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>{addingClient ? "Cancel" : "New Client"}</span>
-                </button>
-              )}
-            </div>
-
-            {lockedClient ? (
-              <div
-                aria-label={`Locked client workspace: ${lockedClient.name}`}
-                className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2.5 text-sm text-zinc-100 select-none"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                  <span className="truncate font-medium">{lockedClient.name}</span>
-                </span>
-                <span className="shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                  Locked
-                </span>
-              </div>
-            ) : addingClient ? (
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newClientName}
-                  onChange={(e) => setNewClientName(e.target.value)}
-                  placeholder="Client name (e.g. Lumina Skincare)"
-                  className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => void handleQuickCreateClient()}
-                  disabled={creatingClient || !newClientName.trim()}
-                  className="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-amber-400 disabled:opacity-50 cursor-pointer"
-                >
-                  {creatingClient ? "Adding..." : "Add"}
-                </button>
-              </div>
-            ) : (
-              <select
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-                required
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-              >
-                {clients.length === 0 ? (
-                  <option value="">No client workspaces yet — click + New Client</option>
-                ) : (
-                  clients.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            )}
-          </div>
-
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Post Title
@@ -368,35 +299,16 @@ export function UploadContentModal({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Platform
-              </label>
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(e.target.value as SocialPlatform)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-              >
-                {PLATFORMS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Planned Post Date
-              </label>
-              <input
-                type="date"
-                value={plannedPostDate}
-                onChange={(e) => setPlannedPostDate(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-              />
-            </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Planned Post Date
+            </label>
+            <input
+              type="date"
+              value={plannedPostDate}
+              onChange={(e) => setPlannedPostDate(e.target.value)}
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+            />
           </div>
 
           <div>

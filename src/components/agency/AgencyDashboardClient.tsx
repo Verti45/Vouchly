@@ -280,18 +280,6 @@ export function AgencyDashboardClient() {
           slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         }));
         setClients(loadedClients);
-        if (typeof window !== "undefined" && loadedClients.length > 0) {
-          const savedClientId = window.sessionStorage.getItem(ACTIVE_CLIENT_STORAGE_KEY);
-          if (savedClientId) {
-            const matchedClient = loadedClients.find(
-              (c: ClientWorkspace) => c.id === savedClientId
-            );
-            if (matchedClient) {
-              setActiveClient(matchedClient);
-              setSelectedClientFilter(matchedClient.id);
-            }
-          }
-        }
       }
 
       if (contentRes.ok) {
@@ -738,7 +726,7 @@ export function AgencyDashboardClient() {
                   <Sparkle weight="duotone" className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  Vouchly
+                  Okapi
                 </span>
               </button>
 
@@ -751,20 +739,6 @@ export function AgencyDashboardClient() {
                   <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
                   <span className="truncate">{activeClient.name}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveClient(null);
-                    if (typeof window !== "undefined") {
-                      window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
-                    }
-                  }}
-                  title="Switch client workspace"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 transition cursor-pointer"
-                >
-                  <ArrowLeftRight className="h-3 w-3" />
-                  <span>Switch</span>
-                </button>
               </div>
             </div>
 
@@ -914,8 +888,8 @@ export function AgencyDashboardClient() {
           </div>
         )}
 
-        {/* Slim 4-Card KPI Navigation Grid (click active card to return to Overview) */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Slim 3-Card KPI Navigation Grid (click active card to return to Overview) */}
+        <section className="grid grid-cols-3 gap-3">
           <button
             type="button"
             onClick={() =>
@@ -968,23 +942,6 @@ export function AgencyDashboardClient() {
               <WarningCircle weight="duotone" className="h-4 w-4 text-zinc-400" />
             </div>
             <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{changesCount}</p>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              setActiveTab((prev) => (prev === "clients" ? "overview" : "clients"))
-            }
-            className={`text-left rounded-2xl border bg-white dark:bg-zinc-900/60 p-3.5 sm:p-4 shadow-xs transition-all cursor-pointer ${
-              activeTab === "clients"
-                ? "border-zinc-900 ring-1 ring-zinc-900 dark:border-zinc-100 dark:ring-zinc-100"
-                : "border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700"
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-              <span>Clients</span>
-              <UsersThree weight="duotone" className="h-4 w-4 text-zinc-400" />
-            </div>
-            <p className="mt-1.5 text-xl font-bold text-zinc-900 dark:text-zinc-50">{clients.length}</p>
           </button>
         </section>
 

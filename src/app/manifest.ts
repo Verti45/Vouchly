@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Vouchly — Upload. Review. Swipe. Approve.",
-    short_name: "Vouchly",
+    name: "Okapi — Upload. Review. Swipe. Approve.",
+    short_name: "Okapi",
     description:
       "Mobile-first social media content approval platform for marketing agencies and their clients.",
     start_url: "/",

@@ -105,16 +105,9 @@ export function AgencyClientPicker({
 
       <div className="w-full max-w-3xl space-y-8 text-center">
         <div className="space-y-2">
-          <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200">
-            <Sparkles className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
-            <span>Vouchly Agency</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             Which client are you working on?
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
-            Select a client workspace to manage their calendar and upload content.
-          </p>
         </div>
 
         {/* Search Bar */}
