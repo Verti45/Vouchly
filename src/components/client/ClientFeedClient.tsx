@@ -302,7 +302,7 @@ export function ClientFeedClient() {
   const [zoomScale, setZoomScale] = useState(1);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
-  const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
