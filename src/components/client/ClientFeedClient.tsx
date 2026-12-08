@@ -971,7 +971,7 @@ export function ClientFeedClient() {
                 dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
-                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${
+                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] rounded-b-none transition-colors ${
                   isLight
                     ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
                     : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
@@ -1389,7 +1389,7 @@ export function ClientFeedClient() {
                       )}
                       {/* Video transport pill above Record + Send for video posts */}
                       {currentItem.media_type === "video" && currentItem.media_url && (
-                        <div className="mb-1 flex items-center gap-1.5 rounded-full bg-black/65 p-1 ring-1 ring-white/15 backdrop-blur-md">
+                        <div className="mb-2.5 flex items-center gap-2.5 rounded-full bg-black/70 px-2.5 py-1.5 ring-1 ring-white/15 backdrop-blur-md">
                           <button
                             type="button"
                             onClick={() => {
