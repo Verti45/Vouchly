@@ -25,6 +25,7 @@ export async function GET(request: Request) {
   // Single parallel membership lookup for fast role-based routing
   const [agencyRes, clientRes] = await Promise.all([
     supabase
+    
       .from("agency_members")
       .select("id")
       .eq("user_id", data.user.id)
