@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { motion } from "motion/react";
 import {
-  X,
+  ArrowLeft,
   Undo2,
   Send,
   Pencil,
@@ -61,6 +62,17 @@ export function ImageAnnotatorModal({
   const [texts, setTexts] = useState<AnnotationText[]>(initialTexts);
   const [comment, setComment] = useState(initialComment);
   const [activeTool, setActiveTool] = useState<AnnotationTool>("draw");
+  const [selectedColor, setSelectedColor] = useState<string>(inkColor);
+  const [showColorPicker, setShowColorPicker] = useState(false);
+
+  const COLOR_SWATCHES = [
+    { hex: "#f59e0b", label: "Yellow" },
+    { hex: "#ef4444", label: "Red" },
+    { hex: "#10b981", label: "Green" },
+    { hex: "#3b82f6", label: "Blue" },
+    { hex: "#ffffff", label: "White" },
+    { hex: "#000000", label: "Black" },
+  ];
 
   // Video editor transport state (only active when mediaType === "video")
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -132,8 +144,8 @@ export function ImageAnnotatorModal({
     }
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
     voice.stop();
     const finalComment = comment.trim();
     if (!finalComment && lines.length === 0 && texts.length === 0) return;
@@ -145,27 +157,23 @@ export function ImageAnnotatorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-zinc-950 text-zinc-50">
-      {/* Top bar */}
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800/80 bg-zinc-950/95 px-4 py-3.5">
-        <div className="min-w-0 pr-3">
-          <h2 className="text-sm font-semibold text-zinc-50">
-            Draw &amp; Request Changes
-          </h2>
-          <p className="truncate text-xs text-zinc-400">{title}</p>
-        </div>
+    <motion.div
+      initial={{ opacity: 0, scale: 0.96, y: 18 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+      className="fixed inset-0 z-50 flex h-[100dvh] flex-col bg-zinc-950 text-zinc-50"
+    >
+      {/* Full-screen uncropped media + Konva annotation canvas */}
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+        {/* Top-left floating Back button */}
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close modal"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
+          aria-label="Back"
+          className="absolute top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
         >
-          <X className="h-4 w-4" />
+          <ArrowLeft className="h-5 w-5" />
         </button>
-      </header>
-
-      {/* Full-screen uncropped media + Konva annotation canvas */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
         {mediaUrl ? (
           mediaType === "video" ? (
             <video
@@ -208,7 +216,7 @@ export function ImageAnnotatorModal({
 
         <PreviewAnnotationCanvas
           activeTool={activeTool}
-          color={inkColor}
+          color={selectedColor}
           lines={lines}
           texts={texts}
           onLinesChange={setLines}
@@ -217,7 +225,7 @@ export function ImageAnnotatorModal({
 
         {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}
         <div
-          className={`absolute top-4 right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+          className={`absolute top-14 right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
             activeTool ? "opacity-100" : "opacity-40 hover:opacity-80"
           }`}
         >
@@ -270,6 +278,95 @@ export function ImageAnnotatorModal({
           >
             <Undo2 className="h-4 w-4" />
           </button>
+
+          {/* Messenger-style collapsible Pen & Text color picker */}
+          {(activeTool === "draw" || activeTool === "text") && (
+            <div className="relative mt-1 flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => setShowColorPicker((v) => !v)}
+                aria-label="Choose color"
+                title="Color"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
+              >
+                <span
+                  style={{ backgroundColor: selectedColor }}
+                  className="h-5 w-5 rounded-full ring-2 ring-white"
+                />
+              </button>
+              {showColorPicker && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.85, y: -6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 450, damping: 28 }}
+                  className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
+                >
+                  {COLOR_SWATCHES.map((swatch) => {
+                    const isSelected = selectedColor === swatch.hex;
+                    return (
+                      <button
+                        key={swatch.hex}
+                        type="button"
+                        onClick={() => {
+                          setSelectedColor(swatch.hex);
+                          setShowColorPicker(false);
+                        }}
+                        aria-label={`Color ${swatch.label}`}
+                        title={swatch.label}
+                        style={{ backgroundColor: swatch.hex }}
+                        className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                          isSelected
+                            ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                            : "ring-1 ring-white/30 hover:scale-110"
+                        }`}
+                      />
+                    );
+                  })}
+                </motion.div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom-center floating Mic + Send buttons */}
+        <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+          {comment.trim() && (
+            <div className="max-w-[280px] rounded-full bg-black/75 px-3.5 py-1.5 text-center text-xs text-zinc-100 ring-1 ring-white/15 backdrop-blur-md">
+              {comment}
+            </div>
+          )}
+          {voice.error && (
+            <p className="rounded-full bg-black/75 px-3 py-1 text-center text-[11px] text-red-400 backdrop-blur-md">
+              {voice.error}
+            </p>
+          )}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={voice.toggle}
+              aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
+              className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg backdrop-blur-md transition cursor-pointer ${
+                voice.isListening
+                  ? "animate-pulse bg-red-500 text-white ring-4 ring-red-500/30"
+                  : "bg-white text-black hover:bg-neutral-200"
+              }`}
+            >
+              {voice.isListening ? (
+                <MicOff className="h-5 w-5" />
+              ) : (
+                <Mic className="h-5 w-5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubmit()}
+              aria-label="Submit feedback"
+              title="Submit feedback"
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow-lg transition hover:bg-amber-300 active:scale-95 cursor-pointer"
+            >
+              <Send className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -350,58 +447,6 @@ export function ImageAnnotatorModal({
         </div>
       )}
 
-      {/* Bottom feedback & submit bar */}
-      <form
-        onSubmit={handleSubmit}
-        className="mx-auto w-full max-w-xl shrink-0 space-y-3 border-t border-zinc-800/80 bg-zinc-950 px-4 py-4"
-      >
-        <div className="relative">
-          <textarea
-            id="revision-feedback-comment"
-            name="revision-feedback-comment"
-            rows={2}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            placeholder="Speak with the mic or type the changes you'd like..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pr-12 pl-3 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-500 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={voice.toggle}
-            aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
-            className={`absolute right-2.5 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-full transition ${
-              voice.isListening
-                ? "animate-pulse bg-red-500 text-white"
-                : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
-            }`}
-          >
-            {voice.isListening ? (
-              <MicOff className="h-4 w-4" />
-            ) : (
-              <Mic className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-        {voice.error && (
-          <p className="text-[11px] text-red-400">{voice.error}</p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-zinc-800"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-red-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-400"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>Submit Feedback</span>
-          </button>
-        </div>
-      </form>
-    </div>
+    </motion.div>
   );
 }

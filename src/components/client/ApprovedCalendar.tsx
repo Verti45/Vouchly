@@ -1,18 +1,26 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useTransform,
+  type PanInfo,
+} from "motion/react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
   Play,
   Image as ImageIcon,
-  Sparkles,
+  Check,
+  X,
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 
-type CalendarPost = ContentItem & {
+export type CalendarPost = ContentItem & {
   media_type?: "video" | "image";
   media_url?: string;
   poster_url?: string;
@@ -23,6 +31,8 @@ interface ApprovedCalendarProps {
   isLight?: boolean;
   onGoToFeed?: () => void;
   onSelectPost?: (post: CalendarPost) => void;
+  onApprovePost?: (post: CalendarPost) => void;
+  onDisapprovePost?: (post: CalendarPost) => void;
 }
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -113,120 +123,270 @@ function formatWeekday(dateKey: string): string {
   });
 }
 
+function getRelativeDayTag(dateKey: string, todayKey: string): string {
+  if (dateKey === todayKey) return "Today";
+  const dt = parseDateKey(dateKey);
+  const today = parseDateKey(todayKey);
+  const diffDays = Math.round(
+    (dt.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (diffDays === 1) return "Tomorrow";
+  if (diffDays === -1) return "Yesterday";
+  return "";
+}
+
+function formatPostTime(plannedPostDate?: string | null): string {
+  if (!plannedPostDate) return "";
+  // If ISO timestamp with time component (e.g. 2026-12-10T12:00:00+00:00)
+  if (plannedPostDate.includes("T")) {
+    const dt = new Date(plannedPostDate);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+  }
+  return "12:00 PM";
+}
+
+interface SwipeableCalendarCardProps {
+  post: CalendarPost;
+  dateKey: string;
+  todayKey: string;
+  isLight: boolean;
+  onSelect?: (post: CalendarPost) => void;
+  onApprove?: (post: CalendarPost) => void;
+  onDisapprove?: (post: CalendarPost) => void;
+}
+
+function SwipeableCalendarCard({
+  post,
+  dateKey,
+  todayKey,
+  isLight,
+  onSelect,
+  onApprove,
+  onDisapprove,
+}: SwipeableCalendarCardProps) {
+  const x = useMotionValue(0);
+  const approveOpacity = useTransform(x, [24, 95], [0, 1]);
+  const approveScale = useTransform(x, [24, 95], [0.85, 1.08]);
+  const disapproveOpacity = useTransform(x, [-95, -24], [1, 0]);
+  const disapproveScale = useTransform(x, [-95, -24], [1.08, 0.85]);
+  const rotate = useTransform(x, [-160, 0, 160], [-2.5, 0, 2.5]);
+  const didDrag = useRef(false);
+  const [swipeFlash, setSwipeFlash] = useState<"approve" | "feedback" | null>(
+    null
+  );
+
+  const isVideo =
+    post.media_type === "video" ||
+    post.platform === "tiktok" ||
+    post.platform === "youtube";
+  const relTag = getRelativeDayTag(dateKey, todayKey);
+  const isApproved = post.status === "approved";
+  const postTime = formatPostTime(post.planned_post_date);
+
+  function handleDragEnd(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
+    if (info.offset.x > 85) {
+      setSwipeFlash("approve");
+      setTimeout(() => {
+        onApprove?.(post);
+        setSwipeFlash(null);
+      }, 240);
+    } else if (info.offset.x < -85) {
+      setSwipeFlash("feedback");
+      setTimeout(() => {
+        onDisapprove?.(post);
+        setSwipeFlash(null);
+      }, 240);
+    }
+    setTimeout(() => {
+      didDrag.current = false;
+    }, 60);
+  }
+
+  return (
+    <div className="relative overflow-hidden rounded-[26px]">
+      {/* Background swipe reveal hints */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-6">
+        <motion.div
+          style={{ opacity: approveOpacity, scale: approveScale }}
+          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-3.5 py-2 text-xs font-bold tracking-wider text-emerald-400 ring-1 ring-emerald-500/40"
+        >
+          <Check className="h-4 w-4" />
+          APPROVE
+        </motion.div>
+        <motion.div
+          style={{ opacity: disapproveOpacity, scale: disapproveScale }}
+          className="flex items-center gap-2 rounded-full bg-amber-400/20 px-3.5 py-2 text-xs font-bold tracking-wider text-amber-400 ring-1 ring-amber-400/40"
+        >
+          FEEDBACK
+          <X className="h-4 w-4" />
+        </motion.div>
+      </div>
+
+      {/* Draggable Card */}
+      <motion.article
+        drag="x"
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.45}
+        style={{ x, rotate }}
+        whileHover={{ y: -2 }}
+        whileTap={{ scale: 0.975 }}
+        animate={
+          swipeFlash === "approve"
+            ? { scale: 1.02 }
+            : swipeFlash === "feedback"
+              ? { scale: 0.97 }
+              : { scale: 1 }
+        }
+        transition={{ type: "spring", stiffness: 420, damping: 28 }}
+        onDragStart={() => {
+          didDrag.current = true;
+        }}
+        onDragEnd={handleDragEnd}
+        onClick={() => {
+          if (didDrag.current) return;
+          onSelect?.(post);
+        }}
+        className={`relative cursor-pointer overflow-hidden rounded-[26px] p-4 ring-1 transition-colors select-none ${
+          isLight
+            ? "bg-white ring-indigo-500/20 shadow-sm hover:ring-indigo-500/35"
+            : "bg-[#121214] ring-white/[0.09] hover:ring-white/[0.18]"
+        }`}
+      >
+        {/* Approve / Feedback pop overlay */}
+        <AnimatePresence>
+          {swipeFlash && (
+            <motion.div
+              key={swipeFlash}
+              initial={{ opacity: 0, scale: 0.88 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.05 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className={`pointer-events-none absolute inset-0 z-20 backdrop-blur-[2px] ${
+                swipeFlash === "approve"
+                  ? "bg-emerald-500/20"
+                  : "bg-amber-400/20"
+              }`}
+            />
+          )}
+        </AnimatePresence>
+        {/* Top Date + Status Row */}
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h3
+              className={`text-[15px] font-bold tracking-tight ${
+                isLight ? "text-neutral-950" : "text-white"
+              }`}
+            >
+              {formatShortDate(dateKey)}
+            </h3>
+            <span className="truncate text-xs text-neutral-500">
+              {formatWeekday(dateKey)}
+              {relTag ? ` · ${relTag}` : isApproved ? " · Completed" : ""}
+            </span>
+          </div>
+
+          {postTime && (
+            <span
+              className={`shrink-0 text-xs font-medium tabular-nums ${
+                isLight ? "text-neutral-500" : "text-neutral-400"
+              }`}
+            >
+              {postTime}
+            </span>
+          )}
+        </div>
+
+        {/* Inner Media + Details Card */}
+        <div
+          className={`overflow-hidden rounded-[20px] p-3 ring-1 ${
+            isLight
+              ? "bg-neutral-50/90 ring-black/[0.06]"
+              : "bg-black/50 ring-white/[0.07]"
+          }`}
+        >
+          {/* Media Preview */}
+          <div
+            className={`relative aspect-[16/10] w-full overflow-hidden rounded-2xl ${
+              isLight ? "bg-neutral-200/70" : "bg-black"
+            }`}
+          >
+            {post.media_url ? (
+              isVideo ? (
+                <video
+                  src={post.media_url}
+                  poster={post.poster_url || undefined}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="pointer-events-none h-full w-full object-contain"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={post.media_url}
+                  alt={post.title}
+                  draggable={false}
+                  className="pointer-events-none h-full w-full object-cover"
+                />
+              )
+            ) : (
+              <div className="flex h-full w-full items-center justify-center text-neutral-500">
+                {isVideo ? (
+                  <Play className="h-7 w-7" />
+                ) : (
+                  <ImageIcon className="h-7 w-7" />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Title + Caption */}
+          <div className="mt-3">
+            <p
+              className={`truncate text-sm font-bold tracking-tight ${
+                isLight ? "text-neutral-950" : "text-white"
+              }`}
+            >
+              {post.title}
+            </p>
+            {post.caption && (
+              <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">
+                {post.caption}
+              </p>
+            )}
+          </div>
+        </div>
+      </motion.article>
+    </div>
+  );
+}
+
 export function ApprovedCalendar({
   items,
   isLight = false,
-  onGoToFeed,
   onSelectPost,
+  onApprovePost,
+  onDisapprovePost,
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
-  const [platformFilter] = useState<string>("all");
 
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const dragState = useRef({
-    isDown: false,
-    startX: 0,
-    scrollLeft: 0,
-    lastX: 0,
-    lastTime: 0,
-    velocity: 0,
-    dragged: false,
-  });
-  const scrollAnim = useRef<{
-    rafId: number | null;
-    target: number | null;
-    velocity: number;
-  }>({
-    rafId: null,
-    target: null,
-    velocity: 0,
-  });
-
-  function stopScrollAnim() {
-    if (scrollAnim.current.rafId !== null) {
-      cancelAnimationFrame(scrollAnim.current.rafId);
-      scrollAnim.current.rafId = null;
-    }
-    scrollAnim.current.target = null;
-    scrollAnim.current.velocity = 0;
-  }
-
-  function startWheelLerp() {
-    if (scrollAnim.current.rafId !== null) return;
-    const step = () => {
-      const el = carouselRef.current;
-      const target = scrollAnim.current.target;
-      if (!el || target === null) {
-        scrollAnim.current.rafId = null;
-        return;
-      }
-      const diff = target - el.scrollLeft;
-      if (Math.abs(diff) < 0.5) {
-        el.scrollLeft = target;
-        scrollAnim.current.target = null;
-        scrollAnim.current.rafId = null;
-        return;
-      }
-      el.scrollLeft += diff * 0.12;
-      scrollAnim.current.rafId = requestAnimationFrame(step);
-    };
-    scrollAnim.current.rafId = requestAnimationFrame(step);
-  }
-
-  function startDragMomentum(initialVelocity: number) {
-    stopScrollAnim();
-    scrollAnim.current.velocity = initialVelocity;
-    const step = () => {
-      const el = carouselRef.current;
-      if (!el) {
-        scrollAnim.current.rafId = null;
-        return;
-      }
-      const v = scrollAnim.current.velocity;
-      if (Math.abs(v) < 0.25) {
-        scrollAnim.current.velocity = 0;
-        scrollAnim.current.rafId = null;
-        return;
-      }
-      const maxScroll = el.scrollWidth - el.clientWidth;
-      const next = Math.max(0, Math.min(maxScroll, el.scrollLeft - v));
-      el.scrollLeft = next;
-      if (next <= 0 || next >= maxScroll) {
-        scrollAnim.current.velocity = 0;
-        scrollAnim.current.rafId = null;
-        return;
-      }
-      scrollAnim.current.velocity = v * 0.94;
-      scrollAnim.current.rafId = requestAnimationFrame(step);
-    };
-    scrollAnim.current.rafId = requestAnimationFrame(step);
-  }
-
-  useEffect(() => {
-    return () => {
-      stopScrollAnim();
-    };
-  }, []);
-
-  const filteredItems = useMemo(() => {
-    if (platformFilter === "all") return items;
-    return items.filter(
-      (i) => i.platform.toLowerCase() === platformFilter.toLowerCase()
-    );
-  }, [items, platformFilter]);
-
-  const availablePlatforms = useMemo(() => {
-    const platforms = new Set<string>();
-    for (const item of items) {
-      platforms.add(item.platform.toLowerCase());
-    }
-    return Array.from(platforms).sort();
-  }, [items]);
+  const verticalScrollRef = useRef<HTMLDivElement>(null);
+  const dayStripRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const dayBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const isProgrammaticScroll = useRef(false);
 
   const { byDate, sortedDates } = useMemo(() => {
     const map = new Map<string, CalendarPost[]>();
-    for (const item of filteredItems) {
+    for (const item of items) {
       const key = item.planned_post_date?.slice(0, 10) || todayKey;
       const list = map.get(key) ?? [];
       list.push(item);
@@ -236,45 +396,60 @@ export function ApprovedCalendar({
       byDate: map,
       sortedDates: Array.from(map.keys()).sort(),
     };
-  }, [filteredItems, todayKey]);
+  }, [items, todayKey]);
 
   const initialDateKey = useMemo(() => {
     const upcoming = sortedDates.find((d) => d >= todayKey);
     return upcoming ?? sortedDates[0] ?? todayKey;
   }, [sortedDates, todayKey]);
 
-  const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
-  const [startFromFirst, setStartFromFirst] = useState<boolean>(false);
   const [viewMonth, setViewMonth] = useState<Date>(() => {
     const dt = parseDateKey(initialDateKey);
     return new Date(dt.getFullYear(), dt.getMonth(), 1);
   });
+  const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Build horizontal swipeable day cards
-  const dayCards = useMemo(() => {
+  // All days in the currently viewed month for the horizontal day strip
+  const monthDays = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const startDate = parseDateKey(initialDateKey);
-    const startDay =
-      !startFromFirst &&
-      startDate.getFullYear() === year &&
-      startDate.getMonth() === month
-        ? Math.max(1, startDate.getDate() - 1)
-        : 1;
-
-    const result: { dateKey: string; label: string; weekday: string; isToday: boolean }[] = [];
-    for (let d = startDay; d <= daysInMonth; d++) {
-      const key = toDateKey(new Date(year, month, d));
-      result.push({
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const dt = new Date(year, month, i + 1);
+      const key = toDateKey(dt);
+      return {
         dateKey: key,
-        label: formatShortDate(key),
-        weekday: formatWeekday(key),
+        dayNum: i + 1,
+        shortWeekday: dt.toLocaleDateString("en-US", { weekday: "short" }),
         isToday: key === todayKey,
-      });
+        count: byDate.get(key)?.length ?? 0,
+      };
+    });
+  }, [viewMonth, todayKey, byDate]);
+
+  // Posts in the currently viewed month, ordered chronologically
+  const monthPosts = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const prefix = `${year}-${String(month + 1).padStart(2, "0")}-`;
+    const list: { post: CalendarPost; dateKey: string }[] = [];
+    for (const dateKey of sortedDates) {
+      if (!dateKey.startsWith(prefix)) continue;
+      for (const post of byDate.get(dateKey) ?? []) {
+        list.push({ post, dateKey });
+      }
     }
-    return result;
-  }, [viewMonth, initialDateKey, todayKey, startFromFirst]);
+    return list;
+  }, [viewMonth, sortedDates, byDate]);
+
+  const pendingCount = useMemo(
+    () => monthPosts.filter((p) => p.post.status !== "approved").length,
+    [monthPosts]
+  );
+  const approvedCount = useMemo(
+    () => monthPosts.filter((p) => p.post.status === "approved").length,
+    [monthPosts]
+  );
 
   const monthCells = useMemo(() => {
     const year = viewMonth.getFullYear();
@@ -300,23 +475,63 @@ export function ApprovedCalendar({
     month: "long",
     year: "numeric",
   });
+  const shortMonthName = viewMonth.toLocaleDateString("en-US", {
+    month: "long",
+  });
 
-  function jumpToFirstOfMonth(targetMonth: Date) {
-    stopScrollAnim();
-    setStartFromFirst(true);
-    setSelectedDateKey(toDateKey(targetMonth));
-    if (carouselRef.current) {
-      carouselRef.current.scrollLeft = 0;
+  // Smoothly center the active day pill in the top horizontal strip whenever activeDateKey changes
+  useEffect(() => {
+    const btn = dayBtnRefs.current.get(activeDateKey);
+    const strip = dayStripRef.current;
+    if (!btn || !strip) return;
+    const targetLeft =
+      btn.offsetLeft - strip.clientWidth / 2 + btn.clientWidth / 2;
+    strip.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: "smooth",
+    });
+  }, [activeDateKey, viewMode]);
+
+  // Scroll-spy: as user smoothly scrolls vertical cards, automatically switch the active day
+  function handleVerticalScroll() {
+    if (isProgrammaticScroll.current) return;
+    const container = verticalScrollRef.current;
+    if (!container) return;
+    const containerTop = container.getBoundingClientRect().top;
+    let closestDateKey: string | null = null;
+    let closestDist = Infinity;
+
+    for (const [key, el] of cardRefs.current.entries()) {
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top - containerTop - 12);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestDateKey = key;
+      }
+    }
+
+    if (closestDateKey && closestDateKey !== activeDateKey) {
+      setActiveDateKey(closestDateKey);
     }
   }
 
-  useLayoutEffect(() => {
-    if (!startFromFirst) return;
-    stopScrollAnim();
-    if (carouselRef.current) {
-      carouselRef.current.scrollLeft = 0;
+  function scrollToDayCard(dateKey: string) {
+    setActiveDateKey(dateKey);
+    const targetEl = cardRefs.current.get(dateKey);
+    const container = verticalScrollRef.current;
+    if (targetEl && container) {
+      isProgrammaticScroll.current = true;
+      const top =
+        targetEl.getBoundingClientRect().top -
+        container.getBoundingClientRect().top +
+        container.scrollTop -
+        8;
+      container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      setTimeout(() => {
+        isProgrammaticScroll.current = false;
+      }, 450);
     }
-  }, [viewMonth, startFromFirst]);
+  }
 
   function shiftMonth(delta: number) {
     const nextMonth = new Date(
@@ -325,12 +540,23 @@ export function ApprovedCalendar({
       1
     );
     setViewMonth(nextMonth);
-    jumpToFirstOfMonth(nextMonth);
+    setActiveDateKey(toDateKey(nextMonth));
+    if (verticalScrollRef.current) {
+      verticalScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function jumpToFirstOfMonth() {
+    const firstKey = toDateKey(viewMonth);
+    setActiveDateKey(firstKey);
+    if (verticalScrollRef.current) {
+      verticalScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-      {/* Top Month + Mode Switcher */}
+      {/* Top Month + Cards/Month Switcher */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-4">
         <div className="flex items-center gap-1.5">
           <button
@@ -347,9 +573,9 @@ export function ApprovedCalendar({
           </button>
           <button
             type="button"
-            onClick={() => jumpToFirstOfMonth(viewMonth)}
+            onClick={jumpToFirstOfMonth}
             title="Jump to 1st of month"
-            className={`rounded-full px-2 py-1 text-sm font-semibold tracking-tight transition cursor-pointer ${
+            className={`rounded-full px-2 py-1 text-sm font-bold tracking-tight transition cursor-pointer ${
               isLight
                 ? "text-neutral-950 hover:bg-black/[0.06]"
                 : "text-white hover:bg-white/[0.08]"
@@ -385,8 +611,8 @@ export function ApprovedCalendar({
                   ? "bg-neutral-900 text-white"
                   : "bg-white text-black"
                 : isLight
-                ? "text-neutral-600 hover:text-neutral-950"
-                : "text-neutral-400 hover:text-white"
+                  ? "text-neutral-600 hover:text-neutral-950"
+                  : "text-neutral-400 hover:text-white"
             }`}
           >
             Cards
@@ -400,8 +626,8 @@ export function ApprovedCalendar({
                   ? "bg-neutral-900 text-white"
                   : "bg-white text-black"
                 : isLight
-                ? "text-neutral-600 hover:text-neutral-950"
-                : "text-neutral-400 hover:text-white"
+                  ? "text-neutral-600 hover:text-neutral-950"
+                  : "text-neutral-400 hover:text-white"
             }`}
           >
             Month
@@ -409,235 +635,164 @@ export function ApprovedCalendar({
         </div>
       </div>
 
-      {/* ── HORIZONTAL SWIPEABLE DAY CARDS ── */}
+      {/* Compact Month Summary Strip (no Design audits button) */}
+      <div className="shrink-0 px-4">
+        <div
+          className={`flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-medium ring-1 ${
+            isLight
+              ? "bg-indigo-50/70 text-indigo-900 ring-indigo-500/15"
+              : "bg-white/[0.04] text-neutral-300 ring-white/[0.08]"
+          }`}
+        >
+          <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+          <span>
+            {pendingCount} pending · {approvedCount} approved in {shortMonthName}
+          </span>
+        </div>
+      </div>
+
+      {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <>
+          {/* Animated Horizontal Day Strip */}
           <div
-            ref={carouselRef}
-            onPointerDown={(e) => {
-              const el = carouselRef.current;
-              if (!el) return;
-              stopScrollAnim();
-              dragState.current = {
-                isDown: true,
-                startX: e.clientX,
-                scrollLeft: el.scrollLeft,
-                lastX: e.clientX,
-                lastTime: performance.now(),
-                velocity: 0,
-                dragged: false,
-              };
-            }}
-            onPointerMove={(e) => {
-              const el = carouselRef.current;
-              if (!el || !dragState.current.isDown) return;
-              const now = performance.now();
-              const dt = Math.max(1, now - dragState.current.lastTime);
-              const dx = e.clientX - dragState.current.startX;
-              const stepDx = e.clientX - dragState.current.lastX;
-              if (Math.abs(dx) > 5) {
-                dragState.current.dragged = true;
-                el.scrollLeft = dragState.current.scrollLeft - dx;
-                dragState.current.velocity = (stepDx / dt) * 16;
-              }
-              dragState.current.lastX = e.clientX;
-              dragState.current.lastTime = now;
-            }}
-            onPointerUp={() => {
-              if (!dragState.current.isDown) return;
-              dragState.current.isDown = false;
-              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
-                startDragMomentum(dragState.current.velocity);
-              }
-            }}
-            onPointerLeave={() => {
-              if (!dragState.current.isDown) return;
-              dragState.current.isDown = false;
-              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
-                startDragMomentum(dragState.current.velocity);
-              }
-            }}
-            onWheel={(e) => {
-              const el = carouselRef.current;
-              if (!el) return;
-              const delta =
-                Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-              if (delta === 0) return;
-              e.preventDefault();
-              const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-              const base =
-                scrollAnim.current.target !== null
-                  ? scrollAnim.current.target
-                  : el.scrollLeft;
-              scrollAnim.current.target = Math.max(
-                0,
-                Math.min(maxScroll, base + delta * 1.5)
-              );
-              startWheelLerp();
-            }}
-            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto px-0 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            ref={dayStripRef}
+            className="flex shrink-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-          {dayCards.map((day) => {
-            const dayPosts = byDate.get(day.dateKey) ?? [];
-            return (
-              <article
-                key={day.dateKey}
-                className={`flex h-[360px] w-[44%] min-w-[156px] max-w-[210px] shrink-0 flex-col overflow-hidden rounded-[22px] p-3 ring-1 ${
+            {monthDays.map((d) => {
+              const isActive = d.dateKey === activeDateKey;
+              return (
+                <button
+                  key={d.dateKey}
+                  ref={(el) => {
+                    if (el) dayBtnRefs.current.set(d.dateKey, el);
+                    else dayBtnRefs.current.delete(d.dateKey);
+                  }}
+                  type="button"
+                  onClick={() => scrollToDayCard(d.dateKey)}
+                  className="relative flex w-12 shrink-0 flex-col items-center justify-center rounded-2xl py-2 transition cursor-pointer"
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="active-calendar-day-pill"
+                      transition={{
+                        type: "spring",
+                        stiffness: 420,
+                        damping: 32,
+                      }}
+                      className={`absolute inset-0 rounded-2xl ring-1 ${
+                        isLight
+                          ? "bg-indigo-50 ring-indigo-500/40"
+                          : "bg-white/[0.1] ring-indigo-400/50"
+                      }`}
+                    />
+                  )}
+                  <span
+                    className={`relative z-10 text-[10px] font-medium ${
+                      isActive
+                        ? isLight
+                          ? "text-indigo-700"
+                          : "text-indigo-300"
+                        : "text-neutral-500"
+                    }`}
+                  >
+                    {d.shortWeekday}
+                  </span>
+                  <span
+                    className={`relative z-10 mt-0.5 text-sm font-bold tabular-nums ${
+                      isActive
+                        ? isLight
+                          ? "text-indigo-950"
+                          : "text-white"
+                        : d.isToday
+                          ? "text-emerald-400"
+                          : isLight
+                            ? "text-neutral-800"
+                            : "text-neutral-300"
+                    }`}
+                  >
+                    {d.dayNum}
+                  </span>
+                  <span
+                    className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
+                      d.count > 0
+                        ? isActive
+                          ? "bg-indigo-500"
+                          : "bg-emerald-400"
+                        : "bg-transparent"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Vertically Scrollable Swipeable Post Cards */}
+          <div
+            ref={verticalScrollRef}
+            onScroll={handleVerticalScroll}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scroll-smooth px-4 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {monthPosts.length === 0 ? (
+              <div
+                className={`my-auto flex flex-col items-center justify-center rounded-[26px] border border-dashed p-10 text-center ${
                   isLight
-                    ? "bg-white ring-black/[0.08] shadow-sm"
-                    : "bg-[#121212] ring-white/[0.08]"
+                    ? "border-black/[0.1] bg-white"
+                    : "border-white/[0.1] bg-[#121214]"
                 }`}
               >
-                {/* Compact Day Card Header (fits 2 full cards + 3rd peeking) */}
-                <div className="flex shrink-0 items-start justify-between gap-1 pb-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3
-                        className={`text-sm font-bold tracking-tight ${
-                          isLight ? "text-neutral-950" : "text-white"
-                        }`}
-                      >
-                        {day.label}
-                      </h3>
-                      {day.isToday && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Today" />
-                      )}
-                    </div>
-                    <p className="truncate text-[10px] text-neutral-500">
-                      {day.weekday.slice(0, 3)}
-                    </p>
-                  </div>
-                  {dayPosts.length > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                        isLight
-                          ? "bg-black/[0.07] text-neutral-700"
-                          : "bg-white/[0.08] text-neutral-300"
-                      }`}
-                    >
-                      {dayPosts.length}
-                    </span>
-                  )}
+                <CalendarIcon className="h-7 w-7 text-neutral-500" />
+                <p
+                  className={`mt-3 text-sm font-semibold ${
+                    isLight ? "text-neutral-900" : "text-white"
+                  }`}
+                >
+                  No posts in {shortMonthName}
+                </p>
+                <p className="mt-1 text-xs text-neutral-500">
+                  Switch months above to view scheduled content.
+                </p>
+              </div>
+            ) : (
+              monthPosts.map(({ post, dateKey }) => (
+                <div
+                  key={post.id}
+                  ref={(el) => {
+                    if (el) {
+                      if (!cardRefs.current.has(dateKey)) {
+                        cardRefs.current.set(dateKey, el);
+                      }
+                    } else {
+                      cardRefs.current.delete(dateKey);
+                    }
+                  }}
+                >
+                  <SwipeableCalendarCard
+                    post={post}
+                    dateKey={dateKey}
+                    todayKey={todayKey}
+                    isLight={isLight}
+                    onSelect={onSelectPost}
+                    onApprove={onApprovePost}
+                    onDisapprove={onDisapprovePost}
+                  />
                 </div>
-
-                {/* Day Card Body: Clean primary post tile + "+N more" pill (never half-clipped) */}
-                <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden">
-                  {dayPosts.length === 0 ? (
-                    <div
-                      className={`flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed p-3 text-center ${
-                        isLight
-                          ? "border-black/[0.1] bg-neutral-50"
-                          : "border-white/[0.07] bg-black/40"
-                      }`}
-                    >
-                      <CalendarIcon className="h-4 w-4 text-neutral-400" />
-                      <p className="mt-1.5 text-[10px] text-neutral-400">
-                        Empty
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {dayPosts.slice(0, 1).map((post) => {
-                        const isVideo =
-                          post.media_type === "video" ||
-                          post.platform === "tiktok" ||
-                          post.platform === "youtube";
-                        return (
-                          <button
-                            key={post.id}
-                            type="button"
-                            onClick={() => {
-                              if (dragState.current.dragged) {
-                                dragState.current.dragged = false;
-                                return;
-                              }
-                              onSelectPost?.(post);
-                            }}
-                            className={`flex shrink-0 flex-col overflow-hidden rounded-2xl text-left ring-1 transition cursor-pointer ${
-                              isLight
-                                ? "bg-neutral-50 ring-black/[0.08] hover:ring-black/20"
-                                : "bg-black ring-white/[0.08] hover:ring-white/25"
-                            }`}
-                          >
-                            <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-200">
-                              {post.media_url ? (
-                                isVideo ? (
-                                  <video
-                                    src={post.media_url}
-                                    poster={post.poster_url}
-                                    muted
-                                    playsInline
-                                    className="pointer-events-none h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={post.media_url}
-                                    alt={post.title}
-                                    draggable={false}
-                                    className="pointer-events-none h-full w-full object-cover"
-                                  />
-                                )
-                              ) : (
-                                <div className="flex h-full w-full items-center justify-center text-neutral-500">
-                                  {isVideo ? (
-                                    <Play className="h-6 w-6" />
-                                  ) : (
-                                    <ImageIcon className="h-6 w-6" />
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                            <div className="shrink-0 space-y-0.5 p-2">
-                              <p
-                                className={`line-clamp-1 text-[11px] font-semibold ${
-                                  isLight ? "text-neutral-950" : "text-white"
-                                }`}
-                              >
-                                {post.title}
-                              </p>
-                              {post.caption && (
-                                <p
-                                  className={`line-clamp-2 text-[10px] leading-snug ${
-                                    isLight
-                                      ? "text-neutral-600"
-                                      : "text-neutral-400"
-                                  }`}
-                                >
-                                  {post.caption}
-                                </p>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                      {dayPosts.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectPost?.(dayPosts[1])}
-                          className={`w-full shrink-0 rounded-xl py-1.5 text-center text-[10px] font-semibold transition cursor-pointer ${
-                            isLight
-                              ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1]"
-                              : "bg-white/[0.08] text-neutral-300 hover:bg-white/[0.14]"
-                          }`}
-                        >
-                          +{dayPosts.length - 1} more scheduled
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+              ))
+            )}
           </div>
-        </div>
+        </>
       )}
 
       {/* ── COMPACT MONTH GRID VIEW ── */}
       {viewMode === "month" && (
         <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="rounded-[24px] bg-[#121212] p-4 ring-1 ring-white/[0.08]">
+          <div
+            className={`rounded-[24px] p-4 ring-1 ${
+              isLight
+                ? "bg-white ring-black/[0.08]"
+                : "bg-[#121212] ring-white/[0.08]"
+            }`}
+          >
             <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
               {WEEKDAYS.map((d, i) => (
                 <div key={i}>{d}</div>
@@ -646,12 +801,12 @@ export function ApprovedCalendar({
             <div className="grid grid-cols-7 gap-y-2">
               {monthCells.map((cell) => {
                 const count = byDate.get(cell.dateKey)?.length ?? 0;
-                const isSelected = cell.dateKey === selectedDateKey;
+                const isSelected = cell.dateKey === activeDateKey;
                 return (
                   <button
                     key={cell.dateKey}
                     type="button"
-                    onClick={() => setSelectedDateKey(cell.dateKey)}
+                    onClick={() => setActiveDateKey(cell.dateKey)}
                     className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
                       cell.inMonth ? "" : "opacity-30"
                     }`}
@@ -659,10 +814,14 @@ export function ApprovedCalendar({
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
                         isSelected
-                          ? "bg-white font-semibold text-black"
+                          ? isLight
+                            ? "bg-neutral-950 font-semibold text-white"
+                            : "bg-white font-semibold text-black"
                           : cell.isToday
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "text-neutral-200 hover:bg-white/[0.08]"
+                            ? "bg-emerald-500/20 text-emerald-400"
+                            : isLight
+                              ? "text-neutral-800 hover:bg-black/[0.06]"
+                              : "text-neutral-200 hover:bg-white/[0.08]"
                       }`}
                     >
                       {cell.dayNum}
@@ -678,22 +837,30 @@ export function ApprovedCalendar({
             </div>
           </div>
 
-          <div className="space-y-2">
-            {(byDate.get(selectedDateKey) ?? []).map((post) => {
+          <div className="space-y-2 pb-6">
+            {(byDate.get(activeDateKey) ?? []).map((post) => {
               const plat = getPlatformMeta(post.platform);
               return (
                 <button
                   key={post.id}
                   type="button"
                   onClick={() => onSelectPost?.(post)}
-                  className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#121212] p-3.5 text-left ring-1 ring-white/[0.08] transition hover:ring-white/20 cursor-pointer"
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left ring-1 transition cursor-pointer ${
+                    isLight
+                      ? "bg-white ring-black/[0.08] hover:ring-black/20"
+                      : "bg-[#121212] ring-white/[0.08] hover:ring-white/20"
+                  }`}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-white">
+                    <p
+                      className={`truncate text-xs font-semibold ${
+                        isLight ? "text-neutral-950" : "text-white"
+                      }`}
+                    >
                       {post.title}
                     </p>
                     <p className="mt-0.5 text-[11px] text-neutral-400">
-                      {plat.label} · {formatShortDate(selectedDateKey)}
+                      {plat.label} · {formatShortDate(activeDateKey)}
                     </p>
                   </div>
                   <StatusBadge status={post.status} />
