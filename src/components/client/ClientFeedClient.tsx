@@ -2165,6 +2165,8 @@ export function ClientFeedClient() {
       <ImageAnnotatorModal
         open={Boolean(annotateItem)}
         title={annotateItem?.title ?? ""}
+        caption={annotateItem?.caption ?? undefined}
+        brandName={annotateItem?.brand_name}
         mediaUrl={annotateItem?.media_url}
         mediaType={annotateItem?.media_type}
         posterUrl={annotateItem?.poster_url}
