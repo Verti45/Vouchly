@@ -34,6 +34,8 @@ import {
   Moon,
   ArrowLeft,
   ArrowLeftRight,
+  Link2,
+  Share2,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -47,6 +49,7 @@ import {
   type AgencyAccountProfile,
 } from "@/components/agency/AgencyProfilePicker";
 import { AgencyClientPicker } from "@/components/agency/AgencyClientPicker";
+import { ContentReviewModal } from "@/components/agency/ContentReviewModal";
 import { EditAgencyProfileModal } from "@/components/agency/EditAgencyProfileModal";
 import { AgencyOverviewCalendar } from "@/components/agency/AgencyOverviewCalendar";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
@@ -160,6 +163,12 @@ export function AgencyDashboardClient() {
   const [selectedContentDetail, setSelectedContentDetail] =
     useState<SharedContentItem | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [shareLinkOpen, setShareLinkOpen] = useState(false);
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareSending, setShareSending] = useState(false);
+  const [shareGeneratedUrl, setShareGeneratedUrl] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [copyToast, setCopyToast] = useState(false);
   const [editingProfile, setEditingProfile] =
     useState<AgencyAccountProfile | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -745,7 +754,7 @@ export function AgencyDashboardClient() {
               </div>
             </div>
 
-            {/* Right: Theme Toggle + Upload CTA + Profile Switcher */}
+            {/* Right: Theme Toggle + Share Link + Upload CTA + Profile Switcher */}
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -767,6 +776,46 @@ export function AgencyDashboardClient() {
                 ) : (
                   <Moon className="h-3.5 w-3.5" />
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const url =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/client?client=${activeClient.id}`
+                      : `/client?client=${activeClient.id}`;
+                  void navigator.clipboard.writeText(url);
+                  setCopyToast(true);
+                  window.setTimeout(() => setCopyToast(false), 2200);
+                }}
+                title="Copy client link"
+                aria-label="Copy client link"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                {copyToast ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-500" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShareError(null);
+                  setShareGeneratedUrl(
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}/client?client=${activeClient.id}`
+                      : `/client?client=${activeClient.id}`
+                  );
+                  setShareLinkOpen(true);
+                }}
+                title="Share client link"
+                aria-label="Share client link"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" />
               </button>
 
               <button
@@ -1263,187 +1312,192 @@ export function AgencyDashboardClient() {
       />
 
       {/* ── Client Feedback & Details Modal ── */}
-      {selectedContentDetail && (() => {
-        const detail = selectedContentDetail;
-        const notes = feedbackByContentId[detail.id] ?? [];
-        const latestWithMarks = notes.find(
-          (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
-        );
-        const detailLines = latestWithMarks?.lines ?? [];
-        const detailTexts = latestWithMarks?.texts ?? [];
-        const clientName =
-          clients.find((c) => c.id === detail.client_id)?.name ?? "Client";
-
-        return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/75 p-4 backdrop-blur-sm"
-            onClick={() => setSelectedContentDetail(null)}
-          >
-            <div
-              className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-700 dark:text-zinc-300">
-                      {detail.platform}
-                    </span>
-                    <StatusBadge status={detail.status} />
-                    <span className="text-xs text-zinc-500 dark:text-zinc-400">· {clientName}</span>
-                  </div>
-                  <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                    {detail.title}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedContentDetail(null)}
-                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Media Preview + Client Annotations Overlay */}
-              {detail.media_url && (
-                <div className="flex justify-center rounded-xl border border-zinc-800 bg-black overflow-hidden">
-                  <div className="relative inline-block max-h-80">
-                    {detail.media_type === "video" ? (
-                      <video
-                        src={detail.media_url}
-                        poster={detail.poster_url}
-                        controls
-                        className="max-h-80 w-auto object-contain block"
-                      />
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={detail.media_url}
-                        alt={detail.title}
-                        className="max-h-80 w-auto object-contain block"
-                      />
-                    )}
-
-                    {(detailLines.length > 0 || detailTexts.length > 0) && (
-                      <div className="pointer-events-none absolute inset-0 z-20">
-                        <PreviewAnnotationCanvas
-                          activeTool={null}
-                          color="#f59e0b"
-                          lines={detailLines}
-                          texts={detailTexts}
-                          sourceWidth={latestWithMarks?.stage_width}
-                          sourceHeight={latestWithMarks?.stage_height}
-                          onLinesChange={() => {}}
-                          onTextsChange={() => {}}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {detail.caption && (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-300">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 mb-1">
-                    Post Caption
-                  </p>
-                  <p className="leading-relaxed whitespace-pre-wrap">{detail.caption}</p>
-                </div>
-              )}
-
-              {/* Client Feedback History */}
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-red-600 dark:text-red-300">
-                  What the Client Wants ({notes.length || (detail.last_feedback ? 1 : 0)})
-                </p>
-                {notes.length > 0 ? (
-                  <div className="space-y-2">
-                    {notes.map((fb) => (
-                      <div
-                        key={fb.id}
-                        className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                          <span className="font-medium text-zinc-900 dark:text-zinc-200">
-                            {fb.author_name || "Client Approver"}
-                          </span>
-                          <span>
-                            {new Date(fb.created_at).toLocaleString([], {
-                              month: "short",
-                              day: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-zinc-800 dark:text-zinc-200">{fb.comment}</p>
-                        {(fb.annotation_count ?? 0) > 0 && (
-                          <p className="text-[10.5px] text-amber-700 dark:text-amber-300">
-                            Includes {fb.annotation_count} visual annotation(s) shown on preview above.
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : detail.last_feedback ? (
-                  <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-zinc-800 dark:text-zinc-200">
-                    {detail.last_feedback}
-                  </div>
-                ) : (
-                  <p className="text-xs text-zinc-500">
-                    No detailed feedback notes recorded yet.
-                  </p>
-                )}
-              </div>
-
-              {/* Version & Approval History Timeline */}
-              <VersionHistoryTimeline
-                contentId={detail.id}
-                currentVersionNumber={detail.version_number ?? 1}
-                status={detail.status}
-                createdAt={detail.created_at}
-                updatedAt={detail.updated_at}
-                previousFeedback={detail.previous_feedback}
-              />
-
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {detail.planned_post_date
-                    ? `Planned: ${detail.planned_post_date.slice(0, 10)}`
-                    : "No planned date set"}
-                </span>
-                <label className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200 transition cursor-pointer">
-                  {reuploadingId === detail.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5" />
-                  )}
-                  <span>Upload Revision</span>
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        void handleReuploadRevision(detail, f);
-                        setSelectedContentDetail(null);
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <ContentReviewModal
+        detail={selectedContentDetail}
+        clientName={
+          selectedContentDetail
+            ? clients.find((c) => c.id === selectedContentDetail.client_id)?.name ??
+              "Client"
+            : "Client"
+        }
+        notes={
+          selectedContentDetail
+            ? feedbackByContentId[selectedContentDetail.id] ?? []
+            : []
+        }
+        reuploadingId={reuploadingId}
+        onClose={() => setSelectedContentDetail(null)}
+        onReuploadRevision={async (item, f) => {
+          await handleReuploadRevision(item, f);
+          setSelectedContentDetail(null);
+        }}
+      />
       <EditAgencyProfileModal
         open={Boolean(editingProfile)}
         profile={editingProfile}
         onClose={() => setEditingProfile(null)}
         onSave={handleSaveEditedProfile}
       />
+
+      {/* ── Share / Generate Client Link Modal ── */}
+      {shareLinkOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => !shareSending && setShareLinkOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 sm:p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-200">
+                  <Link2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    Share Client Link
+                  </h3>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {activeClient.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !shareSending && setShareLinkOpen(false)}
+                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const email = shareEmail.trim();
+                const fallbackUrl =
+                  shareGeneratedUrl ||
+                  (typeof window !== "undefined"
+                    ? `${window.location.origin}/client?client=${activeClient.id}`
+                    : `/client?client=${activeClient.id}`);
+
+                if (!email) {
+                  if (typeof navigator !== "undefined" && navigator.share) {
+                    try {
+                      await navigator.share({
+                        title: `${activeClient.name} — Okapi`,
+                        text: `Review and approve content for ${activeClient.name}`,
+                        url: fallbackUrl,
+                      });
+                      return;
+                    } catch {}
+                  }
+                  const subject = encodeURIComponent(
+                    `Your ${activeClient.name} content review link`
+                  );
+                  const body = encodeURIComponent(
+                    `Hi,\n\nHere is your link to review and approve content for ${activeClient.name}:\n${fallbackUrl}\n`
+                  );
+                  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+                  return;
+                }
+
+                setShareSending(true);
+                setShareError(null);
+                try {
+                  let finalUrl = fallbackUrl;
+                  const res = await fetch(
+                    `/api/clients/${activeClient.id}/invitations`,
+                    {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ email, role: "approver" }),
+                    }
+                  );
+                  if (res.ok) {
+                    const json = await res.json();
+                    const token = json.invitation?.token;
+                    if (token && typeof window !== "undefined") {
+                      finalUrl = `${window.location.origin}/invite?token=${token}`;
+                      setShareGeneratedUrl(finalUrl);
+                    }
+                  }
+                  const subject = encodeURIComponent(
+                    `Your ${activeClient.name} content review link`
+                  );
+                  const body = encodeURIComponent(
+                    `Hi,\n\nHere is your link to review and approve content for ${activeClient.name}:\n${finalUrl}\n`
+                  );
+                  window.location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+                } catch (err) {
+                  setShareError(
+                    err instanceof Error ? err.message : "Failed to share link."
+                  );
+                } finally {
+                  setShareSending(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Generated Client Link
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={shareGeneratedUrl ?? ""}
+                  onClick={(e) => (e.target as HTMLInputElement).select()}
+                  className="w-full truncate rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Client Email (optional for Share)
+                </label>
+                <input
+                  type="email"
+                  value={shareEmail}
+                  onChange={(e) => setShareEmail(e.target.value)}
+                  placeholder="client@company.com"
+                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+                />
+              </div>
+
+              {shareError && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
+                  {shareError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={shareSending}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-700 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
+                >
+                  {shareSending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Share2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Share</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Copied Link Toast ── */}
+      {copyToast && (
+        <div className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-800 bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-50 dark:text-zinc-950 shadow-lg">
+          <Check className="h-3.5 w-3.5 text-emerald-400 dark:text-emerald-600" />
+          <span>Copied the link</span>
+        </div>
+      )}
 
       {/* ── Sign Out Confirmation Modal (Matches Client UI/UX) ── */}
       {confirmSignOut && (
