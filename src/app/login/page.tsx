@@ -83,7 +83,7 @@ function LoginForm() {
         <div className="space-y-2.5 text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs font-medium text-amber-400">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Vouchly</span>
+            <span>Okapi</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
             Welcome back

@@ -81,6 +81,7 @@ export interface ContentItem {
   caption: string | null;
   platform: SocialPlatform;
   planned_post_date: string | null;
+  audio_label?: string | null;
   status: ContentStatus;
   current_version_id: string | null;
   created_by: string;
@@ -96,6 +97,7 @@ export interface Content {
   caption: string | null;
   platform: string;
   planned_post_date: string | null;
+  audio_label?: string | null;
   status: ContentStatus;
   current_version_id: string | null;
   created_by: string | null;

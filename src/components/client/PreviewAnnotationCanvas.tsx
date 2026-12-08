@@ -28,6 +28,7 @@ interface PreviewAnnotationCanvasProps {
   texts: AnnotationText[];
   onLinesChange: React.Dispatch<React.SetStateAction<AnnotationLine[]>>;
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
+  onTextDragStateChange?: (dragging: boolean) => void;
   sourceWidth?: number;
   sourceHeight?: number;
 }
@@ -39,6 +40,7 @@ export function PreviewAnnotationCanvas({
   texts,
   onLinesChange,
   onTextsChange,
+  onTextDragStateChange,
   sourceWidth,
   sourceHeight,
 }: PreviewAnnotationCanvasProps) {
@@ -199,56 +201,147 @@ export function PreviewAnnotationCanvas({
               fill={item.color}
               fontSize={16}
               fontStyle="bold"
-              shadowColor="#000000"
-              shadowBlur={6}
-              shadowOpacity={0.85}
+              draggable={activeTool !== "eraser"}
+              onMouseDown={(e) => {
+                if (activeTool !== "eraser") {
+                  e.cancelBubble = true;
+                }
+              }}
+              onTouchStart={(e) => {
+                if (activeTool !== "eraser") {
+                  e.cancelBubble = true;
+                }
+              }}
+              onDragEnd={(e) => {
+                const newX = e.target.x();
+                const newY = e.target.y();
+                onTextsChange(
+                  texts.map((t) =>
+                    t.id === item.id ? { ...t, x: newX, y: newY } : t
+                  )
+                );
+              }}
             />
           ))}
         </Layer>
       </Stage>
 
-      {pendingTextPos && (
-        <div
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            left: Math.min(pendingTextPos.x, Math.max(12, size.width - 180)),
-            top: Math.min(pendingTextPos.y, Math.max(12, size.height - 44)),
-          }}
-          className="absolute z-20 flex items-center gap-1 rounded-lg border border-amber-400/70 bg-zinc-950/95 px-2.5 py-1.5 shadow-xl"
-        >
-          <input
-            ref={textInputRef}
-            id="inline-annotation-text"
-            name="inline-annotation-text"
-            type="text"
-            value={draftText}
-            onChange={(e) => setDraftText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
+      {/* Drag handles for placed text when no tool is active (so text is always draggable without blocking card swipe) */}
+      {!interactive &&
+        texts.map((item) => {
+          const sx = sourceWidth && sourceWidth > 0 ? size.width / sourceWidth : 1;
+          const sy = sourceHeight && sourceHeight > 0 ? size.height / sourceHeight : 1;
+          return (
+            <div
+              key={`drag-${item.id}`}
+              style={{
+                left: item.x * sx,
+                top: item.y * sy,
+                minWidth: Math.max(48, item.text.length * 9.5),
+                height: 24,
+              }}
+              onMouseDown={(e) => {
+                e.stopPropagation();
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+              }}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
                 e.preventDefault();
-                commitText();
-              } else if (e.key === "Escape") {
-                setPendingTextPos(null);
-              }
+                onTextDragStateChange?.(true);
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const origX = item.x;
+                const origY = item.y;
+                const onMove = (ev: PointerEvent) => {
+                  ev.stopPropagation();
+                  const dx = (ev.clientX - startX) / sx;
+                  const dy = (ev.clientY - startY) / sy;
+                  onTextsChange(
+                    texts.map((t) =>
+                      t.id === item.id ? { ...t, x: origX + dx, y: origY + dy } : t
+                    )
+                  );
+                };
+                const onUp = () => {
+                  onTextDragStateChange?.(false);
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  window.removeEventListener("pointercancel", onUp);
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+                window.addEventListener("pointercancel", onUp);
+              }}
+              className="pointer-events-auto absolute z-20 cursor-grab touch-none active:cursor-grabbing"
+            />
+          );
+        })}
+
+      {pendingTextPos && (() => {
+        const lastSpaceIdx = draftText.lastIndexOf(" ");
+        const completedPrefix =
+          lastSpaceIdx >= 0 ? draftText.slice(0, lastSpaceIdx + 1) : "";
+        const activeWord =
+          lastSpaceIdx >= 0 ? draftText.slice(lastSpaceIdx + 1) : draftText;
+        return (
+          <div
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              left: Math.min(pendingTextPos.x, Math.max(12, size.width - 180)),
+              top: Math.min(pendingTextPos.y, Math.max(12, size.height - 40)),
             }}
-            onBlur={commitText}
-            placeholder="Type note..."
-            className="w-32 bg-transparent text-xs font-semibold text-zinc-50 placeholder:text-zinc-500 focus:outline-none"
-          />
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              commitText();
-            }}
-            className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-zinc-950 hover:bg-amber-300"
+            className="absolute z-20"
           >
-            OK
-          </button>
-        </div>
-      )}
+            <div className="relative inline-grid min-w-[120px] max-w-[260px] items-center">
+              {/* Styled mirror showing completed words plain + only the active word underlined */}
+              <span
+                aria-hidden="true"
+                style={{ color }}
+                className="pointer-events-none col-start-1 row-start-1 whitespace-pre text-base font-bold"
+              >
+                {draftText.length === 0 ? (
+                  <span className="opacity-45">Type...</span>
+                ) : (
+                  <>
+                    <span>{completedPrefix}</span>
+                    {activeWord && (
+                      <span className="underline decoration-2 underline-offset-4">
+                        {activeWord}
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+              <input
+                ref={textInputRef}
+                id="inline-annotation-text"
+                name="inline-annotation-text"
+                type="text"
+                spellCheck={false}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitText();
+                  } else if (e.key === "Escape") {
+                    setPendingTextPos(null);
+                  }
+                }}
+                onBlur={commitText}
+                style={{ caretColor: color }}
+                className="col-start-1 row-start-1 w-full border-0 bg-transparent p-0 text-base font-bold text-transparent focus:outline-none"
+              />
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

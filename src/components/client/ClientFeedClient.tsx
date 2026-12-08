@@ -34,6 +34,7 @@ import {
   Menu,
   ArrowLeft,
   Image as ImageIcon,
+  MessageSquareText,
   Sun,
   Moon,
 } from "lucide-react";
@@ -296,7 +297,12 @@ export function ClientFeedClient() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showColorPicker, setShowColorPicker] = useState(false);
-  const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [showCommentInput, setShowCommentInput] = useState(false);
+  const [typedComment, setTypedComment] = useState("");
+  const [zoomScale, setZoomScale] = useState(1);
+  const [isDraggingText, setIsDraggingText] = useState(false);
+  const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
+  const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -552,15 +558,23 @@ export function ClientFeedClient() {
     if (!undoToast) return;
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     const restoredId = undoToast.itemId;
+    const prevStatus = undoToast.previousStatus;
     setItems((prev) => {
       const next = prev.map((item) =>
-        item.id === restoredId
-          ? { ...item, status: undoToast.previousStatus }
-          : item
+        item.id === restoredId ? { ...item, status: prevStatus } : item
       );
       writeSharedContent(next);
       return next;
     });
+    if (UUID_RE.test(restoredId)) {
+      const revertTo =
+        prevStatus === "resubmitted" ? "resubmitted" : "pending";
+      fetch(`/api/content/${restoredId}/approvals`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ previous_status: revertTo }),
+      }).catch(() => {});
+    }
     setFocusedItemId(restoredId);
     setUndoToast(null);
   }
@@ -624,13 +638,23 @@ export function ClientFeedClient() {
         navigator.vibrate(12);
       }
       voice.stop();
-      approveItem(currentItem);
+      if (hasDraftFeedback) {
+        handleFeedbackSubmit({
+          comment: voice.fullText,
+          lines,
+          texts,
+        });
+      } else {
+        approveItem(currentItem);
+      }
     } else if (info.offset.x < -SWIPE_THRESHOLD) {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
       }
       voice.stop();
-      setAnnotateItem(currentItem);
+      clearInlineDraft();
+      setFocusedItemId(null);
+      setActiveTab("approved");
     }
   }
 
@@ -798,10 +822,24 @@ export function ClientFeedClient() {
               isLight ? "text-neutral-950" : "text-white"
             }`}
           >
-            {activeTab === "feed" ? "Vouchly" : "Profile"}
+            {activeTab === "feed" ? "" : "Profile"}
           </span>
 
-          <div className="h-10 w-10" aria-hidden="true" />
+          {activeTab === "feed" && activeTool ? (
+            <button
+              type="button"
+              onClick={() => setActiveTool(null)}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                isLight
+                  ? "bg-neutral-900 text-white hover:bg-neutral-800"
+                  : "bg-white text-black hover:bg-neutral-200"
+              }`}
+            >
+              Done
+            </button>
+          ) : (
+            <div className="h-10 w-10" aria-hidden="true" />
+          )}
         </header>
       )}
 
@@ -830,13 +868,30 @@ export function ClientFeedClient() {
                 </div>
               </div>
             ) : currentItem ? (
-              /* Full-bleed native hero card (no nested outer bordered box) */
-              <motion.article
+              /* Full-bleed native hero card with behind-card SEND / CANCEL pills */
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-6">
+                  <motion.div
+                    style={{ opacity: approveStampOpacity }}
+                    className="flex items-center gap-2 rounded-full bg-sky-500/20 px-4 py-2 text-xs font-bold tracking-wider text-sky-500 ring-1 ring-sky-500/40"
+                  >
+                    SEND
+                  </motion.div>
+                  <motion.div
+                    style={{ opacity: changesStampOpacity }}
+                    className="flex items-center gap-2 rounded-full bg-rose-500/20 px-4 py-2 text-xs font-bold tracking-wider text-rose-500 ring-1 ring-rose-500/40"
+                  >
+                    CANCEL
+                  </motion.div>
+                </div>
+                <motion.article
                 key={currentItem.id}
-                style={{ x: dragX, rotate: cardRotate }}
-                drag={activeTool ? false : "x"}
+                style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
+                drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
+                dragDirectionLock
                 dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.45}
+                dragElastic={0.55}
+                dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
                 className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${
@@ -849,36 +904,21 @@ export function ClientFeedClient() {
                     : "cursor-grab active:cursor-grabbing"
                 }`}
               >
-                {/* Live swipe stamps visible while dragging */}
+                {/* Subtle light-blue / red color wash while dragging */}
                 <motion.div
                   style={{ opacity: approveStampOpacity }}
-                  className="pointer-events-none absolute top-14 left-6 z-30 -rotate-12 rounded-xl border-2 border-emerald-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-emerald-400 backdrop-blur-md"
-                >
-                  APPROVE
-                </motion.div>
+                  className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
+                />
                 <motion.div
                   style={{ opacity: changesStampOpacity }}
-                  className="pointer-events-none absolute top-14 right-6 z-30 rotate-12 rounded-xl border-2 border-amber-400 bg-black/75 px-3 py-1 text-sm font-extrabold tracking-widest text-amber-400 backdrop-blur-md"
-                >
-                  FEEDBACK
-                </motion.div>
+                  className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
+                />
 
                 {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
                 <div
                   ref={previewRef}
                   className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
                 >
-                  {/* Floating Done button when a drawing tool is active */}
-                  {activeTool && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setActiveTool(null)}
-                      className="absolute top-3.5 left-1/2 z-30 -translate-x-1/2 rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-black shadow-lg transition hover:bg-neutral-200"
-                    >
-                      Done
-                    </button>
-                  )}
                   {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
                   {currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
@@ -1038,34 +1078,56 @@ export function ClientFeedClient() {
                       </div>
                     </div>
                   ) : (
-                    /* 4. Authentic clean Instagram Post preview (Avatar + Handle header, clean full image) */
+                    /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
                     <div
                       className={`pointer-events-none flex h-full w-full flex-col text-left ${
                         isLight ? "bg-white" : "bg-black"
                       }`}
                     >
-                      <div className="flex shrink-0 items-center gap-2.5 px-3.5 py-3">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                            isLight
-                              ? "bg-neutral-900 text-white"
-                              : "bg-white/15 text-white"
-                          }`}
-                        >
-                          {(currentItem.brand_name ?? "GL")
-                            .slice(0, 2)
-                            .toUpperCase()}
-                        </div>
-                        <span
-                          className={`truncate text-xs font-semibold ${
-                            isLight ? "text-neutral-950" : "text-white"
-                          }`}
-                        >
-                          {currentItem.brand_name ?? "glowlab.ph"}
-                        </span>
-                      </div>
                       <div
-                        className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
+                        onWheel={(e) => {
+                          if (activeTool !== null) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setZoomScale((prev) => {
+                            const next = prev - e.deltaY * 0.0025;
+                            return Math.min(3.5, Math.max(1, Number(next.toFixed(2))));
+                          });
+                        }}
+                        onTouchStart={(e) => {
+                          if (e.touches.length === 2) {
+                            const dx = e.touches[0].clientX - e.touches[1].clientX;
+                            const dy = e.touches[0].clientY - e.touches[1].clientY;
+                            pinchStartRef.current = {
+                              dist: Math.hypot(dx, dy),
+                              scale: zoomScale,
+                            };
+                          }
+                        }}
+                        onTouchMove={(e) => {
+                          if (e.touches.length === 2 && pinchStartRef.current) {
+                            e.stopPropagation();
+                            const dx = e.touches[0].clientX - e.touches[1].clientX;
+                            const dy = e.touches[0].clientY - e.touches[1].clientY;
+                            const dist = Math.hypot(dx, dy);
+                            if (pinchStartRef.current.dist > 0) {
+                              const next =
+                                pinchStartRef.current.scale *
+                                (dist / pinchStartRef.current.dist);
+                              setZoomScale(
+                                Math.min(3.5, Math.max(1, Number(next.toFixed(2))))
+                              );
+                            }
+                          }
+                        }}
+                        onTouchEnd={() => {
+                          pinchStartRef.current = null;
+                        }}
+                        onDoubleClick={() => {
+                          if (activeTool !== null) return;
+                          setZoomScale((prev) => (prev > 1.1 ? 1 : 2.2));
+                        }}
+                        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
                           isLight ? "bg-neutral-100" : "bg-black"
                         }`}
                       >
@@ -1075,6 +1137,12 @@ export function ClientFeedClient() {
                             src={currentItem.media_url}
                             alt={currentItem.title}
                             draggable={false}
+                            style={{
+                              transform: `scale(${zoomScale})`,
+                              transition: pinchStartRef.current
+                                ? "none"
+                                : "transform 160ms ease-out",
+                            }}
                             className="h-full w-full select-none object-contain"
                           />
                         ) : (
@@ -1082,6 +1150,16 @@ export function ClientFeedClient() {
                             <ImageIcon className="h-8 w-8 opacity-60" />
                             <span className="text-xs">No media attached</span>
                           </div>
+                        )}
+                        {zoomScale > 1.05 && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => setZoomScale(1)}
+                            className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
+                          >
+                            {zoomScale.toFixed(1)}x · Reset
+                          </button>
                         )}
                       </div>
                     </div>
@@ -1094,13 +1172,14 @@ export function ClientFeedClient() {
                     texts={texts}
                     onLinesChange={setLines}
                     onTextsChange={setTexts}
+                    onTextDragStateChange={setIsDraggingText}
                   />
 
                   {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-14 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+                    className={`absolute top-2.5 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
                       activeTool || voice.isListening
                         ? "opacity-100"
                         : "opacity-40 hover:opacity-80"
@@ -1145,35 +1224,19 @@ export function ClientFeedClient() {
                     >
                       <Eraser className="h-4 w-4" />
                     </button>
-                    <motion.button
+                    <button
                       type="button"
-                      onClick={voice.toggle}
-                      whileHover={{ scale: 1.08 }}
-                      whileTap={{ scale: 1.16 }}
-                      animate={{ scale: voice.isListening ? 1.12 : 1 }}
-                      transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                      aria-label={
-                        voice.isListening
-                          ? "Stop voice instructions"
-                          : "Record voice instructions"
-                      }
-                      title={
-                        voice.isListening
-                          ? "Stop voice instructions"
-                          : "Speak instructions while doodling"
-                      }
-                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition-colors cursor-pointer ${
-                        voice.isListening
-                          ? "bg-rose-500 text-white shadow-lg shadow-rose-500/40"
+                      onClick={() => setShowCommentInput((v) => !v)}
+                      aria-label="Add comment"
+                      title="Comment"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+                        showCommentInput || typedComment.trim()
+                          ? "bg-amber-400 text-zinc-950 shadow-md"
                           : "bg-black/55 text-white hover:bg-black/75"
                       }`}
                     >
-                      {voice.isListening ? (
-                        <MicOff className="h-4 w-4" />
-                      ) : (
-                        <Mic className="h-4 w-4" />
-                      )}
-                    </motion.button>
+                      <MessageSquareText className="h-4 w-4" />
+                    </button>
                     {(activeTool === "draw" || activeTool === "text") && (
                       <div className="relative mt-1 flex flex-col items-center">
                         <button
@@ -1237,61 +1300,191 @@ export function ClientFeedClient() {
                     )}
                   </div>
 
-                  {/* Floating live transcript & Send pill when recording or drafting feedback */}
-                  {(voice.isListening || voice.fullText || voice.error || hasDraftFeedback) && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="absolute right-3 bottom-3 left-3 z-20 flex flex-col items-center gap-2"
-                    >
-                      {(voice.isListening || voice.fullText || voice.error) && (
-                        <div className="w-full rounded-2xl bg-black/75 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
+                  {/* Floating live transcript & bottom-center Mic + Send buttons */}
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
+                  >
+                      {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                        <div className="w-full max-w-[300px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
                           {voice.error ? (
                             <p className="text-rose-400">{voice.error}</p>
                           ) : (
-                            <p>
-                              {voice.isListening && (
-                                <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
+                            <div className="flex flex-col items-center gap-2">
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <p className="flex items-center gap-2 font-medium tabular-nums">
+                                  <span
+                                    className={`inline-block h-2 w-2 rounded-full ${
+                                      voice.isListening
+                                        ? "animate-pulse bg-red-500"
+                                        : "bg-amber-400"
+                                    }`}
+                                  />
+                                  {voice.isListening
+                                    ? `Recording · ${voice.formattedDuration}`
+                                    : `Paused · ${voice.formattedDuration}`}
+                                </p>
+                                {!voice.isListening && (
+                                  <button
+                                    type="button"
+                                    onClick={voice.reset}
+                                    aria-label="Discard recording"
+                                    className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 transition hover:bg-white/20 hover:text-white cursor-pointer"
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                              </div>
+                              {!voice.isListening && voice.audioUrl && (
+                                <audio
+                                  src={voice.audioUrl}
+                                  controls
+                                  className="h-8 w-full"
+                                />
                               )}
-                              {voice.fullText || "Listening..."}
-                            </p>
+                            </div>
                           )}
                         </div>
                       )}
-                      {hasDraftFeedback && (
+                      {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
+                      <div className="flex items-center gap-3">
+                        <motion.button
+                          type="button"
+                          onClick={voice.toggle}
+                          whileHover={{ scale: 1.06 }}
+                          whileTap={{ scale: 0.94 }}
+                          animate={{ scale: voice.isListening ? 1.1 : 1 }}
+                          transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                          aria-label={
+                            voice.isListening
+                              ? "Pause recording"
+                              : "Record voice feedback"
+                          }
+                          title={
+                            voice.isListening ? "Pause recording" : "Record / Resume"
+                          }
+                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-colors cursor-pointer ${
+                            voice.isListening
+                              ? "animate-pulse bg-red-600 text-white ring-4 ring-red-500/35"
+                              : "bg-red-500 text-white hover:bg-red-600"
+                          }`}
+                        >
+                          {voice.isListening ? (
+                            <Pause className="h-5 w-5 fill-current" />
+                          ) : (
+                            <Mic className="h-5 w-5" />
+                          )}
+                        </motion.button>
                         <button
                           type="button"
                           onClick={() => {
                             voice.stop();
+                            const combined = [voice.fullText, typedComment.trim()]
+                              .filter(Boolean)
+                              .join(" ");
                             handleFeedbackSubmit({
-                              comment: voice.fullText,
+                              comment: combined,
                               lines,
                               texts,
                             });
+                            setTypedComment("");
+                            setShowCommentInput(false);
                           }}
-                          className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-xs font-semibold text-black shadow-xl transition hover:bg-neutral-200 cursor-pointer"
+                          aria-label="Send feedback"
+                          title="Send feedback"
+                          className="inline-flex h-12 items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg transition hover:bg-neutral-100 active:scale-95 cursor-pointer"
                         >
-                          <Send className="h-3.5 w-3.5" />
-                          <span>Send Feedback</span>
+                          <Send className="h-4 w-4" />
+                          <span>Send</span>
                         </button>
-                      )}
+                      </div>
                     </div>
-                  )}
                 </div>
+
+                {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+                {showCommentInput && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setShowCommentInput(false)}
+                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
+                    >
+                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
+                      <h3 className="text-sm font-bold text-neutral-950">
+                        Add your comment
+                      </h3>
+                      <textarea
+                        rows={3}
+                        autoFocus
+                        value={typedComment}
+                        onChange={(e) => setTypedComment(e.target.value)}
+                        placeholder="Add your comment here..."
+                        className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
+                      />
+                      <div className="mt-3 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowCommentInput(false)}
+                          className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Single unified caption (expands upward with blur over the whole card) */}
                 {!captionExpanded && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setCaptionExpanded(true)}
-                    className={`shrink-0 cursor-pointer border-t px-4 py-3.5 text-left ${
+                    className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${
                       isLight
                         ? "border-black/[0.06] bg-white"
                         : "border-white/[0.06] bg-[#0e0e0e]"
                     }`}
                   >
+                    {/* Profile + Instagram-style Music/Audio row above caption */}
+                    <div className="mb-2 flex items-center gap-2.5">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                          isLight
+                            ? "bg-neutral-900 text-white"
+                            : "bg-white/15 text-white"
+                        }`}
+                      >
+                        {(currentItem.brand_name ?? "GL")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-xs font-semibold leading-tight ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? "glowlab.ph"}
+                        </p>
+                        <p
+                          className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
+                            isLight ? "text-neutral-500" : "text-neutral-400"
+                          }`}
+                        >
+                          <span aria-hidden="true">♪</span>
+                          <span>
+                            Original audio · {currentItem.brand_name ?? "glowlab.ph"}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
                     {currentItem.caption && (
                       <p
-                        className={`line-clamp-2 text-[13px] leading-relaxed ${
+                        className={`line-clamp-3 text-[13px] leading-relaxed ${
                           isLight ? "text-neutral-700" : "text-neutral-200"
                         }`}
                       >
@@ -1305,15 +1498,19 @@ export function ClientFeedClient() {
                         {currentItem.caption}
                       </p>
                     )}
-                    <span
-                      className={`mt-1 inline-block text-xs font-medium ${
-                        isLight
-                          ? "text-neutral-500 hover:text-neutral-900"
-                          : "text-neutral-400 hover:text-white"
-                      }`}
-                    >
-                      ... See more
-                    </span>
+                    {currentItem.caption &&
+                      (currentItem.caption.length > 130 ||
+                        currentItem.caption.split("\n").length > 3) && (
+                        <span
+                          className={`mt-1 inline-block text-xs font-medium ${
+                            isLight
+                              ? "text-neutral-500 hover:text-neutral-900"
+                              : "text-neutral-400 hover:text-white"
+                          }`}
+                        >
+                          ... See more
+                        </span>
+                      )}
                   </div>
                 )}
 
@@ -1352,6 +1549,7 @@ export function ClientFeedClient() {
                   </div>
                 )}
               </motion.article>
+              </div>
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
               <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
