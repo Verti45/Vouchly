@@ -1253,6 +1253,17 @@ export function ClientFeedClient() {
                         : "opacity-40 hover:opacity-80"
                     }`}
                   >
+                    {(lines.length > 0 || texts.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        aria-label="Undo"
+                        title="Undo"
+                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+                      >
+                        <Undo2 className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleTool("draw")}
@@ -1305,67 +1316,6 @@ export function ClientFeedClient() {
                     >
                       <MessageSquareText className="h-4 w-4" />
                     </button>
-                    {(activeTool === "draw" || activeTool === "text") && (
-                      <div className="relative mt-1 flex flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowColorPicker((v) => !v)}
-                          aria-label="Choose color"
-                          title="Color"
-                          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
-                        >
-                          <span
-                            style={{ backgroundColor: inkColor }}
-                            className="h-5 w-5 rounded-full ring-2 ring-white"
-                          />
-                        </button>
-                        {showColorPicker && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.85, y: -6 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                            className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
-                          >
-                            {[
-                              { hex: "#f59e0b", label: "Yellow" },
-                              { hex: "#ef4444", label: "Red" },
-                              { hex: "#10b981", label: "Green" },
-                              { hex: "#3b82f6", label: "Blue" },
-                              { hex: "#ffffff", label: "White" },
-                              { hex: "#000000", label: "Black" },
-                            ].map((swatch) => (
-                              <button
-                                key={swatch.hex}
-                                type="button"
-                                onClick={() => {
-                                  setInkColor(swatch.hex);
-                                  setShowColorPicker(false);
-                                }}
-                                aria-label={`Color ${swatch.label}`}
-                                title={swatch.label}
-                                style={{ backgroundColor: swatch.hex }}
-                                className={`h-5 w-5 rounded-full transition cursor-pointer ${
-                                  inkColor === swatch.hex
-                                    ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
-                                    : "ring-1 ring-white/30 hover:scale-110"
-                                }`}
-                              />
-                            ))}
-                          </motion.div>
-                        )}
-                      </div>
-                    )}
-                    {(lines.length > 0 || texts.length > 0) && (
-                      <button
-                        type="button"
-                        onClick={handleUndo}
-                        aria-label="Undo"
-                        title="Undo"
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                      >
-                        <Undo2 className="h-4 w-4" />
-                      </button>
-                    )}
                   </div>
 
                   {/* Floating live transcript & bottom-center Mic + Send buttons */}
@@ -1412,6 +1362,33 @@ export function ClientFeedClient() {
                               )}
                             </div>
                           )}
+                        </div>
+                      )}
+                      {/* Horizontal color palette above Record + Send when Draw or Text is active */}
+                      {(activeTool === "draw" || activeTool === "text") && (
+                        <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+                          {[
+                            { hex: "#f59e0b", label: "Yellow" },
+                            { hex: "#ef4444", label: "Red" },
+                            { hex: "#10b981", label: "Green" },
+                            { hex: "#3b82f6", label: "Blue" },
+                            { hex: "#ffffff", label: "White" },
+                            { hex: "#000000", label: "Black" },
+                          ].map((swatch) => (
+                            <button
+                              key={swatch.hex}
+                              type="button"
+                              onClick={() => setInkColor(swatch.hex)}
+                              aria-label={`Color ${swatch.label}`}
+                              title={swatch.label}
+                              style={{ backgroundColor: swatch.hex }}
+                              className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                                inkColor === swatch.hex
+                                  ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                                  : "ring-1 ring-white/30 hover:scale-110"
+                              }`}
+                            />
+                          ))}
                         </div>
                       )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}

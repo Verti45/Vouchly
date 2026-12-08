@@ -259,6 +259,16 @@ export function ImageAnnotatorModal({
         >
           <button
             type="button"
+            onClick={handleUndo}
+            disabled={lines.length === 0 && texts.length === 0}
+            aria-label="Undo"
+            title="Undo"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTool("draw")}
             aria-label="Draw tool"
             title="Draw"
@@ -309,64 +319,6 @@ export function ImageAnnotatorModal({
           >
             <MessageSquareText className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={lines.length === 0 && texts.length === 0}
-            aria-label="Undo"
-            title="Undo"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-35"
-          >
-            <Undo2 className="h-4 w-4" />
-          </button>
-
-          {/* Messenger-style collapsible Pen & Text color picker */}
-          {(activeTool === "draw" || activeTool === "text") && (
-            <div className="relative mt-1 flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => setShowColorPicker((v) => !v)}
-                aria-label="Choose color"
-                title="Color"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
-              >
-                <span
-                  style={{ backgroundColor: selectedColor }}
-                  className="h-5 w-5 rounded-full ring-2 ring-white"
-                />
-              </button>
-              {showColorPicker && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.85, y: -6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                  className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
-                >
-                  {COLOR_SWATCHES.map((swatch) => {
-                    const isSelected = selectedColor === swatch.hex;
-                    return (
-                      <button
-                        key={swatch.hex}
-                        type="button"
-                        onClick={() => {
-                          setSelectedColor(swatch.hex);
-                          setShowColorPicker(false);
-                        }}
-                        aria-label={`Color ${swatch.label}`}
-                        title={swatch.label}
-                        style={{ backgroundColor: swatch.hex }}
-                        className={`h-5 w-5 rounded-full transition cursor-pointer ${
-                          isSelected
-                            ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
-                            : "ring-1 ring-white/30 hover:scale-110"
-                        }`}
-                      />
-                    );
-                  })}
-                </motion.div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Bottom-center floating Mic + Send buttons */}
@@ -398,6 +350,28 @@ export function ImageAnnotatorModal({
             <p className="rounded-full bg-black/75 px-3 py-1 text-center text-[11px] text-red-400 backdrop-blur-md">
               {voice.error}
             </p>
+          )}
+          {(activeTool === "draw" || activeTool === "text") && (
+            <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+              {COLOR_SWATCHES.map((swatch) => {
+                const isSelected = selectedColor === swatch.hex;
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    onClick={() => setSelectedColor(swatch.hex)}
+                    aria-label={`Color ${swatch.label}`}
+                    title={swatch.label}
+                    style={{ backgroundColor: swatch.hex }}
+                    className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                      isSelected
+                        ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                        : "ring-1 ring-white/30 hover:scale-110"
+                    }`}
+                  />
+                );
+              })}
+            </div>
           )}
           <div className="flex items-center gap-3">
             <button
