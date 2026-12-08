@@ -428,7 +428,7 @@ export function ApprovedCalendar({
     });
   }, [viewMonth, todayKey, byDate]);
 
-  // Posts in the currently viewed month, ordered chronologically
+  // All posts in the currently viewed month (for summary counts)
   const monthPosts = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
@@ -442,6 +442,23 @@ export function ApprovedCalendar({
     }
     return list;
   }, [viewMonth, sortedDates, byDate]);
+
+  // Only pending/resubmitted posts appear in the active Cards review queue
+  const pendingMonthPosts = useMemo(
+    () =>
+      monthPosts.filter(
+        (p) => p.post.status === "pending" || p.post.status === "resubmitted"
+      ),
+    [monthPosts]
+  );
+
+  // When the first pending card changes (e.g. after approve/feedback), smoothly jump the day strip to the new first card
+  const firstPendingDateKey = pendingMonthPosts[0]?.dateKey ?? null;
+  useEffect(() => {
+    if (viewMode === "cards" && firstPendingDateKey) {
+      setActiveDateKey(firstPendingDateKey);
+    }
+  }, [firstPendingDateKey, viewMode]);
 
   const pendingCount = useMemo(
     () => monthPosts.filter((p) => p.post.status !== "approved").length,
@@ -734,7 +751,7 @@ export function ApprovedCalendar({
             onScroll={handleVerticalScroll}
             className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto scroll-smooth px-4 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {monthPosts.length === 0 ? (
+            {pendingMonthPosts.length === 0 ? (
               <div
                 className={`my-auto flex flex-col items-center justify-center rounded-[26px] border border-dashed p-10 text-center ${
                   isLight
@@ -748,37 +765,42 @@ export function ApprovedCalendar({
                     isLight ? "text-neutral-900" : "text-white"
                   }`}
                 >
-                  No posts in {shortMonthName}
+                  All caught up for {shortMonthName}
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
-                  Switch months above to view scheduled content.
+                  Switch to Month view to see approved posts.
                 </p>
               </div>
             ) : (
-              monthPosts.map(({ post, dateKey }) => (
-                <div
-                  key={post.id}
-                  ref={(el) => {
-                    if (el) {
-                      if (!cardRefs.current.has(dateKey)) {
+              <AnimatePresence mode="popLayout">
+                {pendingMonthPosts.map(({ post, dateKey }) => (
+                  <motion.div
+                    key={post.id}
+                    layout
+                    initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.92, y: -12 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    ref={(el) => {
+                      if (el) {
                         cardRefs.current.set(dateKey, el);
+                      } else {
+                        cardRefs.current.delete(dateKey);
                       }
-                    } else {
-                      cardRefs.current.delete(dateKey);
-                    }
-                  }}
-                >
-                  <SwipeableCalendarCard
-                    post={post}
-                    dateKey={dateKey}
-                    todayKey={todayKey}
-                    isLight={isLight}
-                    onSelect={onSelectPost}
-                    onApprove={onApprovePost}
-                    onDisapprove={onDisapprovePost}
-                  />
-                </div>
-              ))
+                    }}
+                  >
+                    <SwipeableCalendarCard
+                      post={post}
+                      dateKey={dateKey}
+                      todayKey={todayKey}
+                      isLight={isLight}
+                      onSelect={onSelectPost}
+                      onApprove={onApprovePost}
+                      onDisapprove={onDisapprovePost}
+                    />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
             )}
           </div>
         </>
