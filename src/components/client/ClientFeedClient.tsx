@@ -1769,7 +1769,10 @@ export function ClientFeedClient() {
               approveItem(post as DemoFeedItem);
             }}
             onDisapprovePost={(post) => {
-              setAnnotateItem(post as DemoFeedItem);
+              clearInlineDraft();
+              setFocusedItemId(post.id);
+              setActiveTab("feed");
+              setActiveTool("draw");
             }}
           />
         ))}
