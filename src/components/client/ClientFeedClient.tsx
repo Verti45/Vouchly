@@ -886,10 +886,12 @@ export function ClientFeedClient() {
                 </div>
                 <motion.article
                 key={currentItem.id}
-                style={{ x: dragX, rotate: cardRotate }}
+                style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
                 drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
+                dragDirectionLock
                 dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.45}
+                dragElastic={0.55}
+                dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
                 className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${
@@ -1309,18 +1311,30 @@ export function ClientFeedClient() {
                             <p className="text-rose-400">{voice.error}</p>
                           ) : (
                             <div className="flex flex-col items-center gap-2">
-                              <p className="flex items-center justify-center gap-2 font-medium tabular-nums">
-                                <span
-                                  className={`inline-block h-2 w-2 rounded-full ${
-                                    voice.isListening
-                                      ? "animate-pulse bg-red-500"
-                                      : "bg-amber-400"
-                                  }`}
-                                />
-                                {voice.isListening
-                                  ? `Recording · ${voice.formattedDuration}`
-                                  : `Paused · ${voice.formattedDuration}`}
-                              </p>
+                              <div className="flex w-full items-center justify-between gap-2">
+                                <p className="flex items-center gap-2 font-medium tabular-nums">
+                                  <span
+                                    className={`inline-block h-2 w-2 rounded-full ${
+                                      voice.isListening
+                                        ? "animate-pulse bg-red-500"
+                                        : "bg-amber-400"
+                                    }`}
+                                  />
+                                  {voice.isListening
+                                    ? `Recording · ${voice.formattedDuration}`
+                                    : `Paused · ${voice.formattedDuration}`}
+                                </p>
+                                {!voice.isListening && (
+                                  <button
+                                    type="button"
+                                    onClick={voice.reset}
+                                    aria-label="Discard recording"
+                                    className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 transition hover:bg-white/20 hover:text-white cursor-pointer"
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                              </div>
                               {!voice.isListening && voice.audioUrl && (
                                 <audio
                                   src={voice.audioUrl}

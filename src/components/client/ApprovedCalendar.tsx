@@ -232,10 +232,11 @@ function SwipeableCalendarCard({
         drag="x"
         dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.45}
-        style={{ x, rotate }}
+        dragElastic={0.55}
+        dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
+        style={{ x, rotate, willChange: "transform" }}
         whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.975 }}
+        whileTap={{ scale: 0.98 }}
         animate={
           swipeFlash === "approve"
             ? { scale: 1.02 }
@@ -243,7 +244,7 @@ function SwipeableCalendarCard({
               ? { scale: 0.97 }
               : { scale: 1 }
         }
-        transition={{ type: "spring", stiffness: 420, damping: 28 }}
+        transition={{ type: "spring", stiffness: 450, damping: 32, mass: 0.8 }}
         onDragStart={() => {
           didDrag.current = true;
         }}
