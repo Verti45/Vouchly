@@ -72,6 +72,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
       user_id: user.id,
       comment: data.comment,
       annotation_data: data.annotation_data ?? null,
+      voice_note_path: data.voice_note_path ?? null,
+      voice_note_duration_sec: data.voice_note_duration_sec ?? null,
     })
     .select("*")
     .single();

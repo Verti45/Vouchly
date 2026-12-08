@@ -355,10 +355,28 @@ export function ImageAnnotatorModal({
         </div>
 
         {/* Bottom-center floating Mic + Send buttons */}
-        <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
-          {!showCommentInput && comment.trim() && (
-            <div className="max-w-[280px] rounded-full bg-black/75 px-3.5 py-1.5 text-center text-xs text-zinc-100 ring-1 ring-white/15 backdrop-blur-md">
-              {comment}
+        <div className="absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+          {(voice.isListening || voice.isPaused || voice.audioUrl) && (
+            <div className="w-[260px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white ring-1 ring-white/15 backdrop-blur-md">
+              <p className="flex items-center justify-center gap-2 font-medium tabular-nums">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    voice.isListening
+                      ? "animate-pulse bg-red-500"
+                      : "bg-amber-400"
+                  }`}
+                />
+                {voice.isListening
+                  ? `Recording · ${voice.formattedDuration}`
+                  : `Paused · ${voice.formattedDuration}`}
+              </p>
+              {!voice.isListening && voice.audioUrl && (
+                <audio
+                  src={voice.audioUrl}
+                  controls
+                  className="mt-2 h-8 w-full"
+                />
+              )}
             </div>
           )}
           {voice.error && (

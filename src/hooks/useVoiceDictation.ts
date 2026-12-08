@@ -2,142 +2,218 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 
-interface SpeechRecognitionEventLike {
-  resultIndex: number;
-  results: {
-    length: number;
-    [index: number]: {
-      isFinal: boolean;
-      0: { transcript: string };
-    };
-  };
-}
-
-interface SpeechRecognitionLike {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
 export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
-  const [isListening, setIsListening] = useState(false);
-  const [transcript, setTranscript] = useState("");
-  const [interim, setInterim] = useState("");
+  const [isListening, setIsListening] = useState(false); // actively recording
+  const [isPaused, setIsPaused] = useState(false);
+  const [durationSec, setDurationSec] = useState(0);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalRef = useRef("");
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const durationRef = useRef(0);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const startTimer = useCallback(() => {
+    clearTimer();
+    timerRef.current = setInterval(() => {
+      durationRef.current += 1;
+      setDurationSec(durationRef.current);
+    }, 1000);
+  }, [clearTimer]);
+
+  const stopTracks = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
+  const finalizeBlob = useCallback(() => {
+    if (chunksRef.current.length === 0) return;
+    const mimeType = mediaRecorderRef.current?.mimeType || "audio/webm";
+    const blob = new Blob(chunksRef.current, { type: mimeType });
+    setAudioBlob(blob);
+    setAudioUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(blob);
+    });
+    const label = `Voice note (${formatDuration(durationRef.current)})`;
+    onTranscriptChange?.(label);
+  }, [onTranscriptChange]);
 
   const stop = useCallback(() => {
-    recognitionRef.current?.stop();
-    recognitionRef.current = null;
+    clearTimer();
+    const rec = mediaRecorderRef.current;
+    if (rec && rec.state !== "inactive") {
+      try {
+        rec.stop();
+      } catch {
+        // ignore
+      }
+    }
+    mediaRecorderRef.current = null;
+    stopTracks();
     setIsListening(false);
-    setInterim("");
-  }, []);
+    setIsPaused(false);
+  }, [clearTimer, stopTracks]);
 
   const reset = useCallback(() => {
     stop();
-    finalRef.current = "";
-    setTranscript("");
-    setInterim("");
+    chunksRef.current = [];
+    durationRef.current = 0;
+    setDurationSec(0);
+    setAudioBlob(null);
+    setAudioUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     setError(null);
   }, [stop]);
 
-  const toggle = useCallback(() => {
-    if (isListening) {
-      stop();
+  const toggle = useCallback(async () => {
+    const rec = mediaRecorderRef.current;
+
+    // 1. Currently recording -> Pause
+    if (rec && rec.state === "recording") {
+      try {
+        rec.pause();
+        clearTimer();
+        setIsListening(false);
+        setIsPaused(true);
+        // Request data so paused preview is immediately playable
+        rec.requestData();
+      } catch {
+        stop();
+      }
       return;
     }
 
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setError("Voice dictation is not supported in this browser.");
+    // 2. Currently paused -> Resume
+    if (rec && rec.state === "paused") {
+      try {
+        rec.resume();
+        startTimer();
+        setIsListening(true);
+        setIsPaused(false);
+      } catch {
+        stop();
+      }
+      return;
+    }
+
+    // 3. Start a fresh voice recording
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setError("Voice recording is not supported in this browser.");
       return;
     }
 
     setError(null);
-    const recognition = new Ctor();
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-
-    recognition.onresult = (event) => {
-      let interimChunk = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        const text = result[0]?.transcript ?? "";
-        if (result.isFinal) {
-          finalRef.current = `${finalRef.current} ${text}`.trim();
-          setTranscript(finalRef.current);
-          onTranscriptChange?.(finalRef.current);
-        } else {
-          interimChunk += text;
-        }
-      }
-      setInterim(interimChunk.trim());
-    };
-
-    recognition.onerror = (event) => {
-      if (event.error === "network") {
-        setError(
-          "Voice dictation is blocked in this browser (Brave blocks Google Speech API). Use Chrome, Edge, or Safari."
-        );
-      } else if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setError("Microphone permission denied. Allow mic access in browser settings.");
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
-        setError(`Mic error: ${event.error}`);
-      }
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      setInterim("");
-    };
-
     try {
-      recognition.start();
-      recognitionRef.current = recognition;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      durationRef.current = 0;
+      setDurationSec(0);
+      setAudioBlob(null);
+      setAudioUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+
+      const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
+          if (recorder.state === "paused") {
+            finalizeBlob();
+          }
+        }
+      };
+
+      recorder.onstop = () => {
+        finalizeBlob();
+        stopTracks();
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start(500);
+      startTimer();
       setIsListening(true);
-    } catch {
-      setError("Unable to start microphone.");
+      setIsPaused(false);
+    } catch (err) {
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        setError("Microphone permission denied. Allow mic access in browser settings.");
+      } else if (name === "NotFoundError") {
+        setError("No microphone found on this device.");
+      } else {
+        setError("Unable to start voice recording.");
+      }
       setIsListening(false);
+      setIsPaused(false);
     }
-  }, [isListening, onTranscriptChange, stop]);
+  }, [clearTimer, finalizeBlob, startTimer, stop, stopTracks]);
 
   useEffect(() => {
     return () => {
-      recognitionRef.current?.stop();
+      clearTimer();
+      const rec = mediaRecorderRef.current;
+      if (rec && rec.state !== "inactive") {
+        try {
+          rec.stop();
+        } catch {
+          // ignore
+        }
+      }
+      stopTracks();
     };
-  }, []);
+  }, [clearTimer, stopTracks]);
+
+  const formattedDuration = formatDuration(durationSec);
+  const fullText =
+    isListening || isPaused || audioUrl
+      ? `Voice note (${formattedDuration})`
+      : "";
 
   return {
     isListening,
-    transcript,
-    interim,
-    fullText: [transcript, interim].filter(Boolean).join(" ").trim(),
+    isPaused,
+    durationSec,
+    formattedDuration,
+    audioUrl,
+    audioBlob,
+    transcript: fullText,
+    interim: "",
+    fullText,
     error,
     toggle,
     stop,
     reset,
-    setTranscript: (value: string) => {
-      finalRef.current = value;
-      setTranscript(value);
-    },
   };
 }

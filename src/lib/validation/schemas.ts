@@ -60,12 +60,20 @@ export const submitApprovalSchema = z.object({
   decision: z.enum(["approved", "changes_requested"]),
   comment: z.string().trim().min(1).max(2000).optional(),
   annotation_data: annotationDataSchema.nullable().optional(),
+  voice_note_path: z.string().trim().min(1).max(500).nullable().optional(),
+  voice_note_duration_sec: z.number().int().min(0).max(600).nullable().optional(),
+});
+
+export const undoApprovalSchema = z.object({
+  previous_status: z.enum(["pending", "resubmitted"]).default("pending"),
 });
 
 export const createFeedbackSchema = z.object({
   version_id: uuidSchema,
-  comment: z.string().trim().min(1).max(2000),
+  comment: z.string().trim().max(2000).default(""),
   annotation_data: annotationDataSchema.nullable().optional(),
+  voice_note_path: z.string().trim().min(1).max(500).nullable().optional(),
+  voice_note_duration_sec: z.number().int().min(0).max(600).nullable().optional(),
 });
 
 export const createUploadUrlSchema = z.object({

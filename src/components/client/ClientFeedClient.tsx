@@ -558,15 +558,23 @@ export function ClientFeedClient() {
     if (!undoToast) return;
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     const restoredId = undoToast.itemId;
+    const prevStatus = undoToast.previousStatus;
     setItems((prev) => {
       const next = prev.map((item) =>
-        item.id === restoredId
-          ? { ...item, status: undoToast.previousStatus }
-          : item
+        item.id === restoredId ? { ...item, status: prevStatus } : item
       );
       writeSharedContent(next);
       return next;
     });
+    if (UUID_RE.test(restoredId)) {
+      const revertTo =
+        prevStatus === "resubmitted" ? "resubmitted" : "pending";
+      fetch(`/api/content/${restoredId}/approvals`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ previous_status: revertTo }),
+      }).catch(() => {});
+    }
     setFocusedItemId(restoredId);
     setUndoToast(null);
   }
@@ -1293,19 +1301,34 @@ export function ClientFeedClient() {
                   {/* Floating live transcript & bottom-center Mic + Send buttons */}
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute right-3 bottom-4 left-3 z-20 flex flex-col items-center gap-2"
+                    className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
                   >
-                      {(voice.isListening || voice.fullText || voice.error) && (
-                        <div className="w-full rounded-2xl bg-black/75 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
+                      {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                        <div className="w-full max-w-[300px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
                           {voice.error ? (
                             <p className="text-rose-400">{voice.error}</p>
                           ) : (
-                            <p>
-                              {voice.isListening && (
-                                <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-rose-500 align-middle" />
+                            <div className="flex flex-col items-center gap-2">
+                              <p className="flex items-center justify-center gap-2 font-medium tabular-nums">
+                                <span
+                                  className={`inline-block h-2 w-2 rounded-full ${
+                                    voice.isListening
+                                      ? "animate-pulse bg-red-500"
+                                      : "bg-amber-400"
+                                  }`}
+                                />
+                                {voice.isListening
+                                  ? `Recording · ${voice.formattedDuration}`
+                                  : `Paused · ${voice.formattedDuration}`}
+                              </p>
+                              {!voice.isListening && voice.audioUrl && (
+                                <audio
+                                  src={voice.audioUrl}
+                                  controls
+                                  className="h-8 w-full"
+                                />
                               )}
-                              {voice.fullText || "Listening..."}
-                            </p>
+                            </div>
                           )}
                         </div>
                       )}
