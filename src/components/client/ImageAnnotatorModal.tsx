@@ -31,6 +31,8 @@ export type { AnnotationLine, AnnotationText };
 interface ImageAnnotatorModalProps {
   open: boolean;
   title: string;
+  caption?: string;
+  brandName?: string;
   mediaUrl?: string;
   mediaType?: "image" | "video";
   posterUrl?: string;
@@ -51,6 +53,8 @@ interface ImageAnnotatorModalProps {
 export function ImageAnnotatorModal({
   open,
   title,
+  caption,
+  brandName,
   mediaUrl,
   mediaType = "image",
   posterUrl,
@@ -249,6 +253,14 @@ export function ImageAnnotatorModal({
           texts={texts}
           onLinesChange={setLines}
           onTextsChange={setTexts}
+          currentVideoTime={mediaType === "video" ? currentTime : undefined}
+          onDrawStart={() => {
+            const v = videoRef.current;
+            if (v && !v.paused) {
+              v.pause();
+              setIsPlaying(false);
+            }
+          }}
         />
 
         {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}
@@ -257,6 +269,16 @@ export function ImageAnnotatorModal({
             activeTool ? "opacity-100" : "opacity-40 hover:opacity-80"
           }`}
         >
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={lines.length === 0 && texts.length === 0}
+            aria-label="Undo"
+            title="Undo"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-35 cursor-pointer"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={() => setActiveTool("draw")}
@@ -309,64 +331,6 @@ export function ImageAnnotatorModal({
           >
             <MessageSquareText className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={lines.length === 0 && texts.length === 0}
-            aria-label="Undo"
-            title="Undo"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/80 disabled:opacity-35"
-          >
-            <Undo2 className="h-4 w-4" />
-          </button>
-
-          {/* Messenger-style collapsible Pen & Text color picker */}
-          {(activeTool === "draw" || activeTool === "text") && (
-            <div className="relative mt-1 flex flex-col items-center">
-              <button
-                type="button"
-                onClick={() => setShowColorPicker((v) => !v)}
-                aria-label="Choose color"
-                title="Color"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/60 backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
-              >
-                <span
-                  style={{ backgroundColor: selectedColor }}
-                  className="h-5 w-5 rounded-full ring-2 ring-white"
-                />
-              </button>
-              {showColorPicker && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.85, y: -6 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                  className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
-                >
-                  {COLOR_SWATCHES.map((swatch) => {
-                    const isSelected = selectedColor === swatch.hex;
-                    return (
-                      <button
-                        key={swatch.hex}
-                        type="button"
-                        onClick={() => {
-                          setSelectedColor(swatch.hex);
-                          setShowColorPicker(false);
-                        }}
-                        aria-label={`Color ${swatch.label}`}
-                        title={swatch.label}
-                        style={{ backgroundColor: swatch.hex }}
-                        className={`h-5 w-5 rounded-full transition cursor-pointer ${
-                          isSelected
-                            ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
-                            : "ring-1 ring-white/30 hover:scale-110"
-                        }`}
-                      />
-                    );
-                  })}
-                </motion.div>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Bottom-center floating Mic + Send buttons */}
@@ -398,6 +362,102 @@ export function ImageAnnotatorModal({
             <p className="rounded-full bg-black/75 px-3 py-1 text-center text-[11px] text-red-400 backdrop-blur-md">
               {voice.error}
             </p>
+          )}
+          {/* Floating video timeline & transport controls */}
+          {mediaUrl && mediaType === "video" && (
+            <div className="mb-1 w-[310px] rounded-2xl bg-black/75 px-3.5 py-2.5 text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+              <div className="flex items-center gap-2">
+                <span className="w-8 text-right font-mono text-[10px] text-zinc-300">
+                  {formatTime(currentTime)}
+                </span>
+                <input
+                  id="video-timeline-scrubber"
+                  name="video-timeline-scrubber"
+                  type="range"
+                  min={0}
+                  max={duration || 1}
+                  step={0.05}
+                  value={currentTime}
+                  onChange={handleScrub}
+                  aria-label="Seek video timeline"
+                  className="h-1 flex-1 cursor-pointer accent-amber-400"
+                />
+                <span className="w-8 font-mono text-[10px] text-zinc-400">
+                  {formatTime(duration)}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setIsMuted((m) => !m)}
+                  aria-label={isMuted ? "Unmute video" : "Mute video"}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-zinc-200 transition hover:bg-white/20 cursor-pointer"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => seekBy(-2)}
+                    aria-label="Rewind 2 seconds"
+                    title="Rewind 2s"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-zinc-200 transition hover:bg-white/20 cursor-pointer"
+                  >
+                    <Rewind className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePlay}
+                    aria-label={isPlaying ? "Pause video" : "Play video"}
+                    title={isPlaying ? "Pause" : "Play"}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow transition hover:bg-amber-300 cursor-pointer"
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-3.5 w-3.5 fill-current" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => seekBy(2)}
+                    aria-label="Forward 2 seconds"
+                    title="Forward 2s"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-zinc-200 transition hover:bg-white/20 cursor-pointer"
+                  >
+                    <FastForward className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="w-7" />
+              </div>
+            </div>
+          )}
+
+          {(activeTool === "draw" || activeTool === "text") && (
+            <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+              {COLOR_SWATCHES.map((swatch) => {
+                const isSelected = selectedColor === swatch.hex;
+                return (
+                  <button
+                    key={swatch.hex}
+                    type="button"
+                    onClick={() => setSelectedColor(swatch.hex)}
+                    aria-label={`Color ${swatch.label}`}
+                    title={swatch.label}
+                    style={{ backgroundColor: swatch.hex }}
+                    className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                      isSelected
+                        ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                        : "ring-1 ring-white/30 hover:scale-110"
+                    }`}
+                  />
+                );
+              })}
+            </div>
           )}
           <div className="flex items-center gap-3">
             <button
@@ -431,79 +491,23 @@ export function ImageAnnotatorModal({
         </div>
       </div>
 
-      {/* Video timeline scrubber & rewind/pause/forward controls (videos only — hidden for photos/blogs) */}
-      {mediaUrl && mediaType === "video" && (
-        <div className="mx-auto w-full max-w-xl shrink-0 border-t border-zinc-800/80 bg-zinc-950 px-4 pt-2.5 pb-1">
+      {/* Caption bar at bottom (matches Feed view) */}
+      {(brandName || caption) && (
+        <div className="mx-auto w-full max-w-md shrink-0 border-t border-black/[0.06] bg-white px-4 py-3 text-left">
           <div className="flex items-center gap-2.5">
-            <span className="w-10 text-right font-mono text-[11px] text-zinc-300">
-              {formatTime(currentTime)}
-            </span>
-            <input
-              id="video-timeline-scrubber"
-              name="video-timeline-scrubber"
-              type="range"
-              min={0}
-              max={duration || 1}
-              step={0.05}
-              value={currentTime}
-              onChange={handleScrub}
-              aria-label="Seek video timeline"
-              className="h-1.5 flex-1 cursor-pointer accent-amber-400"
-            />
-            <span className="w-10 font-mono text-[11px] text-zinc-500">
-              {formatTime(duration)}
-            </span>
-          </div>
-
-          <div className="mt-2 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setIsMuted((m) => !m)}
-              aria-label={isMuted ? "Unmute video" : "Mute video"}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 transition hover:bg-zinc-800 hover:text-white"
-            >
-              {isMuted ? (
-                <VolumeX className="h-4 w-4" />
-              ) : (
-                <Volume2 className="h-4 w-4" />
-              )}
-            </button>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => seekBy(-2)}
-                aria-label="Rewind 2 seconds"
-                title="Rewind 2s"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800"
-              >
-                <Rewind className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={togglePlay}
-                aria-label={isPlaying ? "Pause video" : "Play video"}
-                title={isPlaying ? "Pause" : "Play"}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow transition hover:bg-amber-300"
-              >
-                {isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
-                ) : (
-                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => seekBy(2)}
-                aria-label="Forward 2 seconds"
-                title="Forward 2s"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800"
-              >
-                <FastForward className="h-4 w-4" />
-              </button>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
+              {(brandName ?? "GL").slice(0, 2).toUpperCase()}
             </div>
-
-            <div className="w-8" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold leading-tight text-neutral-950">
+                {brandName ?? "glowlab.ph"}
+              </p>
+              {caption && (
+                <p className="mt-0.5 line-clamp-2 text-xs text-neutral-600">
+                  {caption}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}

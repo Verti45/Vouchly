@@ -636,6 +636,7 @@ export function AgencyDashboardClient() {
             stroke?: string;
             strokeWidth?: number;
             label?: string;
+            timestamp?: number;
           }>;
         } | null;
       }>;
@@ -648,6 +649,7 @@ export function AgencyDashboardClient() {
             points: s.points ?? [],
             color: s.stroke ?? "#f59e0b",
             strokeWidth: s.strokeWidth ?? 3.5,
+            timestamp: s.timestamp,
           }));
         const texts = shapes
           .filter((s) => s.type === "pin" && typeof s.label === "string")
@@ -657,6 +659,7 @@ export function AgencyDashboardClient() {
             y: s.y ?? 0,
             text: s.label ?? "",
             color: s.stroke ?? "#f59e0b",
+            timestamp: s.timestamp,
           }));
         return {
           id: row.id,

@@ -31,6 +31,8 @@ import {
   MoreHorizontal,
   Play,
   Pause,
+  Rewind,
+  FastForward,
   Menu,
   ArrowLeft,
   Image as ImageIcon,
@@ -294,6 +296,7 @@ export function ClientFeedClient() {
   const [annotateItem, setAnnotateItem] = useState<DemoFeedItem | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const [videoTime, setVideoTime] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showColorPicker, setShowColorPicker] = useState(false);
@@ -819,6 +822,7 @@ export function ClientFeedClient() {
                       points: l.points,
                       stroke: l.color,
                       strokeWidth: l.strokeWidth ?? 3.5,
+                      timestamp: l.timestamp,
                     })),
                     ...payload.texts.map((t) => ({
                       id: t.id,
@@ -827,6 +831,7 @@ export function ClientFeedClient() {
                       y: t.y,
                       stroke: t.color,
                       label: t.text,
+                      timestamp: t.timestamp,
                     })),
                   ],
                 }
@@ -856,8 +861,12 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
-        activeTab === "approved" || activeTab === "feed" ? "px-0" : "px-4"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${
+        activeTab === "feed"
+          ? "px-0 pb-0"
+          : activeTab === "approved"
+            ? "px-0 pb-4"
+            : "px-4 pb-4"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -999,63 +1008,11 @@ export function ClientFeedClient() {
                         loop
                         muted={isMuted}
                         playsInline
+                        onTimeUpdate={(e) =>
+                          setVideoTime(e.currentTarget.currentTime || 0)
+                        }
                         className="pointer-events-none h-full w-full bg-black object-contain"
                       />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 pt-12 text-left">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
-                            v{currentItem.version_number}
-                          </span>
-                          <span className="text-[10px] font-medium uppercase tracking-widest text-zinc-300">
-                            {currentItem.platform === "tiktok"
-                              ? "TikTok Reel"
-                              : "YouTube Short"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-semibold text-white drop-shadow">
-                          {currentItem.title}
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-zinc-300/90">
-                          {activeTool === "draw"
-                            ? "Doodle mode · Speak into the mic while drawing"
-                            : activeTool === "text"
-                            ? "Text mode · Tap anywhere to place a note"
-                            : activeTool === "eraser"
-                            ? "Eraser · Drag over doodles or tap text"
-                            : "Swipe right to approve · Swipe left for changes"}
-                        </p>
-                      </div>
-                      <div
-                        onPointerDown={(e) => e.stopPropagation()}
-                        className="absolute top-3 left-3 z-20 flex items-center gap-2"
-                      >
-                        <button
-                          type="button"
-                          onClick={toggleVideoPlayback}
-                          aria-label={isPaused ? "Play video" : "Pause video"}
-                          title={isPaused ? "Play" : "Pause to annotate frame"}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                        >
-                          {isPaused ? (
-                            <Play className="h-4 w-4 fill-current" />
-                          ) : (
-                            <Pause className="h-4 w-4" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsMuted((m) => !m)}
-                          aria-label={isMuted ? "Unmute video" : "Mute video"}
-                          title={isMuted ? "Unmute" : "Mute"}
-                          className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                        >
-                          {isMuted ? (
-                            <VolumeX className="h-4 w-4" />
-                          ) : (
-                            <Volume2 className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
                     </>
                   ) : currentItem.platform === "blog" ? (
                     /* 2. Authentic Blog Article preview */
@@ -1241,6 +1198,16 @@ export function ClientFeedClient() {
                     onLinesChange={setLines}
                     onTextsChange={setTexts}
                     onTextDragStateChange={setIsDraggingText}
+                    currentVideoTime={
+                      currentItem.media_type === "video" ? videoTime : undefined
+                    }
+                    onDrawStart={() => {
+                      const v = videoRef.current;
+                      if (v && !v.paused) {
+                        v.pause();
+                        setIsPaused(true);
+                      }
+                    }}
                   />
 
                   {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
@@ -1253,6 +1220,17 @@ export function ClientFeedClient() {
                         : "opacity-40 hover:opacity-80"
                     }`}
                   >
+                    {(lines.length > 0 || texts.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={handleUndo}
+                        aria-label="Undo"
+                        title="Undo"
+                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+                      >
+                        <Undo2 className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleTool("draw")}
@@ -1305,67 +1283,6 @@ export function ClientFeedClient() {
                     >
                       <MessageSquareText className="h-4 w-4" />
                     </button>
-                    {(activeTool === "draw" || activeTool === "text") && (
-                      <div className="relative mt-1 flex flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => setShowColorPicker((v) => !v)}
-                          aria-label="Choose color"
-                          title="Color"
-                          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
-                        >
-                          <span
-                            style={{ backgroundColor: inkColor }}
-                            className="h-5 w-5 rounded-full ring-2 ring-white"
-                          />
-                        </button>
-                        {showColorPicker && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.85, y: -6 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                            className="mt-2 flex flex-col items-center gap-2 rounded-full bg-black/75 px-2 py-2.5 shadow-xl ring-1 ring-white/15 backdrop-blur-md"
-                          >
-                            {[
-                              { hex: "#f59e0b", label: "Yellow" },
-                              { hex: "#ef4444", label: "Red" },
-                              { hex: "#10b981", label: "Green" },
-                              { hex: "#3b82f6", label: "Blue" },
-                              { hex: "#ffffff", label: "White" },
-                              { hex: "#000000", label: "Black" },
-                            ].map((swatch) => (
-                              <button
-                                key={swatch.hex}
-                                type="button"
-                                onClick={() => {
-                                  setInkColor(swatch.hex);
-                                  setShowColorPicker(false);
-                                }}
-                                aria-label={`Color ${swatch.label}`}
-                                title={swatch.label}
-                                style={{ backgroundColor: swatch.hex }}
-                                className={`h-5 w-5 rounded-full transition cursor-pointer ${
-                                  inkColor === swatch.hex
-                                    ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
-                                    : "ring-1 ring-white/30 hover:scale-110"
-                                }`}
-                              />
-                            ))}
-                          </motion.div>
-                        )}
-                      </div>
-                    )}
-                    {(lines.length > 0 || texts.length > 0) && (
-                      <button
-                        type="button"
-                        onClick={handleUndo}
-                        aria-label="Undo"
-                        title="Undo"
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75"
-                      >
-                        <Undo2 className="h-4 w-4" />
-                      </button>
-                    )}
                   </div>
 
                   {/* Floating live transcript & bottom-center Mic + Send buttons */}
@@ -1412,6 +1329,93 @@ export function ClientFeedClient() {
                               )}
                             </div>
                           )}
+                        </div>
+                      )}
+                      {/* Horizontal color palette above Record + Send when Draw or Text is active */}
+                      {(activeTool === "draw" || activeTool === "text") && (
+                        <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+                          {[
+                            { hex: "#f59e0b", label: "Yellow" },
+                            { hex: "#ef4444", label: "Red" },
+                            { hex: "#10b981", label: "Green" },
+                            { hex: "#3b82f6", label: "Blue" },
+                            { hex: "#ffffff", label: "White" },
+                            { hex: "#000000", label: "Black" },
+                          ].map((swatch) => (
+                            <button
+                              key={swatch.hex}
+                              type="button"
+                              onClick={() => setInkColor(swatch.hex)}
+                              aria-label={`Color ${swatch.label}`}
+                              title={swatch.label}
+                              style={{ backgroundColor: swatch.hex }}
+                              className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                                inkColor === swatch.hex
+                                  ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
+                                  : "ring-1 ring-white/30 hover:scale-110"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {/* Video transport pill above Record + Send for video posts */}
+                      {currentItem.media_type === "video" && currentItem.media_url && (
+                        <div className="mb-1 flex items-center gap-1.5 rounded-full bg-black/65 p-1 ring-1 ring-white/15 backdrop-blur-md">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = videoRef.current;
+                              if (v) v.currentTime = Math.max(0, v.currentTime - 5);
+                            }}
+                            aria-label="Rewind 5 seconds"
+                            title="Rewind 5s"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            <Rewind className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={toggleVideoPlayback}
+                            aria-label={isPaused ? "Play video" : "Pause video"}
+                            title={isPaused ? "Play" : "Pause"}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
+                          >
+                            {isPaused ? (
+                              <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                            ) : (
+                              <Pause className="h-4 w-4 fill-current" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const v = videoRef.current;
+                              if (v) {
+                                v.currentTime = Math.min(
+                                  v.duration || v.currentTime + 5,
+                                  v.currentTime + 5
+                                );
+                              }
+                            }}
+                            aria-label="Forward 5 seconds"
+                            title="Forward 5s"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            <FastForward className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsMuted((m) => !m)}
+                            aria-label={isMuted ? "Unmute video" : "Mute video"}
+                            title={isMuted ? "Unmute" : "Mute"}
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                          >
+                            {isMuted ? (
+                              <VolumeX className="h-4 w-4" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </button>
                         </div>
                       )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
@@ -1544,16 +1548,16 @@ export function ClientFeedClient() {
                         >
                           {currentItem.brand_name ?? "glowlab.ph"}
                         </p>
-                        <p
-                          className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
-                            isLight ? "text-neutral-500" : "text-neutral-400"
-                          }`}
-                        >
-                          <span aria-hidden="true">♪</span>
-                          <span>
-                            Original audio · {currentItem.brand_name ?? "glowlab.ph"}
-                          </span>
-                        </p>
+                        {currentItem.audio_label && (
+                          <p
+                            className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
+                              isLight ? "text-neutral-500" : "text-neutral-400"
+                            }`}
+                          >
+                            <span aria-hidden="true">♪</span>
+                            <span>{currentItem.audio_label}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -1563,13 +1567,6 @@ export function ClientFeedClient() {
                           isLight ? "text-neutral-700" : "text-neutral-200"
                         }`}
                       >
-                        <span
-                          className={`mr-1.5 font-semibold ${
-                            isLight ? "text-neutral-950" : "text-white"
-                          }`}
-                        >
-                          {currentItem.brand_name ?? currentItem.platform}
-                        </span>
                         {currentItem.caption}
                       </p>
                     )}
@@ -2181,6 +2178,8 @@ export function ClientFeedClient() {
       <ImageAnnotatorModal
         open={Boolean(annotateItem)}
         title={annotateItem?.title ?? ""}
+        caption={annotateItem?.caption ?? undefined}
+        brandName={annotateItem?.brand_name}
         mediaUrl={annotateItem?.media_url}
         mediaType={annotateItem?.media_type}
         posterUrl={annotateItem?.poster_url}

@@ -47,6 +47,7 @@ export const annotationShapeSchema = z.object({
   stroke: z.string().max(32).optional(),
   strokeWidth: z.number().positive().max(64).optional(),
   label: z.string().max(200).optional(),
+  timestamp: z.number().min(0).max(86400).optional(),
 });
 
 export const annotationDataSchema = z.object({
