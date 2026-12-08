@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -128,8 +128,86 @@ export function ApprovedCalendar({
     isDown: false,
     startX: 0,
     scrollLeft: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
     dragged: false,
   });
+  const scrollAnim = useRef<{
+    rafId: number | null;
+    target: number | null;
+    velocity: number;
+  }>({
+    rafId: null,
+    target: null,
+    velocity: 0,
+  });
+
+  function stopScrollAnim() {
+    if (scrollAnim.current.rafId !== null) {
+      cancelAnimationFrame(scrollAnim.current.rafId);
+      scrollAnim.current.rafId = null;
+    }
+    scrollAnim.current.target = null;
+    scrollAnim.current.velocity = 0;
+  }
+
+  function startWheelLerp() {
+    if (scrollAnim.current.rafId !== null) return;
+    const step = () => {
+      const el = carouselRef.current;
+      const target = scrollAnim.current.target;
+      if (!el || target === null) {
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const diff = target - el.scrollLeft;
+      if (Math.abs(diff) < 0.5) {
+        el.scrollLeft = target;
+        scrollAnim.current.target = null;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      el.scrollLeft += diff * 0.12;
+      scrollAnim.current.rafId = requestAnimationFrame(step);
+    };
+    scrollAnim.current.rafId = requestAnimationFrame(step);
+  }
+
+  function startDragMomentum(initialVelocity: number) {
+    stopScrollAnim();
+    scrollAnim.current.velocity = initialVelocity;
+    const step = () => {
+      const el = carouselRef.current;
+      if (!el) {
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const v = scrollAnim.current.velocity;
+      if (Math.abs(v) < 0.25) {
+        scrollAnim.current.velocity = 0;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      const next = Math.max(0, Math.min(maxScroll, el.scrollLeft - v));
+      el.scrollLeft = next;
+      if (next <= 0 || next >= maxScroll) {
+        scrollAnim.current.velocity = 0;
+        scrollAnim.current.rafId = null;
+        return;
+      }
+      scrollAnim.current.velocity = v * 0.94;
+      scrollAnim.current.rafId = requestAnimationFrame(step);
+    };
+    scrollAnim.current.rafId = requestAnimationFrame(step);
+  }
+
+  useEffect(() => {
+    return () => {
+      stopScrollAnim();
+    };
+  }, []);
 
   const filteredItems = useMemo(() => {
     if (platformFilter === "all") return items;
@@ -166,19 +244,22 @@ export function ApprovedCalendar({
   }, [sortedDates, todayKey]);
 
   const [selectedDateKey, setSelectedDateKey] = useState<string>(initialDateKey);
+  const [startFromFirst, setStartFromFirst] = useState<boolean>(false);
   const [viewMonth, setViewMonth] = useState<Date>(() => {
     const dt = parseDateKey(initialDateKey);
     return new Date(dt.getFullYear(), dt.getMonth(), 1);
   });
 
-  // Build horizontal swipeable day cards (all days in current month, starting with scheduled days or around today)
+  // Build horizontal swipeable day cards
   const dayCards = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const startDate = parseDateKey(initialDateKey);
     const startDay =
-      startDate.getFullYear() === year && startDate.getMonth() === month
+      !startFromFirst &&
+      startDate.getFullYear() === year &&
+      startDate.getMonth() === month
         ? Math.max(1, startDate.getDate() - 1)
         : 1;
 
@@ -193,7 +274,7 @@ export function ApprovedCalendar({
       });
     }
     return result;
-  }, [viewMonth, initialDateKey, todayKey]);
+  }, [viewMonth, initialDateKey, todayKey, startFromFirst]);
 
   const monthCells = useMemo(() => {
     const year = viewMonth.getFullYear();
@@ -220,14 +301,37 @@ export function ApprovedCalendar({
     year: "numeric",
   });
 
+  function jumpToFirstOfMonth(targetMonth: Date) {
+    stopScrollAnim();
+    setStartFromFirst(true);
+    setSelectedDateKey(toDateKey(targetMonth));
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (!startFromFirst) return;
+    stopScrollAnim();
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+  }, [viewMonth, startFromFirst]);
+
   function shiftMonth(delta: number) {
-    setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
+    const nextMonth = new Date(
+      viewMonth.getFullYear(),
+      viewMonth.getMonth() + delta,
+      1
+    );
+    setViewMonth(nextMonth);
+    jumpToFirstOfMonth(nextMonth);
   }
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
       {/* Top Month + Mode Switcher */}
-      <div className="flex shrink-0 items-center justify-between gap-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4">
         <div className="flex items-center gap-1.5">
           <button
             type="button"
@@ -241,13 +345,18 @@ export function ApprovedCalendar({
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span
-            className={`px-1 text-sm font-semibold tracking-tight ${
-              isLight ? "text-neutral-950" : "text-white"
+          <button
+            type="button"
+            onClick={() => jumpToFirstOfMonth(viewMonth)}
+            title="Jump to 1st of month"
+            className={`rounded-full px-2 py-1 text-sm font-semibold tracking-tight transition cursor-pointer ${
+              isLight
+                ? "text-neutral-950 hover:bg-black/[0.06]"
+                : "text-white hover:bg-white/[0.08]"
             }`}
           >
             {monthLabel}
-          </span>
+          </button>
           <button
             type="button"
             onClick={() => shiftMonth(1)}
@@ -308,37 +417,65 @@ export function ApprovedCalendar({
             onPointerDown={(e) => {
               const el = carouselRef.current;
               if (!el) return;
+              stopScrollAnim();
               dragState.current = {
                 isDown: true,
                 startX: e.clientX,
                 scrollLeft: el.scrollLeft,
+                lastX: e.clientX,
+                lastTime: performance.now(),
+                velocity: 0,
                 dragged: false,
               };
             }}
             onPointerMove={(e) => {
               const el = carouselRef.current;
               if (!el || !dragState.current.isDown) return;
+              const now = performance.now();
+              const dt = Math.max(1, now - dragState.current.lastTime);
               const dx = e.clientX - dragState.current.startX;
+              const stepDx = e.clientX - dragState.current.lastX;
               if (Math.abs(dx) > 5) {
                 dragState.current.dragged = true;
                 el.scrollLeft = dragState.current.scrollLeft - dx;
+                dragState.current.velocity = (stepDx / dt) * 16;
               }
+              dragState.current.lastX = e.clientX;
+              dragState.current.lastTime = now;
             }}
             onPointerUp={() => {
+              if (!dragState.current.isDown) return;
               dragState.current.isDown = false;
-            }}
-            onPointerLeave={() => {
-              dragState.current.isDown = false;
-            }}
-            onWheel={(e) => {
-              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-                e.currentTarget.scrollBy({
-                  left: e.deltaY * 1.4,
-                  behavior: "smooth",
-                });
+              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
+                startDragMomentum(dragState.current.velocity);
               }
             }}
-            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto scroll-smooth px-1 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            onPointerLeave={() => {
+              if (!dragState.current.isDown) return;
+              dragState.current.isDown = false;
+              if (dragState.current.dragged && Math.abs(dragState.current.velocity) > 0.5) {
+                startDragMomentum(dragState.current.velocity);
+              }
+            }}
+            onWheel={(e) => {
+              const el = carouselRef.current;
+              if (!el) return;
+              const delta =
+                Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+              if (delta === 0) return;
+              e.preventDefault();
+              const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+              const base =
+                scrollAnim.current.target !== null
+                  ? scrollAnim.current.target
+                  : el.scrollLeft;
+              scrollAnim.current.target = Math.max(
+                0,
+                Math.min(maxScroll, base + delta * 1.5)
+              );
+              startWheelLerp();
+            }}
+            className="my-auto flex shrink-0 cursor-grab touch-pan-x items-start gap-3 overflow-x-auto px-0 py-2 select-none active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
           {dayCards.map((day) => {
             const dayPosts = byDate.get(day.dateKey) ?? [];
@@ -499,7 +636,7 @@ export function ApprovedCalendar({
 
       {/* ── COMPACT MONTH GRID VIEW ── */}
       {viewMode === "month" && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col gap-3 overflow-y-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="rounded-[24px] bg-[#121212] p-4 ring-1 ring-white/[0.08]">
             <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
               {WEEKDAYS.map((d, i) => (

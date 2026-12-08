@@ -758,13 +758,23 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden px-4 pt-3 pb-4 transition-colors duration-200 ${
+      className={`relative mx-auto flex h-[100dvh] flex-col overflow-hidden pt-3 pb-4 transition-colors duration-200 ${
+        activeTab === "approved"
+          ? "w-full px-0"
+          : activeTab === "feed"
+            ? "max-w-md px-0"
+            : "max-w-md px-4"
+      } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
       {/* Top Bar: hidden on Cards landing page; Back button + Title on Feed/Profile (menu hidden for open testing) */}
       {activeTab !== "approved" && (
-        <header className="flex shrink-0 items-center justify-between pb-3">
+        <header
+          className={`flex shrink-0 items-center justify-between pb-3 ${
+            activeTab === "feed" ? "px-4" : ""
+          }`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -1048,13 +1058,17 @@ export function ClientFeedClient() {
                           {currentItem.brand_name ?? "glowlab.ph"}
                         </span>
                       </div>
-                      <div className="min-h-0 flex-1 overflow-hidden bg-neutral-100">
+                      <div
+                        className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
+                          isLight ? "bg-neutral-100" : "bg-black"
+                        }`}
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={currentItem.media_url}
                           alt={currentItem.title}
                           draggable={false}
-                          className="h-full w-full select-none object-cover"
+                          className="h-full w-full select-none object-contain"
                         />
                       </div>
                     </div>
@@ -1255,16 +1269,6 @@ export function ClientFeedClient() {
                         <span className="font-semibold uppercase tracking-wider text-white">
                           {currentItem.platform}
                         </span>
-                        <span>·</span>
-                        <span>v{currentItem.version_number}</span>
-                        {currentItem.planned_post_date && (
-                          <>
-                            <span>·</span>
-                            <span className="tabular-nums">
-                              {currentItem.planned_post_date}
-                            </span>
-                          </>
-                        )}
                       </div>
                       <h3 className="text-base font-bold leading-snug text-white">
                         {currentItem.title}
