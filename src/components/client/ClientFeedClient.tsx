@@ -705,7 +705,20 @@ export function ClientFeedClient() {
           version_id: targetVersionId,
           decision: "approved",
         }),
-      }).catch(() => {});
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson.error || `Failed to save approval (${res.status})`;
+            setItems((prev) =>
+              prev.map((item) =>
+                item.id === targetId ? { ...item, status: prevStatus } : item
+              )
+            );
+            showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
+          }
+        })
+        .catch(() => {});
     }
     setConfirmApproveItem(null);
     setFocusedItemId(nextFocusId);
@@ -819,7 +832,20 @@ export function ClientFeedClient() {
                 }
               : null,
         }),
-      }).catch(() => {});
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson.error || `Failed to save feedback (${res.status})`;
+            setItems((prev) =>
+              prev.map((item) =>
+                item.id === target.id ? { ...item, status: prevStatus } : item
+              )
+            );
+            showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
+          }
+        })
+        .catch(() => {});
     }
     const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
