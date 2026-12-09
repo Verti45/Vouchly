@@ -1549,30 +1549,31 @@ export function ClientFeedClient() {
                       className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
                     >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[280px] bg-transparent px-2 py-1.5 text-xs text-white">
+                        <div className="w-full max-w-[310px] rounded-full bg-[#0064E0] px-4 py-2.5 text-xs text-white shadow-lg">
                           {voice.error ? (
-                            <p className="text-center text-rose-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                            <p className="text-center text-rose-200">
                               {voice.error}
                             </p>
                           ) : voice.isListening || !voice.audioUrl ? (
-                            <div className="flex items-center justify-center gap-3 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                            <div className="flex items-center gap-3">
                               <span
                                 className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
                                   voice.isListening
-                                    ? "animate-pulse bg-red-500"
-                                    : "bg-amber-400"
+                                    ? "animate-pulse bg-white"
+                                    : "bg-white/70"
                                 }`}
                               />
-                              <div className="flex h-6 items-center gap-[3px]">
+                              <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
                                 {[
-                                  35, 65, 45, 85, 55, 100, 70, 40, 90, 60, 80,
-                                  50, 95, 65, 45, 75, 55, 85, 40, 60,
+                                  20, 45, 25, 70, 95, 55, 75, 40, 85, 30, 20,
+                                  45, 25, 80, 95, 65, 80, 50, 70, 25, 20, 45,
+                                  25, 75, 95, 65, 80, 50, 25, 45, 20,
                                 ].map((h, idx) => (
                                   <span
                                     key={idx}
                                     style={{ height: `${h}%` }}
                                     className={`w-[2.5px] rounded-full bg-white ${
-                                      voice.isListening ? "animate-pulse" : "opacity-60"
+                                      voice.isListening ? "animate-pulse" : "opacity-75"
                                     }`}
                                   />
                                 ))}
@@ -1582,7 +1583,7 @@ export function ClientFeedClient() {
                               </span>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-center gap-3 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                            <div className="flex items-center gap-3">
                               <audio
                                 ref={voiceAudioRef}
                                 src={voice.audioUrl}
@@ -1630,8 +1631,9 @@ export function ClientFeedClient() {
                               </button>
                               <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
                                 {[
-                                  35, 65, 45, 85, 55, 100, 70, 40, 90, 60, 80,
-                                  50, 95, 65, 45, 75, 55, 85, 40, 60, 75, 50,
+                                  20, 45, 25, 70, 95, 55, 75, 40, 85, 30, 20,
+                                  45, 25, 80, 95, 65, 80, 50, 70, 25, 20, 45,
+                                  25, 75, 95, 65, 80, 50, 25, 45, 20,
                                 ].map((h, idx, arr) => {
                                   const pct = ((idx + 1) / arr.length) * 100;
                                   const active =
@@ -1642,7 +1644,7 @@ export function ClientFeedClient() {
                                       key={idx}
                                       style={{ height: `${h}%` }}
                                       className={`w-[2.5px] rounded-full transition-colors ${
-                                        active ? "bg-white" : "bg-white/65"
+                                        active ? "bg-white" : "bg-white/75"
                                       }`}
                                     />
                                   );
