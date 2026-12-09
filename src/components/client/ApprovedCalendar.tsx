@@ -221,7 +221,7 @@ function SwipeableCalendarCard({
           position: "absolute",
           top: "-9px",
           left: "50%",
-          transform: "translateX(-50%) rotate(2.5deg)",
+          transform: `translateX(-50%) rotate(${tiltDeg < 0 ? 2.5 : -2.5}deg)`,
           width: "46px",
           height: "18px",
           backgroundColor: "#F96A13",
@@ -882,7 +882,7 @@ export function ApprovedCalendar({
               </div>
             ) : (
               <AnimatePresence mode="popLayout">
-                {pendingMonthPosts.map(({ post, dateKey }) => (
+                {pendingMonthPosts.map(({ post, dateKey }, idx) => (
                   <motion.div
                     key={post.id}
                     layout
@@ -903,7 +903,7 @@ export function ApprovedCalendar({
                       dateKey={dateKey}
                       todayKey={todayKey}
                       isLight={isLight}
-                      tiltDeg={-1.8}
+                      tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
                       onSelect={onSelectPost}
                       onApprove={onApprovePost}
                       onDisapprove={onDisapprovePost}
@@ -1038,14 +1038,14 @@ export function ApprovedCalendar({
                   </div>
                 );
               }
-              return displayedMonthPosts.map(({ post, dateKey }) => (
+              return displayedMonthPosts.map(({ post, dateKey }, idx) => (
                 <SwipeableCalendarCard
                   key={post.id}
                   post={post}
                   dateKey={dateKey}
                   todayKey={todayKey}
                   isLight={isLight}
-                  tiltDeg={-1.8}
+                  tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
                   onSelect={onSelectPost}
                   onApprove={onApprovePost}
                   onDisapprove={onDisapprovePost}
