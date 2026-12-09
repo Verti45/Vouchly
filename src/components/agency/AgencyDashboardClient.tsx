@@ -36,6 +36,7 @@ import {
   ArrowLeftRight,
   Link2,
   Share2,
+  Eye,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -396,6 +397,29 @@ export function AgencyDashboardClient() {
         void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
       }
     });
+  }, [agencyId, queryClient]);
+
+  useEffect(() => {
+    if (!agencyId) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`agency-content-${agencyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "content",
+          filter: `agency_id=eq.${agencyId}`,
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+        }
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
   }, [agencyId, queryClient]);
 
   async function confirmSignOutAction() {
@@ -885,6 +909,17 @@ export function AgencyDashboardClient() {
                   <Moon className="h-3.5 w-3.5" />
                 )}
               </button>
+
+              <a
+                href={`/client?client=${activeClient.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Preview as Client"
+                aria-label="Preview as Client"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" />
+              </a>
 
               <button
                 type="button"

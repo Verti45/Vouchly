@@ -20,6 +20,8 @@ import {
   Send,
   Volume2,
   VolumeX,
+  Link2,
+  Check,
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { VideoDoodleOverlay } from "@/components/agency/VideoDoodleOverlay";
@@ -125,6 +127,7 @@ export function ContentReviewModal({
   const [selectedVideoNoteId, setSelectedVideoNoteId] = useState<string | null>(null);
   const [teamComments, setTeamComments] = useState<TeamComment[]>([]);
   const [teamCommentInput, setTeamCommentInput] = useState("");
+  const [copiedPostLink, setCopiedPostLink] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
 
