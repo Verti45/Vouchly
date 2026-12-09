@@ -41,7 +41,6 @@ import {
   MessageSquareText,
   Sun,
   Moon,
-  ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -338,6 +337,7 @@ export function ClientFeedClient() {
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [voicePlayProgress, setVoicePlayProgress] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
+  const [, setPanOffset] = useState({ x: 0, y: 0 });
   const [carouselSlideIdx, setCarouselSlideIdx] = useState(0);
   const [queuedNotes, setQueuedNotes] = useState<
     Array<{

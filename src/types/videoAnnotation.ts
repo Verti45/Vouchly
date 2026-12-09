@@ -7,17 +7,21 @@ export interface NormalizedStroke {
   id: string;
   points: NormalizedPoint[];
   color: string;
-  width: number;
+  width?: number;
+  strokeWidth?: number;
 }
 
 export interface TimestampedVideoAnnotation {
   id: string;
   timestamp: number; // high-precision seconds, e.g. 181.42
+  formattedTime?: string;
   strokes: NormalizedStroke[];
-  comment: string;
+  comment?: string;
   createdAt: string;
   authorName?: string;
 }
+
+export type VideoAnnotation = TimestampedVideoAnnotation;
 
 export function formatVideoTimestamp(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00.0";
@@ -25,4 +29,20 @@ export function formatVideoTimestamp(seconds: number): string {
   const secs = Math.floor(seconds % 60);
   const tenths = Math.floor((seconds % 1) * 10);
   return `${mins}:${String(secs).padStart(2, "0")}.${tenths}`;
+}
+
+export const formatTimestamp = formatVideoTimestamp;
+
+export function isAnnotationVisibleAtTime(
+  annotation: { id: string; timestamp: number },
+  currentTime: number,
+  windowOrDrawing?: number | boolean,
+  selectedId?: string | null
+): boolean {
+  if (typeof windowOrDrawing === "boolean") {
+    if (windowOrDrawing && selectedId === annotation.id) return true;
+    return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + 3.0;
+  }
+  const windowSeconds = typeof windowOrDrawing === "number" ? windowOrDrawing : 3.0;
+  return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + windowSeconds;
 }
