@@ -1078,7 +1078,9 @@ export function ClientFeedClient() {
                   onClick={() => {
                     if (captionExpanded) setCaptionExpanded(false);
                   }}
-                  className={`relative min-h-0 overflow-hidden bg-black ${
+                  className={`relative min-h-0 overflow-hidden ${
+                    isLight ? "bg-neutral-100" : "bg-black"
+                  } ${
                     captionExpanded
                       ? "mx-auto my-2.5 h-[36%] w-[62%] shrink-0 cursor-pointer rounded-2xl shadow-lg"
                       : "w-full flex-1"
@@ -1134,7 +1136,7 @@ export function ClientFeedClient() {
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
-                        className="pointer-events-none h-full w-full bg-black object-contain"
+                        className="pointer-events-none h-full w-full object-cover"
                       />
                     </>
                   ) : currentItem.platform === "blog" ? (
@@ -1544,13 +1546,13 @@ export function ClientFeedClient() {
                     className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
                   >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[300px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
+                        <div className="w-full max-w-[300px] rounded-2xl bg-white/20 px-3.5 py-2.5 text-center text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-1 ring-white/35">
                           {voice.error ? (
-                            <p className="text-rose-400">{voice.error}</p>
+                            <p className="text-rose-200 drop-shadow-sm">{voice.error}</p>
                           ) : (
                             <div className="flex flex-col items-center gap-2">
                               <div className="flex w-full items-center justify-between gap-2">
-                                <p className="flex items-center gap-2 font-medium tabular-nums">
+                                <p className="flex items-center gap-2 font-medium tabular-nums drop-shadow-sm">
                                   <span
                                     className={`inline-block h-2 w-2 rounded-full ${
                                       voice.isListening
@@ -1567,7 +1569,7 @@ export function ClientFeedClient() {
                                     type="button"
                                     onClick={voice.reset}
                                     aria-label="Discard recording"
-                                    className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 transition hover:bg-white/20 hover:text-white cursor-pointer"
+                                    className="rounded-full bg-white/25 px-2.5 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/30 backdrop-blur-md transition hover:bg-white/35 cursor-pointer"
                                   >
                                     Clear
                                   </button>
@@ -1577,7 +1579,7 @@ export function ClientFeedClient() {
                                 <audio
                                   src={voice.audioUrl}
                                   controls
-                                  className="h-8 w-full"
+                                  className="h-8 w-full opacity-95"
                                 />
                               )}
                             </div>
@@ -1611,9 +1613,9 @@ export function ClientFeedClient() {
                           ))}
                         </div>
                       )}
-                      {/* Video transport pill above Record + Send for video posts */}
+                      {/* Video transport pill above Record + Send for video posts (glassmorphism) */}
                       {currentItem.media_type === "video" && currentItem.media_url && (
-                        <div className="mb-2.5 flex items-center gap-2.5 rounded-full bg-black/70 px-2.5 py-1.5 ring-1 ring-white/15 backdrop-blur-md">
+                        <div className="mb-2.5 flex items-center gap-2.5 rounded-full bg-white/20 px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl">
                           <button
                             type="button"
                             onClick={() => {
@@ -1622,7 +1624,7 @@ export function ClientFeedClient() {
                             }}
                             aria-label="Rewind 5 seconds"
                             title="Rewind 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
                           >
                             <Rewind className="h-4 w-4" />
                           </button>
@@ -1631,7 +1633,7 @@ export function ClientFeedClient() {
                             onClick={toggleVideoPlayback}
                             aria-label={isPaused ? "Play video" : "Pause video"}
                             title={isPaused ? "Play" : "Pause"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-neutral-950 shadow-sm transition hover:bg-white cursor-pointer"
                           >
                             {isPaused ? (
                               <Play className="h-4 w-4 translate-x-0.5 fill-current" />
@@ -1652,7 +1654,7 @@ export function ClientFeedClient() {
                             }}
                             aria-label="Forward 5 seconds"
                             title="Forward 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
                           >
                             <FastForward className="h-4 w-4" />
                           </button>
@@ -1661,7 +1663,7 @@ export function ClientFeedClient() {
                             onClick={() => setIsMuted((m) => !m)}
                             aria-label={isMuted ? "Unmute video" : "Mute video"}
                             title={isMuted ? "Unmute" : "Mute"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
                           >
                             {isMuted ? (
                               <VolumeX className="h-4 w-4" />
