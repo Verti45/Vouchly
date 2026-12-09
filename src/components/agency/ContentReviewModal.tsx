@@ -17,10 +17,17 @@ import {
   Upload,
   Loader2,
   Calendar,
-  Trash2,
+  Send,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
-import { VersionHistoryTimeline } from "@/components/agency/VersionHistoryTimeline";
+import { VideoDoodleOverlay } from "@/components/agency/VideoDoodleOverlay";
+import {
+  formatVideoTimestamp,
+  type NormalizedStroke,
+  type TimestampedVideoAnnotation,
+} from "@/types/videoAnnotation";
 import type { SharedContentItem } from "@/lib/vouchlySync";
 import type {
   AnnotationLine,
@@ -48,79 +55,125 @@ export interface ReviewFeedbackNote {
   timestamp_seconds?: number | null;
   annotation_data?: {
     timestamp_seconds?: number | null;
+    slide_index?: number | null;
+    shapes?: Array<{ timestamp?: number | null }>;
   } | null;
   author_name?: string;
   created_at: string;
 }
 
-function getNoteTimestamp(note: ReviewFeedbackNote): number | null {
-  const ts = note.timestamp_seconds ?? note.annotation_data?.timestamp_seconds;
-  return typeof ts === "number" && Number.isFinite(ts) && ts >= 0 ? ts : null;
-}
-
-function formatSimpleTimestamp(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+interface TeamComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
 }
 
 interface ContentReviewModalProps {
   detail: SharedContentItem | null;
   clientName: string;
+  agencyAuthorName?: string;
   notes: ReviewFeedbackNote[];
   reuploadingId: string | null;
   onClose: () => void;
-  onReuploadRevision: (item: SharedContentItem, file: File) => Promise<void> | void;
-  onDeleteContent?: (item: SharedContentItem) => Promise<void> | void;
+  onReuploadRevision: (
+    item: SharedContentItem,
+    file: File,
+    replaceSlideIndex?: number
+  ) => Promise<void> | void;
 }
 
-const FRAME_DURATION = 1 / 30;
+function getNoteTimestamp(note: ReviewFeedbackNote): number | null {
+  const ts =
+    note.timestamp_seconds ??
+    note.annotation_data?.timestamp_seconds ??
+    note.lines?.find((l) => typeof l.timestamp === "number")?.timestamp ??
+    note.annotation_data?.shapes?.find((s) => typeof s.timestamp === "number")?.timestamp;
+  return typeof ts === "number" && Number.isFinite(ts) && ts >= 0 ? ts : null;
+}
 
 function formatTimecode(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "00:00.00";
+  if (!Number.isFinite(seconds) || seconds < 0) return "00:00.0";
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
-  const frames = Math.floor((seconds % 1) * 30);
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(
-    frames
-  ).padStart(2, "0")}`;
+  const tenths = Math.floor((seconds % 1) * 10);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
 }
 
 export function ContentReviewModal({
   detail,
   clientName,
+  agencyAuthorName = "Agency Team",
   notes,
   reuploadingId,
   onClose,
   onReuploadRevision,
-  onDeleteContent,
 }: ContentReviewModalProps) {
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panStartRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const [showAnnotations, setShowAnnotations] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [videoAnnotations, setVideoAnnotations] = useState<TimestampedVideoAnnotation[]>([]);
+  const [selectedVideoNoteId, setSelectedVideoNoteId] = useState<string | null>(null);
+  const [teamComments, setTeamComments] = useState<TeamComment[]>([]);
+  const [teamCommentInput, setTeamCommentInput] = useState("");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setZoom(1);
+    setPan({ x: 0, y: 0 });
     setShowAnnotations(true);
     setIsPlaying(false);
+    setIsMuted(false);
+    setPlaybackRate(1);
     setCurrentTime(0);
     setDuration(0);
-    setConfirmDelete(false);
-    setDeleting(false);
     setActiveNoteId(null);
     setSlideIndex(0);
+    setSelectedVideoNoteId(null);
+    setTeamCommentInput("");
+
+    if (detail?.id && typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem("vouchly_video_annotations_v1");
+        if (raw) {
+          const map = JSON.parse(raw) as Record<string, TimestampedVideoAnnotation[]>;
+          setVideoAnnotations(Array.isArray(map[detail.id]) ? map[detail.id] : []);
+        } else {
+          setVideoAnnotations([]);
+        }
+      } catch {
+        setVideoAnnotations([]);
+      }
+      try {
+        const rawTeam = window.localStorage.getItem("vouchly_team_comments_v1");
+        if (rawTeam) {
+          const teamMap = JSON.parse(rawTeam) as Record<string, TeamComment[]>;
+          setTeamComments(Array.isArray(teamMap[detail.id]) ? teamMap[detail.id] : []);
+        } else {
+          setTeamComments([]);
+        }
+      } catch {
+        setTeamComments([]);
+      }
+    } else {
+      setVideoAnnotations([]);
+      setTeamComments([]);
+    }
   }, [detail?.id]);
 
   const carouselSlides =
-    detail && ((detail as SharedContentItem & { media_urls?: string[] }).media_urls?.length ?? 0) > 0
+    detail &&
+    ((detail as SharedContentItem & { media_urls?: string[] }).media_urls?.length ?? 0) > 0
       ? (detail as SharedContentItem & { media_urls?: string[] }).media_urls!
       : detail?.media_url
         ? [detail.media_url]
@@ -157,25 +210,57 @@ export function ContentReviewModal({
 
   if (!detail) return null;
 
+  let clearedAtMs = 0;
+  if (typeof window !== "undefined") {
+    try {
+      const rawC = window.localStorage.getItem("vouchly_revision_cleared_at_v1");
+      if (rawC) {
+        const mapC = JSON.parse(rawC) as Record<string, string>;
+        if (mapC[detail.id]) {
+          const parsed = new Date(mapC[detail.id]).getTime();
+          if (Number.isFinite(parsed)) clearedAtMs = parsed;
+        }
+      }
+    } catch {}
+  }
+
+  const activeNotes =
+    detail.status === "resubmitted"
+      ? []
+      : notes.filter((n) => new Date(n.created_at).getTime() >= clearedAtMs);
+  const activeVideoAnnotations =
+    detail.status === "resubmitted"
+      ? []
+      : videoAnnotations.filter((a) => new Date(a.createdAt).getTime() >= clearedAtMs);
+
   const activeSlideUrl = carouselSlides[slideIndex] ?? detail.media_url;
-  const notesWithMarks = notes.filter(
+  const notesWithMarks = activeNotes.filter(
     (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
   );
   const syncedNote =
     detail.media_type === "video"
       ? notesWithMarks.find((n) => {
           const ts = getNoteTimestamp(n);
-          return ts !== null && Math.abs(ts - currentTime) <= 0.5;
-        }) ??
-        notesWithMarks.find((n) => n.id === activeNoteId) ??
-        (notesWithMarks.some((n) => getNoteTimestamp(n) === null)
-          ? notesWithMarks.find((n) => getNoteTimestamp(n) === null)
-          : undefined)
-      : notesWithMarks.find((n) => n.id === activeNoteId) ?? notesWithMarks[0];
+          return ts !== null && currentTime >= ts && currentTime <= ts + 3.0;
+        }) ?? (!isPlaying ? notesWithMarks.find((n) => n.id === activeNoteId) : undefined)
+      : carouselSlides.length > 1
+        ? notesWithMarks.find(
+            (n) => (n.annotation_data?.slide_index ?? 0) === slideIndex
+          )
+        : notesWithMarks.find((n) => n.id === activeNoteId) ?? notesWithMarks[0];
   const detailLines = syncedNote?.lines ?? [];
   const detailTexts = syncedNote?.texts ?? [];
-  const hasMarks = notesWithMarks.length > 0;
-  const timedNotes = notes.filter((n) => getNoteTimestamp(n) !== null);
+  const hasMarks = notesWithMarks.length > 0 || activeVideoAnnotations.length > 0;
+  const timedNotes = activeNotes.filter((n) => getNoteTimestamp(n) !== null);
+
+  const visibleVideoStrokes: NormalizedStroke[] =
+    detail.media_type === "video"
+      ? selectedVideoNoteId
+        ? activeVideoAnnotations.find((a) => a.id === selectedVideoNoteId)?.strokes ?? []
+        : activeVideoAnnotations
+            .filter((a) => currentTime >= a.timestamp && currentTime <= a.timestamp + 3.0)
+            .flatMap((a) => a.strokes)
+      : [];
 
   function jumpToTimestamp(seconds: number, noteId?: string) {
     if (noteId) setActiveNoteId(noteId);
@@ -188,14 +273,14 @@ export function ContentReviewModal({
     setCurrentTime(clamped);
   }
 
-  function stepFrame(deltaFrames: number) {
+  function stepOneSecond(deltaSeconds: number) {
     const vid = videoRef.current;
     if (!vid) return;
     vid.pause();
     setIsPlaying(false);
     const next = Math.max(
       0,
-      Math.min(vid.duration || duration || 0, vid.currentTime + deltaFrames * FRAME_DURATION)
+      Math.min(vid.duration || duration || 0, vid.currentTime + deltaSeconds)
     );
     vid.currentTime = next;
     setCurrentTime(next);
@@ -205,11 +290,36 @@ export function ContentReviewModal({
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
+      setSelectedVideoNoteId(null);
+      setActiveNoteId(null);
       vid.play().catch(() => {});
       setIsPlaying(true);
     } else {
       vid.pause();
       setIsPlaying(false);
+    }
+  }
+
+  function handleAddTeamComment(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = teamCommentInput.trim();
+    if (!trimmed || !detail) return;
+    const entry: TeamComment = {
+      id: `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      author: agencyAuthorName,
+      text: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [...teamComments, entry];
+    setTeamComments(next);
+    setTeamCommentInput("");
+    if (typeof window !== "undefined") {
+      try {
+        const raw = window.localStorage.getItem("vouchly_team_comments_v1");
+        const map = raw ? (JSON.parse(raw) as Record<string, TeamComment[]>) : {};
+        map[detail.id] = next;
+        window.localStorage.setItem("vouchly_team_comments_v1", JSON.stringify(map));
+      } catch {}
     }
   }
 
@@ -248,18 +358,24 @@ export function ContentReviewModal({
           </button>
         </div>
 
-        {/* 2-Column Body: Left = Media + Details, Right = Client Feedback */}
+        {/* 2-Column Body: Left = Media + Timestamps/Client Feedback, Right = Agency Team Comment Section */}
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
-          {/* Left Column (7/12) */}
-          <div className="flex min-h-0 flex-col overflow-y-auto border-b lg:border-b-0 lg:border-r border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 space-y-4 lg:col-span-7">
-            {/* Media Toolbar: Zoom + Doodle Toggle */}
+          {/* Left Column (7/12): Fixed Media Top + Scrollable Feedback Bottom */}
+          <div className="flex min-h-0 flex-col overflow-hidden border-b lg:border-b-0 lg:border-r border-zinc-200 dark:border-zinc-800 lg:col-span-7">
+            <div className="shrink-0 p-4 sm:p-5 pb-3 space-y-2.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
             {detail.media_url && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1">
                     <button
                       type="button"
-                      onClick={() => setZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
+                      onClick={() =>
+                        setZoom((z) => {
+                          const next = Math.max(1, Number((z - 0.25).toFixed(2)));
+                          if (next <= 1) setPan({ x: 0, y: 0 });
+                          return next;
+                        })
+                      }
                       disabled={zoom <= 1}
                       title="Zoom out"
                       className="rounded-lg p-1.5 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
@@ -281,7 +397,10 @@ export function ContentReviewModal({
                     {zoom > 1 && (
                       <button
                         type="button"
-                        onClick={() => setZoom(1)}
+                        onClick={() => {
+                          setZoom(1);
+                          setPan({ x: 0, y: 0 });
+                        }}
                         title="Reset zoom"
                         className="rounded-lg p-1.5 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
                       >
@@ -290,125 +409,62 @@ export function ContentReviewModal({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {hasMarks && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAnnotations((v) => !v)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                      >
-                        {showAnnotations ? (
-                          <Eye className="h-3.5 w-3.5 text-amber-500" />
-                        ) : (
-                          <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
-                        )}
-                        <span>{showAnnotations ? "Doodles On" : "Doodles Off"}</span>
-                      </button>
-                    )}
-
-                    {onDeleteContent && (
-                      confirmDelete ? (
-                        <div className="flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-2.5 py-1">
-                          <span className="text-[11px] font-medium text-red-700 dark:text-red-300">
-                            Delete?
-                          </span>
-                          <button
-                            type="button"
-                            disabled={deleting}
-                            onClick={async () => {
-                              setDeleting(true);
-                              try {
-                                await onDeleteContent(detail);
-                              } finally {
-                                setDeleting(false);
-                              }
-                            }}
-                            className="rounded-lg bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
-                          >
-                            {deleting ? "Deleting..." : "Confirm"}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deleting}
-                            onClick={() => setConfirmDelete(false)}
-                            className="rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
+                  {hasMarks && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAnnotations((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      {showAnnotations ? (
+                        <Eye className="h-3.5 w-3.5 text-amber-500" />
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDelete(true)}
-                          aria-label="Delete content"
-                          title="Delete content"
-                          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1.5 text-zinc-500 dark:text-zinc-400 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )
-                    )}
-                  </div>
-
-                  {carouselSlides.length > 1 && (
-                    <div className="absolute inset-x-3 top-1/2 z-30 flex -translate-y-1/2 items-center justify-between pointer-events-none">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSlideIndex((i) =>
-                            i === 0 ? carouselSlides.length - 1 : i - 1
-                          )
-                        }
-                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
-                        aria-label="Previous slide"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSlideIndex((i) =>
-                            i === carouselSlides.length - 1 ? 0 : i + 1
-                          )
-                        }
-                        className="pointer-events-auto rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85 transition cursor-pointer"
-                        aria-label="Next slide"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  )}
-
-                  {carouselSlides.length > 1 && (
-                    <div className="absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1">
-                      {carouselSlides.map((_, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setSlideIndex(idx)}
-                          aria-label={`Slide ${idx + 1}`}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            idx === slideIndex
-                              ? "w-4 bg-white"
-                              : "w-1.5 bg-white/45 hover:bg-white/75"
-                          }`}
-                        />
-                      ))}
-                    </div>
+                        <EyeOff className="h-3.5 w-3.5 text-zinc-400" />
+                      )}
+                      <span>{showAnnotations ? "Doodles On" : "Doodles Off"}</span>
+                    </button>
                   )}
                 </div>
 
-                {/* Zoomable Media Viewport */}
+                {/* Fixed Zoomable Media Viewport (No Scrollbars, Drag-to-Pan when zoomed) */}
                 <div
                   ref={mediaViewportRef}
-                  className="relative flex max-h-[440px] min-h-[260px] items-center justify-center overflow-auto rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 p-2"
+                  onPointerDown={(e) => {
+                    if (zoom <= 1) return;
+                    setIsPanning(true);
+                    panStartRef.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      px: pan.x,
+                      py: pan.y,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    if (!isPanning || !panStartRef.current) return;
+                    setPan({
+                      x: panStartRef.current.px + (e.clientX - panStartRef.current.x),
+                      y: panStartRef.current.py + (e.clientY - panStartRef.current.y),
+                    });
+                  }}
+                  onPointerUp={() => {
+                    setIsPanning(false);
+                    panStartRef.current = null;
+                  }}
+                  onPointerLeave={() => {
+                    setIsPanning(false);
+                    panStartRef.current = null;
+                  }}
+                  className={`relative flex h-[320px] sm:h-[360px] items-center justify-center overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 select-none ${
+                    zoom > 1 ? (isPanning ? "cursor-grabbing" : "cursor-grab") : ""
+                  }`}
                 >
                   <div
                     style={{
-                      transform: `scale(${zoom})`,
+                      transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                       transformOrigin: "center center",
                     }}
-                    className="relative inline-block transition-transform duration-150 ease-out"
+                    className={`relative inline-block ${
+                      isPanning ? "" : "transition-transform duration-150 ease-out"
+                    }`}
                   >
                     {detail.media_type === "video" ? (
                       <video
@@ -422,7 +478,7 @@ export function ContentReviewModal({
                         onPlay={() => setIsPlaying(true)}
                         onPause={() => setIsPlaying(false)}
                         onClick={togglePlay}
-                        className="max-h-[400px] w-auto object-contain block cursor-pointer"
+                        className="max-h-[380px] w-auto object-contain block cursor-pointer"
                       />
                     ) : (detail.media_type as string) === "audio" ? (
                       <div className="flex w-full min-w-[280px] max-w-md flex-col items-center gap-3 p-6 text-zinc-200">
@@ -438,11 +494,23 @@ export function ContentReviewModal({
                       <img
                         src={activeSlideUrl}
                         alt={detail.title}
-                        className="max-h-[400px] w-auto object-contain block"
+                        style={{ filter: "none" }}
+                        className="max-h-[380px] w-auto object-contain block"
                       />
                     )}
 
-                    {hasMarks && showAnnotations && (
+                    {detail.media_type === "video" && showAnnotations && visibleVideoStrokes.length > 0 && (
+                      <VideoDoodleOverlay
+                        isDrawingEnabled={false}
+                        strokesToRender={visibleVideoStrokes}
+                        activeColor="#f59e0b"
+                        activeWidth={3}
+                        onStartDrawing={() => {}}
+                        onCommitStroke={() => {}}
+                      />
+                    )}
+
+                    {hasMarks && showAnnotations && (detailLines.length > 0 || detailTexts.length > 0) && (
                       <div className="pointer-events-none absolute inset-0 z-20">
                         <PreviewAnnotationCanvas
                           activeTool={null}
@@ -506,59 +574,31 @@ export function ContentReviewModal({
                   )}
                 </div>
 
-                {/* Frame-by-Frame Video Controls */}
+                {/* Minimalist Custom Video Player Bar */}
                 {detail.media_type === "video" && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2">
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={togglePlay}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 dark:bg-zinc-100 text-zinc-50 dark:text-zinc-950 hover:opacity-90 cursor-pointer"
-                        aria-label={isPlaying ? "Pause" : "Play"}
-                      >
-                        {isPlaying ? (
-                          <Pause className="h-3.5 w-3.5" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => stepFrame(-1)}
-                        className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                        title="Previous frame (-1f)"
-                      >
-                        <ChevronLeft className="h-3 w-3" />
-                        <span>1f</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => stepFrame(1)}
-                        className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                        title="Next frame (+1f)"
-                      >
-                        <span>1f</span>
-                        <ChevronRight className="h-3 w-3" />
-                      </button>
-                    </div>
-
-                    <div className="relative flex-1 min-w-[120px] flex items-center">
-                      <input
-                        type="range"
-                        min={0}
-                        max={duration || 0}
-                        step={FRAME_DURATION}
-                        value={currentTime}
-                        onChange={(e) => {
-                          const t = Number(e.target.value);
-                          if (videoRef.current) {
-                            videoRef.current.pause();
-                            videoRef.current.currentTime = t;
-                          }
-                          setIsPlaying(false);
-                          setCurrentTime(t);
+                  <div className="space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2.5">
+                    {/* Sleek Progress Bar with 2px Timestamp Ticks */}
+                    <div
+                      onClick={(e) => {
+                        if (!duration || !videoRef.current) return;
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const ratio = Math.max(
+                          0,
+                          Math.min(1, (e.clientX - rect.left) / rect.width)
+                        );
+                        const nextTime = ratio * duration;
+                        videoRef.current.pause();
+                        videoRef.current.currentTime = nextTime;
+                        setIsPlaying(false);
+                        setCurrentTime(nextTime);
+                      }}
+                      className="group relative h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-800 hover:h-2 transition-all cursor-pointer"
+                    >
+                      <div
+                        style={{
+                          width: `${duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0}%`,
                         }}
-                        className="w-full accent-zinc-900 dark:accent-zinc-100 cursor-pointer"
+                        className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100 transition-[width] duration-75"
                       />
                       {duration > 0 &&
                         timedNotes.map((n) => {
@@ -568,22 +608,97 @@ export function ContentReviewModal({
                             <button
                               key={n.id}
                               type="button"
-                              onClick={() => jumpToTimestamp(ts, n.id)}
-                              title={`${formatSimpleTimestamp(ts)} — ${n.comment}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                jumpToTimestamp(ts, n.id);
+                              }}
+                              title={`${formatVideoTimestamp(ts)} — ${n.comment || "Client drew here"}`}
                               style={{ left: `${pct}%` }}
-                              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-zinc-950 hover:scale-125 transition cursor-pointer"
+                              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full bg-amber-500 hover:scale-y-125 transition cursor-pointer"
                             />
                           );
                         })}
                     </div>
 
-                    <span className="text-[11px] font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                      {formatTimecode(currentTime)} / {formatTimecode(duration)}
-                    </span>
+                    {/* Flat Icon Controls */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={togglePlay}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 dark:bg-zinc-100 text-zinc-50 dark:text-zinc-950 hover:opacity-90 cursor-pointer"
+                          aria-label={isPlaying ? "Pause" : "Play"}
+                        >
+                          {isPlaying ? (
+                            <Pause className="h-3.5 w-3.5" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepOneSecond(-1)}
+                          className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                          title="Back 1 second"
+                        >
+                          <ChevronLeft className="h-3 w-3" />
+                          <span>1s</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => stepOneSecond(1)}
+                          className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                          title="Forward 1 second"
+                        >
+                          <span>1s</span>
+                          <ChevronRight className="h-3 w-3" />
+                        </button>
+                        <span className="ml-1 text-[11px] font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                          {formatTimecode(currentTime)} / {formatTimecode(duration)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextMuted = !isMuted;
+                            setIsMuted(nextMuted);
+                            if (videoRef.current) videoRef.current.muted = nextMuted;
+                          }}
+                          aria-label={isMuted ? "Unmute" : "Mute"}
+                          className="rounded-lg p-1.5 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                        >
+                          {isMuted ? (
+                            <VolumeX className="h-3.5 w-3.5" />
+                          ) : (
+                            <Volume2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const rates = [1, 1.5, 2];
+                            const nextRate =
+                              rates[(rates.indexOf(playbackRate) + 1) % rates.length];
+                            setPlaybackRate(nextRate);
+                            if (videoRef.current) videoRef.current.playbackRate = nextRate;
+                          }}
+                          className="rounded-lg px-2 py-1 text-[11px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 cursor-pointer"
+                          title="Playback speed"
+                        >
+                          {playbackRate}x
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
             )}
+            </div>
+
+            {/* Scrollable Bottom: Caption + Timestamped Feedback (No White Scrollbar) */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 pt-3 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
             {detail.caption && (
               <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3.5 text-xs text-zinc-700 dark:text-zinc-200">
@@ -594,118 +709,237 @@ export function ContentReviewModal({
               </div>
             )}
 
-            <VersionHistoryTimeline
-              contentId={detail.id}
-              currentVersionNumber={detail.version_number ?? 1}
-              status={detail.status}
-              createdAt={detail.created_at}
-              updatedAt={detail.updated_at}
-              previousFeedback={detail.previous_feedback}
-            />
+            {/* Below the Video: Unified Timestamped Client Feedback */}
+            {(() => {
+              const unifiedFeedback = [
+                ...activeVideoAnnotations.map((ann) => ({
+                  id: ann.id,
+                  kind: "video" as const,
+                  timestamp: ann.timestamp,
+                  author: ann.authorName ?? clientName,
+                  createdAt: ann.createdAt,
+                  comment:
+                    ann.comment ||
+                    `Client drew here (${ann.strokes.length} mark${ann.strokes.length === 1 ? "" : "s"})`,
+                  voiceNoteUrl: null as string | null,
+                })),
+                ...activeNotes
+                  .filter((note) => {
+                    if (detail.media_type !== "video") return true;
+                    const ts = getNoteTimestamp(note);
+                    const rawComment = note.comment?.trim() ?? "";
+                    const isUntimedDoodleOnly =
+                      ts === null &&
+                      (/^\d+\s+annotation\(s\)$/i.test(rawComment) || !rawComment) &&
+                      !note.voice_note_url;
+                    return !isUntimedDoodleOnly;
+                  })
+                  .map((note) => {
+                  const ts = getNoteTimestamp(note);
+                  const rawComment = note.comment?.trim() ?? "";
+                  const friendlyComment =
+                    /^\d+\s+annotation\(s\)$/i.test(rawComment)
+                      ? `Client drew here (${rawComment.replace(/\s*annotation\(s\)/i, "")} marks)`
+                      : rawComment;
+                  return {
+                    id: note.id,
+                    kind: "note" as const,
+                    timestamp: ts,
+                    author: note.author_name ?? clientName,
+                    createdAt: note.created_at,
+                    comment: friendlyComment,
+                    voiceNoteUrl: note.voice_note_url ?? null,
+                    slideIdx:
+                      typeof note.annotation_data?.slide_index === "number"
+                        ? note.annotation_data.slide_index
+                        : null,
+                  };
+                }),
+              ].sort((a, b) => {
+                if (a.timestamp !== null && b.timestamp !== null) {
+                  return a.timestamp - b.timestamp;
+                }
+                if (a.timestamp !== null) return -1;
+                if (b.timestamp !== null) return 1;
+                return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+              });
+
+              return (
+                <div className="space-y-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    Client Feedback &amp; Timestamps ({unifiedFeedback.length})
+                  </p>
+
+                  {unifiedFeedback.length === 0 && !detail.last_feedback ? (
+                    <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                      No client feedback or timestamps yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {unifiedFeedback.map((item) => {
+                        const isSelected =
+                          item.kind === "video"
+                            ? selectedVideoNoteId === item.id
+                            : activeNoteId === item.id ||
+                              (!selectedVideoNoteId && syncedNote?.id === item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => {
+                              if (item.kind === "video") {
+                                setActiveNoteId(null);
+                                setSelectedVideoNoteId(item.id);
+                                if (item.timestamp !== null) {
+                                  jumpToTimestamp(item.timestamp);
+                                }
+                              } else {
+                                setSelectedVideoNoteId(null);
+                                if (
+                                  carouselSlides.length > 1 &&
+                                  "slideIdx" in item &&
+                                  typeof item.slideIdx === "number"
+                                ) {
+                                  setSlideIndex(item.slideIdx);
+                                }
+                                if (item.timestamp !== null) {
+                                  jumpToTimestamp(item.timestamp, item.id);
+                                } else {
+                                  setActiveNoteId(item.id);
+                                }
+                              }
+                            }}
+                            className={`rounded-xl border p-3 text-xs space-y-1.5 transition cursor-pointer ${
+                              isSelected
+                                ? "border-amber-500/60 bg-amber-50 dark:bg-amber-500/10"
+                                : "border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 hover:border-zinc-300 dark:hover:border-zinc-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {item.timestamp !== null && (
+                                  <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                                    {formatVideoTimestamp(item.timestamp)}
+                                  </span>
+                                )}
+                                {carouselSlides.length > 1 &&
+                                  "slideIdx" in item &&
+                                  typeof item.slideIdx === "number" && (
+                                    <span className="rounded-md bg-zinc-200 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-700 dark:text-zinc-300">
+                                      Slide {item.slideIdx + 1}
+                                    </span>
+                                  )}
+                                <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                                  {item.author}
+                                </span>
+                              </div>
+                              <span className="shrink-0">
+                                {new Date(item.createdAt).toLocaleString("en-US", {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                            {item.comment && (
+                              <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                                {item.comment}
+                              </p>
+                            )}
+                            {item.voiceNoteUrl && (
+                              <audio
+                                src={item.voiceNoteUrl}
+                                controls
+                                className="mt-1.5 h-9 w-full"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {unifiedFeedback.length === 0 && detail.last_feedback && (
+                        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/60 p-3 text-xs text-zinc-700 dark:text-zinc-200">
+                          {detail.last_feedback}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+            </div>
           </div>
 
-          {/* Right Column (5/12): Client Feedback & Comments */}
+          {/* Right Column (5/12): Agency Team Comment Section */}
           <div className="flex min-h-0 flex-col bg-zinc-50/70 dark:bg-zinc-950/40 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-5 py-3 shrink-0">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
-                  Client Feedback ({notes.length})
+                  Team Comments ({teamComments.length})
                 </h3>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-              {notes.length === 0 && !detail.last_feedback ? (
+              {teamComments.length === 0 ? (
                 <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
                   <MessageSquare className="h-6 w-6 text-zinc-400 dark:text-zinc-600 mb-2" />
                   <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    No client feedback yet
+                    No team comments yet
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">
-                    Comments and frame doodles from {clientName} will appear here.
-                  </p>
-                </div>
-              ) : notes.length === 0 && detail.last_feedback ? (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs space-y-1.5 shadow-xs">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                      {clientName}
-                    </span>
-                  </div>
-                  <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                    {detail.last_feedback}
+                    Discuss client feedback and revisions with your team here.
                   </p>
                 </div>
               ) : (
-                notes.map((note) => {
-                  const ts = getNoteTimestamp(note);
-                  const isActiveNote = activeNoteId === note.id || syncedNote?.id === note.id;
-                  return (
-                    <div
-                      key={note.id}
-                      onClick={() => {
-                        if (ts !== null) {
-                          jumpToTimestamp(ts, note.id);
-                        } else {
-                          setActiveNoteId(note.id);
-                        }
-                      }}
-                      className={`rounded-xl border p-3.5 text-xs space-y-1.5 shadow-xs transition cursor-pointer ${
-                        isActiveNote
-                          ? "border-amber-500/60 bg-amber-500/5 dark:bg-amber-500/10"
-                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
-                            {note.author_name ?? clientName}
-                          </span>
-                          {ts !== null && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                jumpToTimestamp(ts, note.id);
-                              }}
-                              className="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
-                            >
-                              {formatSimpleTimestamp(ts)}
-                            </button>
-                          )}
-                        </div>
-                        <span className="shrink-0">
-                          {new Date(note.created_at).toLocaleString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                      </div>
-                    {note.comment && (
-                      <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                        {note.comment}
-                      </p>
-                    )}
-                    {note.voice_note_url && (
-                      <audio
-                        src={note.voice_note_url}
-                        controls
-                        className="mt-2 h-9 w-full"
-                      />
-                    )}
-                    {note.annotation_count && note.annotation_count > 0 ? (
-                      <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                        Includes {note.annotation_count} visual mark(s) on preview
-                      </p>
-                    ) : null}
+                teamComments.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs space-y-1.5 shadow-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                        {c.author}
+                      </span>
+                      <span>
+                        {new Date(c.createdAt).toLocaleString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                      {c.text}
+                    </p>
                   </div>
-                  );
-                })
+                ))
               )}
             </div>
+
+            {/* Team Comment Input */}
+            <form
+              onSubmit={handleAddTeamComment}
+              className="flex items-center gap-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 shrink-0"
+            >
+              <input
+                type="text"
+                value={teamCommentInput}
+                onChange={(e) => setTeamCommentInput(e.target.value)}
+                placeholder="Write a comment for your team..."
+                className="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!teamCommentInput.trim()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:opacity-90 disabled:opacity-40 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>Send</span>
+              </button>
+            </form>
 
             {/* Footer */}
             <div className="flex items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3 shrink-0">
@@ -719,14 +953,24 @@ export function ContentReviewModal({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                <span>Upload Revision</span>
+                <span>
+                  {carouselSlides.length > 1
+                    ? `Replace Slide ${slideIndex + 1}`
+                    : "Upload Revision"}
+                </span>
                 <input
                   type="file"
                   accept="image/*,video/*,audio/*"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
-                    if (f) void onReuploadRevision(detail, f);
+                    if (f) {
+                      void onReuploadRevision(
+                        detail,
+                        f,
+                        carouselSlides.length > 1 ? slideIndex : undefined
+                      );
+                    }
                   }}
                 />
               </label>

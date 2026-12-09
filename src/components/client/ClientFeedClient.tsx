@@ -39,6 +39,8 @@ import {
   MessageSquareText,
   Sun,
   Moon,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
@@ -303,6 +305,15 @@ export function ClientFeedClient() {
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
   const [zoomScale, setZoomScale] = useState(1);
+  const [carouselSlideIdx, setCarouselSlideIdx] = useState(0);
+  const [queuedNotes, setQueuedNotes] = useState<
+    Array<{
+      lines: AnnotationLine[];
+      texts: AnnotationText[];
+      comment: string;
+      timestamp_seconds: number | null;
+    }>
+  >([]);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
@@ -433,8 +444,8 @@ export function ClientFeedClient() {
     platformFilter === "all"
       ? allPendingItems
       : allPendingItems.filter(
-          (item) => item.platform.toLowerCase() === platformFilter
-        );
+        (item) => item.platform.toLowerCase() === platformFilter
+      );
   const approvedItems = items.filter((item) => item.status === "approved");
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
@@ -467,31 +478,62 @@ export function ClientFeedClient() {
           if (active && Array.isArray(json.content)) {
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
-                const version = row.current_version;
-                let signedUrl = "";
-                if (version?.media_path) {
+                const version = row.current_version as
+                  | (typeof row.current_version & { media_paths?: string[] | null })
+                  | null
+                  | undefined;
+                let localPaths: string[] = [];
+                if (typeof window !== "undefined") {
                   try {
-                    const urlRes = await fetch("/api/media/signed-url", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ media_path: version.media_path }),
-                    });
-                    if (urlRes.ok) {
-                      const urlJson = (await urlRes.json()) as {
-                        signed_url?: string;
-                      };
-                      signedUrl = urlJson.signed_url ?? "";
+                    const raw = window.localStorage.getItem("vouchly_carousel_paths_v1");
+                    if (raw) {
+                      const map = JSON.parse(raw) as Record<string, string[]>;
+                      if (Array.isArray(map[row.id])) localPaths = map[row.id];
                     }
-                  } catch {
-                    // Leave media_url empty if signing fails
-                  }
+                  } catch { }
                 }
+                const allPaths =
+                  (version?.media_paths?.length ?? 0) > 1
+                    ? version!.media_paths!
+                    : localPaths.length > 1
+                      ? localPaths
+                      : version?.media_path
+                        ? [version.media_path]
+                        : [];
+
+                const signedUrls = await Promise.all(
+                  allPaths.map(async (p, idx) => {
+                    try {
+                      if (idx === 0) {
+                        const urlRes = await fetch("/api/media/signed-url", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ media_path: p }),
+                        });
+                        if (urlRes.ok) {
+                          const urlJson = (await urlRes.json()) as {
+                            signed_url?: string;
+                          };
+                          if (urlJson.signed_url) return urlJson.signed_url;
+                        }
+                      }
+                      const { data: signedData } = await createClient().storage
+                        .from("content-media")
+                        .createSignedUrl(p, 3600);
+                      if (signedData?.signedUrl) return signedData.signedUrl;
+                    } catch { }
+                    return "";
+                  })
+                );
+                const validUrls = signedUrls.filter(Boolean);
+                const signedUrl = validUrls[0] ?? "";
                 return {
                   ...row,
                   media_type: version?.media_type?.startsWith("video")
                     ? ("video" as const)
                     : ("image" as const),
                   media_url: signedUrl,
+                  media_urls: validUrls.length > 1 ? validUrls : undefined,
                   version_number: version?.version_number ?? 1,
                 };
               })
@@ -531,7 +573,7 @@ export function ClientFeedClient() {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
-      vid.play().catch(() => {});
+      vid.play().catch(() => { });
       setIsPaused(false);
     } else {
       vid.pause();
@@ -576,7 +618,7 @@ export function ClientFeedClient() {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ previous_status: revertTo }),
-      }).catch(() => {});
+      }).catch(() => { });
     }
     setFocusedItemId(restoredId);
     setUndoToast(null);
@@ -593,13 +635,13 @@ export function ClientFeedClient() {
       const next = prev.map((item) =>
         item.id === itemId
           ? {
-              ...item,
-              status: "resubmitted" as const,
-              version_number: item.version_number + 1,
-              previous_feedback:
-                item.last_feedback ??
-                `v${item.version_number} feedback: Changes requested`,
-            }
+            ...item,
+            status: "resubmitted" as const,
+            version_number: item.version_number + 1,
+            previous_feedback:
+              item.last_feedback ??
+              `v${item.version_number} feedback: Changes requested`,
+          }
           : item
       );
       writeSharedContent(next);
@@ -721,7 +763,7 @@ export function ClientFeedClient() {
             showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     setConfirmApproveItem(null);
     setFocusedItemId(nextFocusId);
@@ -753,12 +795,12 @@ export function ClientFeedClient() {
       const next = prev.map((item) =>
         item.id === target.id
           ? {
-              ...item,
-              status: "changes_requested" as const,
-              last_feedback: noteSummary
-                ? `v${item.version_number} feedback: ${noteSummary}`
-                : item.last_feedback,
-            }
+            ...item,
+            status: "changes_requested" as const,
+            last_feedback: noteSummary
+              ? `v${item.version_number} feedback: ${noteSummary}`
+              : item.last_feedback,
+          }
           : item
       );
       writeSharedContent(next);
@@ -814,27 +856,28 @@ export function ClientFeedClient() {
           annotation_data:
             totalMarks > 0
               ? {
-                  stageWidth: previewRef.current?.clientWidth || 360,
-                  stageHeight: previewRef.current?.clientHeight || 450,
-                  shapes: [
-                    ...payload.lines.map((l) => ({
-                      type: "freehand" as const,
-                      points: l.points,
-                      stroke: l.color,
-                      strokeWidth: l.strokeWidth ?? 3.5,
-                      timestamp: l.timestamp,
-                    })),
-                    ...payload.texts.map((t) => ({
-                      id: t.id,
-                      type: "pin" as const,
-                      x: t.x,
-                      y: t.y,
-                      stroke: t.color,
-                      label: t.text,
-                      timestamp: t.timestamp,
-                    })),
-                  ],
-                }
+                stageWidth: previewRef.current?.clientWidth || 360,
+                stageHeight: previewRef.current?.clientHeight || 450,
+                slide_index: carouselSlideIdx,
+                shapes: [
+                  ...payload.lines.map((l) => ({
+                    type: "freehand" as const,
+                    points: l.points,
+                    stroke: l.color,
+                    strokeWidth: l.strokeWidth ?? 3.5,
+                    timestamp: l.timestamp,
+                  })),
+                  ...payload.texts.map((t) => ({
+                    id: t.id,
+                    type: "pin" as const,
+                    x: t.x,
+                    y: t.y,
+                    stroke: t.color,
+                    label: t.text,
+                    timestamp: t.timestamp,
+                  })),
+                ],
+              }
               : null,
         }),
       })
@@ -850,7 +893,7 @@ export function ClientFeedClient() {
             showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
@@ -861,22 +904,19 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${
-        activeTab === "feed"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${activeTab === "feed"
           ? "px-0 pb-0"
           : activeTab === "approved"
             ? "px-0 pb-4"
             : "px-4 pb-4"
-      } ${
-        isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
-      }`}
+        } ${isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
+        }`}
     >
       {/* Top Bar: hidden on Cards landing page; Back button + Title on Feed/Profile (menu hidden for open testing) */}
       {activeTab !== "approved" && (
         <header
-          className={`flex shrink-0 items-center justify-between pb-3 ${
-            activeTab === "feed" ? "px-4" : ""
-          }`}
+          className={`flex shrink-0 items-center justify-between pb-3 ${activeTab === "feed" ? "px-4" : ""
+            }`}
         >
           <button
             type="button"
@@ -885,19 +925,17 @@ export function ClientFeedClient() {
               setActiveTab("approved");
             }}
             aria-label="Back to Calendar"
-            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
-              isLight
+            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${isLight
                 ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
                 : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
-            }`}
+              }`}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
 
           <span
-            className={`text-[15px] font-semibold tracking-tight ${
-              isLight ? "text-neutral-950" : "text-white"
-            }`}
+            className={`text-[15px] font-semibold tracking-tight ${isLight ? "text-neutral-950" : "text-white"
+              }`}
           >
             {activeTab === "feed" ? "" : "Profile"}
           </span>
@@ -906,11 +944,10 @@ export function ClientFeedClient() {
             <button
               type="button"
               onClick={() => setActiveTool(null)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                isLight
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${isLight
                   ? "bg-neutral-900 text-white hover:bg-neutral-800"
                   : "bg-white text-black hover:bg-neutral-200"
-              }`}
+                }`}
             >
               Done
             </button>
@@ -962,334 +999,392 @@ export function ClientFeedClient() {
                   </motion.div>
                 </div>
                 <motion.article
-                key={currentItem.id}
-                style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
-                drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
-                dragDirectionLock
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.55}
-                dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
-                onDragEnd={handleDragEnd}
-                whileDrag={{ scale: 0.985 }}
-                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${
-                  isLight
-                    ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
-                    : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
-                } ${
-                  activeTool
-                    ? "cursor-default"
-                    : "cursor-grab active:cursor-grabbing"
-                }`}
-              >
-                {/* Subtle light-blue / red color wash while dragging */}
-                <motion.div
-                  style={{ opacity: approveStampOpacity }}
-                  className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
-                />
-                <motion.div
-                  style={{ opacity: changesStampOpacity }}
-                  className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
-                />
-
-                {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
-                <div
-                  ref={previewRef}
-                  className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
+                  key={currentItem.id}
+                  style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
+                  drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
+                  dragDirectionLock
+                  dragConstraints={{ left: 0, right: 0 }}
+                  dragElastic={0.55}
+                  dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
+                  onDragEnd={handleDragEnd}
+                  whileDrag={{ scale: 0.985 }}
+                  className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${isLight
+                      ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
+                      : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+                    } ${activeTool
+                      ? "cursor-default"
+                      : "cursor-grab active:cursor-grabbing"
+                    }`}
                 >
-                  {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
-                  {currentItem.media_type === "video" && currentItem.media_url ? (
-                    <>
-                      <video
-                        ref={videoRef}
-                        key={currentItem.media_url}
-                        src={currentItem.media_url}
-                        poster={currentItem.poster_url || undefined}
-                        autoPlay
-                        loop
-                        muted={isMuted}
-                        playsInline
-                        onTimeUpdate={(e) =>
-                          setVideoTime(e.currentTarget.currentTime || 0)
-                        }
-                        className="pointer-events-none h-full w-full bg-black object-contain"
-                      />
-                    </>
-                  ) : currentItem.platform === "blog" ? (
-                    /* 2. Authentic Blog Article preview */
-                    <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
-                      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
-                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                        <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-                          {currentItem.brand_name ?? "yourbrand.com/blog"}
-                        </span>
-                      </div>
-                      <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                  {/* Subtle light-blue / red color wash while dragging */}
+                  <motion.div
+                    style={{ opacity: approveStampOpacity }}
+                    className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
+                  />
+                  <motion.div
+                    style={{ opacity: changesStampOpacity }}
+                    className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
+                  />
+
+                  {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
+                  <div
+                    ref={previewRef}
+                    className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
+                  >
+                    {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
+                    {currentItem.media_type === "video" && currentItem.media_url ? (
+                      <>
+                        <video
+                          ref={videoRef}
+                          key={currentItem.media_url}
                           src={currentItem.media_url}
-                          alt={currentItem.title}
-                          draggable={false}
-                          className="h-full w-full select-none object-cover"
+                          poster={currentItem.poster_url || undefined}
+                          autoPlay
+                          loop
+                          muted={isMuted}
+                          playsInline
+                          onTimeUpdate={(e) =>
+                            setVideoTime(e.currentTarget.currentTime || 0)
+                          }
+                          className="pointer-events-none h-full w-full bg-black object-contain"
                         />
-                      </div>
-                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
-                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
-                          <span>Blog Article</span>
-                          <span className="text-zinc-600">·</span>
-                          <span className="text-zinc-400">
-                            {currentItem.read_time ?? "3 min read"}
-                          </span>
-                          <span className="text-zinc-600">·</span>
-                          <span className="text-zinc-400">
-                            v{currentItem.version_number}
+                      </>
+                    ) : currentItem.platform === "blog" ? (
+                      /* 2. Authentic Blog Article preview */
+                      <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
+                        <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
+                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                          <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+                            {currentItem.brand_name ?? "yourbrand.com/blog"}
                           </span>
                         </div>
-                        <h3 className="text-base leading-snug font-bold text-zinc-50">
-                          {currentItem.title}
-                        </h3>
-                        <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
-                          {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
-                            (para, idx) => (
-                              <p key={idx} className="line-clamp-2">
-                                {para}
-                              </p>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ) : currentItem.platform === "linkedin" ? (
-                    /* 3. Authentic LinkedIn Post preview */
-                    <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
-                      <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
-                          {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 pr-14">
-                          <p className="truncate text-xs font-semibold text-zinc-100">
-                            {currentItem.brand_name ?? "Brand Page"}
-                          </p>
-                          <p className="text-[10px] text-zinc-400">
-                            Company Update · v{currentItem.version_number} · Public
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 px-4 pb-3 pr-16">
-                        <p className="text-xs font-semibold text-zinc-100">
-                          {currentItem.title}
-                        </p>
-                        {currentItem.caption && (
-                          <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
-                            {currentItem.caption}
-                          </p>
-                        )}
-                      </div>
-                      <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={currentItem.media_url}
-                          alt={currentItem.title}
-                          draggable={false}
-                          className="h-full w-full select-none object-cover"
-                        />
-                      </div>
-                      <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
-                        <span>Like</span>
-                        <span>Comment</span>
-                        <span>Repost</span>
-                        <span>Send</span>
-                      </div>
-                    </div>
-                  ) : (
-                    /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
-                    <div
-                      className={`pointer-events-none flex h-full w-full flex-col text-left ${
-                        isLight ? "bg-white" : "bg-black"
-                      }`}
-                    >
-                      <div
-                        onWheel={(e) => {
-                          if (activeTool !== null) return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setZoomScale((prev) => {
-                            const next = prev - e.deltaY * 0.0025;
-                            return Math.min(3.5, Math.max(1, Number(next.toFixed(2))));
-                          });
-                        }}
-                        onTouchStart={(e) => {
-                          if (e.touches.length === 2) {
-                            const dx = e.touches[0].clientX - e.touches[1].clientX;
-                            const dy = e.touches[0].clientY - e.touches[1].clientY;
-                            pinchStartRef.current = {
-                              dist: Math.hypot(dx, dy),
-                              scale: zoomScale,
-                            };
-                          }
-                        }}
-                        onTouchMove={(e) => {
-                          if (e.touches.length === 2 && pinchStartRef.current) {
-                            e.stopPropagation();
-                            const dx = e.touches[0].clientX - e.touches[1].clientX;
-                            const dy = e.touches[0].clientY - e.touches[1].clientY;
-                            const dist = Math.hypot(dx, dy);
-                            if (pinchStartRef.current.dist > 0) {
-                              const next =
-                                pinchStartRef.current.scale *
-                                (dist / pinchStartRef.current.dist);
-                              setZoomScale(
-                                Math.min(3.5, Math.max(1, Number(next.toFixed(2))))
-                              );
-                            }
-                          }
-                        }}
-                        onTouchEnd={() => {
-                          pinchStartRef.current = null;
-                        }}
-                        onDoubleClick={() => {
-                          if (activeTool !== null) return;
-                          setZoomScale((prev) => (prev > 1.1 ? 1 : 2.2));
-                        }}
-                        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
-                          isLight ? "bg-neutral-100" : "bg-black"
-                        }`}
-                      >
-                        {currentItem.media_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
+                        <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={currentItem.media_url}
                             alt={currentItem.title}
                             draggable={false}
-                            style={{
-                              transform: `scale(${zoomScale})`,
-                              transition: pinchStartRef.current
-                                ? "none"
-                                : "transform 160ms ease-out",
-                            }}
-                            className="h-full w-full select-none object-contain"
+                            className="h-full w-full select-none object-cover"
                           />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
-                            <ImageIcon className="h-8 w-8 opacity-60" />
-                            <span className="text-xs">No media attached</span>
+                        </div>
+                        <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
+                          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                            <span>Blog Article</span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="text-zinc-400">
+                              {currentItem.read_time ?? "3 min read"}
+                            </span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="text-zinc-400">
+                              v{currentItem.version_number}
+                            </span>
                           </div>
-                        )}
-                        {zoomScale > 1.05 && (
-                          <button
-                            type="button"
-                            onPointerDown={(e) => e.stopPropagation()}
-                            onClick={() => setZoomScale(1)}
-                            className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
-                          >
-                            {zoomScale.toFixed(1)}x · Reset
-                          </button>
-                        )}
+                          <h3 className="text-base leading-snug font-bold text-zinc-50">
+                            {currentItem.title}
+                          </h3>
+                          <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                            {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
+                              (para, idx) => (
+                                <p key={idx} className="line-clamp-2">
+                                  {para}
+                                </p>
+                              )
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    ) : currentItem.platform === "linkedin" ? (
+                      /* 3. Authentic LinkedIn Post preview */
+                      <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
+                        <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                            {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 pr-14">
+                            <p className="truncate text-xs font-semibold text-zinc-100">
+                              {currentItem.brand_name ?? "Brand Page"}
+                            </p>
+                            <p className="text-[10px] text-zinc-400">
+                              Company Update · v{currentItem.version_number} · Public
+                            </p>
+                          </div>
+                        </div>
+                        <div className="shrink-0 px-4 pb-3 pr-16">
+                          <p className="text-xs font-semibold text-zinc-100">
+                            {currentItem.title}
+                          </p>
+                          {currentItem.caption && (
+                            <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                              {currentItem.caption}
+                            </p>
+                          )}
+                        </div>
+                        <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={currentItem.media_url}
+                            alt={currentItem.title}
+                            draggable={false}
+                            className="h-full w-full select-none object-cover"
+                          />
+                        </div>
+                        <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
+                          <span>Like</span>
+                          <span>Comment</span>
+                          <span>Repost</span>
+                          <span>Send</span>
+                        </div>
+                      </div>
+                    ) : (
+                      /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
+                      <div
+                        className={`pointer-events-none flex h-full w-full flex-col text-left ${isLight ? "bg-white" : "bg-black"
+                          }`}
+                      >
+                        <div
+                          onWheel={(e) => {
+                            if (activeTool !== null) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setZoomScale((prev) => {
+                              const next = prev - e.deltaY * 0.0025;
+                              return Math.min(3.5, Math.max(1, Number(next.toFixed(2))));
+                            });
+                          }}
+                          onTouchStart={(e) => {
+                            if (e.touches.length === 2) {
+                              const dx = e.touches[0].clientX - e.touches[1].clientX;
+                              const dy = e.touches[0].clientY - e.touches[1].clientY;
+                              pinchStartRef.current = {
+                                dist: Math.hypot(dx, dy),
+                                scale: zoomScale,
+                              };
+                            }
+                          }}
+                          onTouchMove={(e) => {
+                            if (e.touches.length === 2 && pinchStartRef.current) {
+                              e.stopPropagation();
+                              const dx = e.touches[0].clientX - e.touches[1].clientX;
+                              const dy = e.touches[0].clientY - e.touches[1].clientY;
+                              const dist = Math.hypot(dx, dy);
+                              if (pinchStartRef.current.dist > 0) {
+                                const next =
+                                  pinchStartRef.current.scale *
+                                  (dist / pinchStartRef.current.dist);
+                                setZoomScale(
+                                  Math.min(3.5, Math.max(1, Number(next.toFixed(2))))
+                                );
+                              }
+                            }
+                          }}
+                          onTouchEnd={() => {
+                            pinchStartRef.current = null;
+                          }}
+                          onDoubleClick={() => {
+                            if (activeTool !== null) return;
+                            setZoomScale((prev) => (prev > 1.1 ? 1 : 2.2));
+                          }}
+                          className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${isLight ? "bg-neutral-100" : "bg-black"
+                            }`}
+                        >
+                          {(() => {
+                            const slides =
+                              ((currentItem as { media_urls?: string[] }).media_urls
+                                ?.length ?? 0) > 1
+                                ? (currentItem as { media_urls?: string[] }).media_urls!
+                                : currentItem.media_url
+                                  ? [currentItem.media_url]
+                                  : [];
+                            const activeUrl = slides[carouselSlideIdx % Math.max(1, slides.length)] ?? currentItem.media_url;
+                            if (!activeUrl) {
+                              return (
+                                <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
+                                  <ImageIcon className="h-8 w-8 opacity-60" />
+                                  <span className="text-xs">No media attached</span>
+                                </div>
+                              );
+                            }
+                            return (
+                              <>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={activeUrl}
+                                  alt={currentItem.title}
+                                  draggable={false}
+                                  style={{
+                                    transform: `scale(${zoomScale})`,
+                                    transition: pinchStartRef.current
+                                      ? "none"
+                                      : "transform 160ms ease-out",
+                                  }}
+                                  className="h-full w-full select-none object-contain"
+                                />
+                                {slides.length > 1 && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCarouselSlideIdx((i) =>
+                                          i <= 0 ? slides.length - 1 : i - 1
+                                        );
+                                      }}
+                                      aria-label="Previous slide"
+                                      className="pointer-events-auto absolute left-2 top-1/2 z-[60] -translate-y-1/2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80 cursor-pointer"
+                                    >
+                                      <ChevronLeft className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCarouselSlideIdx((i) =>
+                                          i >= slides.length - 1 ? 0 : i + 1
+                                        );
+                                      }}
+                                      aria-label="Next slide"
+                                      className="pointer-events-auto absolute right-2 top-1/2 z-[60] -translate-y-1/2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80 cursor-pointer"
+                                    >
+                                      <ChevronRight className="h-4 w-4" />
+                                    </button>
+                                    <div
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      className="absolute bottom-3 left-1/2 z-50 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1"
+                                    >
+                                      {slides.map((_, idx) => (
+                                        <button
+                                          key={idx}
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setCarouselSlideIdx(idx);
+                                          }}
+                                          aria-label={`Slide ${idx + 1}`}
+                                          className={`h-1.5 rounded-full transition-all cursor-pointer ${idx === carouselSlideIdx % slides.length
+                                              ? "w-4 bg-white"
+                                              : "w-1.5 bg-white/45"
+                                            }`}
+                                        />
+                                      ))}
+                                    </div>
+                                  </>
+                                )}
+                              </>
+                            );
+                          })()}
+                          {zoomScale > 1.05 && (
+                            <button
+                              type="button"
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={() => setZoomScale(1)}
+                              className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
+                            >
+                              {zoomScale.toFixed(1)}x · Reset
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
-                  <PreviewAnnotationCanvas
-                    activeTool={activeTool}
-                    color={inkColor}
-                    lines={lines}
-                    texts={texts}
-                    onLinesChange={setLines}
-                    onTextsChange={setTexts}
-                    onTextDragStateChange={setIsDraggingText}
-                    currentVideoTime={
-                      currentItem.media_type === "video" ? videoTime : undefined
-                    }
-                    onDrawStart={() => {
-                      const v = videoRef.current;
-                      if (v && !v.paused) {
-                        v.pause();
-                        setIsPaused(true);
+                    <PreviewAnnotationCanvas
+                      activeTool={activeTool}
+                      color={inkColor}
+                      lines={lines}
+                      texts={texts}
+                      onLinesChange={setLines}
+                      onTextsChange={setTexts}
+                      onTextDragStateChange={setIsDraggingText}
+                      currentVideoTime={
+                        currentItem.media_type === "video" ? videoTime : undefined
                       }
-                    }}
-                  />
+                      onDrawStart={() => {
+                        const v = videoRef.current;
+                        if (v && !v.paused) {
+                          v.pause();
+                          setIsPaused(true);
+                        }
+                      }}
+                    />
 
-                  {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
-                  <div
-                    ref={micControlsRef}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-2.5 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
-                      activeTool || voice.isListening
-                        ? "opacity-100"
-                        : "opacity-40 hover:opacity-80"
-                    }`}
-                  >
-                    {(lines.length > 0 || texts.length > 0) && (
+                    {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
+                    <div
+                      ref={micControlsRef}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className={`absolute top-2.5 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${activeTool || voice.isListening
+                          ? "opacity-100"
+                          : "opacity-40 hover:opacity-80"
+                        }`}
+                    >
+                      {(lines.length > 0 || texts.length > 0) && (
+                        <button
+                          type="button"
+                          onClick={handleUndo}
+                          aria-label="Undo"
+                          title="Undo"
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+                        >
+                          <Undo2 className="h-4 w-4" />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={handleUndo}
-                        aria-label="Undo"
-                        title="Undo"
-                        className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+                        onClick={() => toggleTool("draw")}
+                        aria-label="Draw"
+                        title="Draw"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${activeTool === "draw"
+                            ? "bg-amber-400 text-zinc-950 shadow-md"
+                            : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
                       >
-                        <Undo2 className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" />
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => toggleTool("draw")}
-                      aria-label="Draw"
-                      title="Draw"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
-                        activeTool === "draw"
-                          ? "bg-amber-400 text-zinc-950 shadow-md"
-                          : "bg-black/55 text-white hover:bg-black/75"
-                      }`}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleTool("text")}
-                      aria-label="Add text"
-                      title="Text"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${
-                        activeTool === "text"
-                          ? "bg-amber-400 text-zinc-950 shadow-md"
-                          : "bg-black/55 text-white hover:bg-black/75"
-                      }`}
-                    >
-                      Aa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleTool("eraser")}
-                      aria-label="Eraser"
-                      title="Eraser"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
-                        activeTool === "eraser"
-                          ? "bg-amber-400 text-zinc-950 shadow-md"
-                          : "bg-black/55 text-white hover:bg-black/75"
-                      }`}
-                    >
-                      <Eraser className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowCommentInput((v) => !v)}
-                      aria-label="Add comment"
-                      title="Comment"
-                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
-                        showCommentInput || typedComment.trim()
-                          ? "bg-amber-400 text-zinc-950 shadow-md"
-                          : "bg-black/55 text-white hover:bg-black/75"
-                      }`}
-                    >
-                      <MessageSquareText className="h-4 w-4" />
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleTool("text")}
+                        aria-label="Add text"
+                        title="Text"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${activeTool === "text"
+                            ? "bg-amber-400 text-zinc-950 shadow-md"
+                            : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
+                      >
+                        Aa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleTool("eraser")}
+                        aria-label="Eraser"
+                        title="Eraser"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${activeTool === "eraser"
+                            ? "bg-amber-400 text-zinc-950 shadow-md"
+                            : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
+                      >
+                        <Eraser className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowCommentInput((v) => !v)}
+                        aria-label="Add comment"
+                        title="Comment"
+                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${showCommentInput || typedComment.trim()
+                            ? "bg-amber-400 text-zinc-950 shadow-md"
+                            : "bg-black/55 text-white hover:bg-black/75"
+                          }`}
+                      >
+                        <MessageSquareText className="h-4 w-4" />
+                      </button>
+                    </div>
 
-                  {/* Floating live transcript & bottom-center Mic + Send buttons */}
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
-                  >
+                    {/* Floating live transcript & bottom-center Mic + Send buttons */}
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
+                    >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
                         <div className="w-full max-w-[300px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
                           {voice.error ? (
@@ -1299,11 +1394,10 @@ export function ClientFeedClient() {
                               <div className="flex w-full items-center justify-between gap-2">
                                 <p className="flex items-center gap-2 font-medium tabular-nums">
                                   <span
-                                    className={`inline-block h-2 w-2 rounded-full ${
-                                      voice.isListening
+                                    className={`inline-block h-2 w-2 rounded-full ${voice.isListening
                                         ? "animate-pulse bg-red-500"
                                         : "bg-amber-400"
-                                    }`}
+                                      }`}
                                   />
                                   {voice.isListening
                                     ? `Recording · ${voice.formattedDuration}`
@@ -1349,11 +1443,10 @@ export function ClientFeedClient() {
                               aria-label={`Color ${swatch.label}`}
                               title={swatch.label}
                               style={{ backgroundColor: swatch.hex }}
-                              className={`h-5 w-5 rounded-full transition cursor-pointer ${
-                                inkColor === swatch.hex
+                              className={`h-5 w-5 rounded-full transition cursor-pointer ${inkColor === swatch.hex
                                   ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
                                   : "ring-1 ring-white/30 hover:scale-110"
-                              }`}
+                                }`}
                             />
                           ))}
                         </div>
@@ -1435,11 +1528,10 @@ export function ClientFeedClient() {
                           title={
                             voice.isListening ? "Pause recording" : "Record / Resume"
                           }
-                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-colors cursor-pointer ${
-                            voice.isListening
+                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-colors cursor-pointer ${voice.isListening
                               ? "animate-pulse bg-red-600 text-white ring-4 ring-red-500/35"
                               : "bg-red-500 text-white hover:bg-red-600"
-                          }`}
+                            }`}
                         >
                           {voice.isListening ? (
                             <Pause className="h-5 w-5 fill-current" />
@@ -1459,6 +1551,14 @@ export function ClientFeedClient() {
                             const combined = [voiceLabel, typedComment.trim()]
                               .filter(Boolean)
                               .join(" · ");
+                            for (const qn of queuedNotes) {
+                              await handleFeedbackSubmit({
+                                comment: qn.comment,
+                                lines: qn.lines,
+                                texts: qn.texts,
+                              });
+                            }
+                            setQueuedNotes([]);
                             await handleFeedbackSubmit({
                               comment: combined,
                               lines,
@@ -1474,153 +1574,179 @@ export function ClientFeedClient() {
                           className="inline-flex h-12 items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg transition hover:bg-neutral-100 active:scale-95 cursor-pointer"
                         >
                           <Send className="h-4 w-4" />
-                          <span>Send</span>
+                          <span>
+                            Send{queuedNotes.length > 0 ? ` (${queuedNotes.length + (lines.length > 0 || texts.length > 0 || typedComment.trim() ? 1 : 0)})` : ""}
+                          </span>
                         </button>
-                      </div>
-                    </div>
-                </div>
 
-                {/* Bottom-sheet Comment Drawer with darkened backdrop */}
-                {showCommentInput && (
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setShowCommentInput(false)}
-                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
-                  >
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
-                    >
-                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
-                      <h3 className="text-sm font-bold text-neutral-950">
-                        Add your comment
-                      </h3>
-                      <textarea
-                        rows={3}
-                        autoFocus
-                        value={typedComment}
-                        onChange={(e) => setTypedComment(e.target.value)}
-                        placeholder="Add your comment here..."
-                        className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
-                      />
-                      <div className="mt-3 flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowCommentInput(false)}
-                          className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
-                        >
-                          Done
-                        </button>
+                        {currentItem.media_type === "video" &&
+                          (lines.length > 0 ||
+                            texts.length > 0 ||
+                            typedComment.trim().length > 0) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ts = videoRef.current
+                                  ? Number(videoRef.current.currentTime.toFixed(2))
+                                  : lines[0]?.timestamp ?? null;
+                                setQueuedNotes((prev) => [
+                                  ...prev,
+                                  {
+                                    lines,
+                                    texts,
+                                    comment: typedComment.trim(),
+                                    timestamp_seconds: ts,
+                                  },
+                                ]);
+                                clearInlineDraft();
+                                setTypedComment("");
+                                setShowCommentInput(false);
+                              }}
+                              title="Save this timestamped note and add another"
+                              className="inline-flex h-12 items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500 px-4 text-xs font-semibold text-zinc-950 shadow-lg transition hover:bg-amber-400 active:scale-95 cursor-pointer"
+                            >
+                              <span>+ Add ({queuedNotes.length + 1})</span>
+                            </button>
+                          )}
                       </div>
                     </div>
                   </div>
-                )}
 
-                {/* Single unified caption (expands upward with blur over the whole card) */}
-                {!captionExpanded && (
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setCaptionExpanded(true)}
-                    className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${
-                      isLight
-                        ? "border-black/[0.06] bg-white"
-                        : "border-white/[0.06] bg-[#0e0e0e]"
-                    }`}
-                  >
-                    {/* Profile + Instagram-style Music/Audio row above caption */}
-                    <div className="mb-2 flex items-center gap-2.5">
+                  {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+                  {showCommentInput && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setShowCommentInput(false)}
+                      className="absolute inset-0 z-40 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+                    >
                       <div
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                          isLight
-                            ? "bg-neutral-900 text-white"
-                            : "bg-white/15 text-white"
-                        }`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
                       >
-                        {(currentItem.brand_name ?? "GL")
-                          .slice(0, 2)
-                          .toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          className={`truncate text-xs font-semibold leading-tight ${
-                            isLight ? "text-neutral-950" : "text-white"
-                          }`}
-                        >
-                          {currentItem.brand_name ?? "glowlab.ph"}
-                        </p>
-                        {currentItem.audio_label && (
-                          <p
-                            className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
-                              isLight ? "text-neutral-500" : "text-neutral-400"
-                            }`}
+                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
+                        <h3 className="text-sm font-bold text-neutral-950">
+                          Add your comment
+                        </h3>
+                        <textarea
+                          rows={3}
+                          autoFocus
+                          value={typedComment}
+                          onChange={(e) => setTypedComment(e.target.value)}
+                          placeholder="Add your comment here..."
+                          className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
+                        />
+                        <div className="mt-3 flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowCommentInput(false)}
+                            className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
                           >
-                            <span aria-hidden="true">♪</span>
-                            <span>{currentItem.audio_label}</span>
-                          </p>
-                        )}
+                            Done
+                          </button>
+                        </div>
                       </div>
                     </div>
+                  )}
 
-                    {currentItem.caption && (
-                      <p
-                        className={`line-clamp-3 text-[13px] leading-relaxed ${
-                          isLight ? "text-neutral-700" : "text-neutral-200"
-                        }`}
-                      >
-                        {currentItem.caption}
-                      </p>
-                    )}
-                    {currentItem.caption &&
-                      (currentItem.caption.length > 130 ||
-                        currentItem.caption.split("\n").length > 3) && (
-                        <span
-                          className={`mt-1 inline-block text-xs font-medium ${
-                            isLight
-                              ? "text-neutral-500 hover:text-neutral-900"
-                              : "text-neutral-400 hover:text-white"
-                          }`}
-                        >
-                          ... See more
-                        </span>
-                      )}
-                  </div>
-                )}
-
-                {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
-                {captionExpanded && (
-                  <div
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => setCaptionExpanded(false)}
-                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/75 p-5 text-left backdrop-blur-sm"
-                  >
+                  {/* Single unified caption (expands upward with blur over the whole card) */}
+                  {!captionExpanded && (
                     <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="max-h-[85%] space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setCaptionExpanded(true)}
+                      className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${isLight
+                          ? "border-black/[0.06] bg-white"
+                          : "border-white/[0.06] bg-[#0e0e0e]"
+                        }`}
                     >
-                      <div className="flex items-center gap-2 text-[11px] font-medium text-neutral-300">
-                        <span className="font-semibold uppercase tracking-wider text-white">
-                          {currentItem.platform}
-                        </span>
+                      {/* Profile + Instagram-style Music/Audio row above caption */}
+                      <div className="mb-2 flex items-center gap-2.5">
+                        <div
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${isLight
+                              ? "bg-neutral-900 text-white"
+                              : "bg-white/15 text-white"
+                            }`}
+                        >
+                          {(currentItem.brand_name ?? "GL")
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p
+                            className={`truncate text-xs font-semibold leading-tight ${isLight ? "text-neutral-950" : "text-white"
+                              }`}
+                          >
+                            {currentItem.brand_name ?? "glowlab.ph"}
+                          </p>
+                          {currentItem.audio_label && (
+                            <p
+                              className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${isLight ? "text-neutral-500" : "text-neutral-400"
+                                }`}
+                            >
+                              <span aria-hidden="true">♪</span>
+                              <span>{currentItem.audio_label}</span>
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      <h3 className="text-base font-bold leading-snug text-white">
-                        {currentItem.title}
-                      </h3>
+
                       {currentItem.caption && (
-                        <p className="text-sm leading-relaxed whitespace-pre-wrap text-neutral-100">
+                        <p
+                          className={`line-clamp-3 text-[13px] leading-relaxed ${isLight ? "text-neutral-700" : "text-neutral-200"
+                            }`}
+                        >
                           {currentItem.caption}
                         </p>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setCaptionExpanded(false)}
-                        className="pt-1 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
-                      >
-                        See less
-                      </button>
+                      {currentItem.caption &&
+                        (currentItem.caption.length > 130 ||
+                          currentItem.caption.split("\n").length > 3) && (
+                          <span
+                            className={`mt-1 inline-block text-xs font-medium ${isLight
+                                ? "text-neutral-500 hover:text-neutral-900"
+                                : "text-neutral-400 hover:text-white"
+                              }`}
+                          >
+                            ... See more
+                          </span>
+                        )}
                     </div>
-                  </div>
-                )}
-              </motion.article>
+                  )}
+
+                  {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
+                  {captionExpanded && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setCaptionExpanded(false)}
+                      className="absolute inset-0 z-40 flex flex-col justify-end bg-black/75 p-5 text-left backdrop-blur-sm"
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="max-h-[85%] space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        <div className="flex items-center gap-2 text-[11px] font-medium text-neutral-300">
+                          <span className="font-semibold uppercase tracking-wider text-white">
+                            {currentItem.platform}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold leading-snug text-white">
+                          {currentItem.title}
+                        </h3>
+                        {currentItem.caption && (
+                          <p className="text-sm leading-relaxed whitespace-pre-wrap text-neutral-100">
+                            {currentItem.caption}
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setCaptionExpanded(false)}
+                          className="pt-1 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
+                        >
+                          See less
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </motion.article>
               </div>
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
               <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
@@ -1672,23 +1798,20 @@ export function ClientFeedClient() {
             {/* Top Month + Mode Switcher Skeleton */}
             <div className="flex shrink-0 items-center justify-between px-4">
               <div
-                className={`h-8 w-40 animate-pulse rounded-full ${
-                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
-                }`}
+                className={`h-8 w-40 animate-pulse rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                  }`}
               />
               <div
-                className={`h-8 w-28 animate-pulse rounded-full ${
-                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
-                }`}
+                className={`h-8 w-28 animate-pulse rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                  }`}
               />
             </div>
 
             {/* Summary Strip Skeleton */}
             <div className="shrink-0 px-4">
               <div
-                className={`h-9 w-full animate-pulse rounded-2xl ${
-                  isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                }`}
+                className={`h-9 w-full animate-pulse rounded-2xl ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                  }`}
               />
             </div>
 
@@ -1697,9 +1820,8 @@ export function ClientFeedClient() {
               {Array.from({ length: 7 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className={`h-14 w-12 shrink-0 animate-pulse rounded-2xl ${
-                    isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                  }`}
+                  className={`h-14 w-12 shrink-0 animate-pulse rounded-2xl ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                    }`}
                 />
               ))}
             </div>
@@ -1709,43 +1831,36 @@ export function ClientFeedClient() {
               {[0, 1].map((idx) => (
                 <div
                   key={idx}
-                  className={`animate-pulse rounded-[26px] p-4 ring-1 ${
-                    isLight
+                  className={`animate-pulse rounded-[26px] p-4 ring-1 ${isLight
                       ? "bg-white ring-black/[0.06]"
                       : "bg-[#121214] ring-white/[0.06]"
-                  }`}
+                    }`}
                 >
                   <div className="mb-3 flex items-center justify-between">
                     <div
-                      className={`h-4 w-32 rounded-full ${
-                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
-                      }`}
+                      className={`h-4 w-32 rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                        }`}
                     />
                     <div
-                      className={`h-3.5 w-14 rounded-full ${
-                        isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
-                      }`}
+                      className={`h-3.5 w-14 rounded-full ${isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
+                        }`}
                     />
                   </div>
                   <div
-                    className={`rounded-[20px] p-3 ${
-                      isLight ? "bg-neutral-50" : "bg-black/40"
-                    }`}
+                    className={`rounded-[20px] p-3 ${isLight ? "bg-neutral-50" : "bg-black/40"
+                      }`}
                   >
                     <div
-                      className={`aspect-[16/10] w-full rounded-2xl ${
-                        isLight ? "bg-black/[0.07]" : "bg-white/[0.07]"
-                      }`}
+                      className={`aspect-[16/10] w-full rounded-2xl ${isLight ? "bg-black/[0.07]" : "bg-white/[0.07]"
+                        }`}
                     />
                     <div
-                      className={`mt-3 h-4 w-2/3 rounded-full ${
-                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
-                      }`}
+                      className={`mt-3 h-4 w-2/3 rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                        }`}
                     />
                     <div
-                      className={`mt-2 h-3 w-1/2 rounded-full ${
-                        isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                      }`}
+                      className={`mt-2 h-3 w-1/2 rounded-full ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                        }`}
                     />
                   </div>
                 </div>
@@ -1895,11 +2010,10 @@ export function ClientFeedClient() {
                   <button
                     type="button"
                     onClick={() => toggleTheme("dark")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
-                      themeMode === "dark"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${themeMode === "dark"
                         ? "bg-white text-black"
                         : "text-zinc-400 hover:text-white"
-                    }`}
+                      }`}
                   >
                     <Moon className="h-3 w-3" />
                     <span>Dark</span>
@@ -1907,11 +2021,10 @@ export function ClientFeedClient() {
                   <button
                     type="button"
                     onClick={() => toggleTheme("light")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
-                      themeMode === "light"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${themeMode === "light"
                         ? "bg-white text-black"
                         : "text-zinc-400 hover:text-white"
-                    }`}
+                      }`}
                   >
                     <Sun className="h-3 w-3" />
                     <span>Light</span>
@@ -1955,11 +2068,10 @@ export function ClientFeedClient() {
                       aria-label={`Ink color ${opt.label}`}
                       title={opt.label}
                       style={{ backgroundColor: opt.value }}
-                      className={`h-7 w-7 rounded-full transition ${
-                        inkColor === opt.value
+                      className={`h-7 w-7 rounded-full transition ${inkColor === opt.value
                           ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
                           : "opacity-65 hover:opacity-100"
-                      }`}
+                        }`}
                     />
                   ))}
                 </div>
@@ -1987,28 +2099,25 @@ export function ClientFeedClient() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${
-              isLight
+            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${isLight
                 ? "bg-white text-neutral-900 ring-black/[0.08]"
                 : "bg-[#111111] text-white ring-white/[0.08]"
-            }`}
+              }`}
           >
             <div>
               <div
-                className={`flex items-center justify-between border-b pb-4 ${
-                  isLight ? "border-black/[0.08]" : "border-white/[0.08]"
-                }`}
+                className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-black/[0.08]" : "border-white/[0.08]"
+                  }`}
               >
                 <span className="text-sm font-semibold">Menu</span>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close menu"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${
-                    isLight
+                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${isLight
                       ? "bg-black/[0.06] text-neutral-700 hover:text-neutral-950"
                       : "bg-white/[0.06] text-neutral-300 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2031,15 +2140,14 @@ export function ClientFeedClient() {
                         setActiveTab(item.id);
                         setMenuOpen(false);
                       }}
-                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition cursor-pointer ${
-                        active
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition cursor-pointer ${active
                           ? isLight
                             ? "bg-neutral-900 text-white"
                             : "bg-white text-black"
                           : isLight
-                          ? "text-neutral-700 hover:bg-black/[0.05] hover:text-neutral-950"
-                          : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
-                      }`}
+                            ? "text-neutral-700 hover:bg-black/[0.05] hover:text-neutral-950"
+                            : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+                        }`}
                     >
                       <span className="inline-flex items-center gap-3">
                         <Icon className="h-4 w-4" />
@@ -2047,15 +2155,14 @@ export function ClientFeedClient() {
                       </span>
                       {item.count !== undefined && item.count > 0 && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                            active
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${active
                               ? isLight
                                 ? "bg-white/20 text-white"
                                 : "bg-black/15 text-black"
                               : isLight
-                              ? "bg-black/[0.07] text-neutral-600"
-                              : "bg-white/[0.08] text-neutral-400"
-                          }`}
+                                ? "bg-black/[0.07] text-neutral-600"
+                                : "bg-white/[0.08] text-neutral-400"
+                            }`}
                         >
                           {item.count}
                         </span>
@@ -2072,9 +2179,8 @@ export function ClientFeedClient() {
                 setMenuOpen(false);
                 setShowSignOutConfirm(true);
               }}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-medium text-rose-500 transition hover:bg-rose-500/15 cursor-pointer ${
-                isLight ? "bg-rose-500/10" : "bg-white/[0.06]"
-              }`}
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-medium text-rose-500 transition hover:bg-rose-500/15 cursor-pointer ${isLight ? "bg-rose-500/10" : "bg-white/[0.06]"
+                }`}
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>

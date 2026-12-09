@@ -329,19 +329,25 @@ export function AgencyDashboardClient() {
                     : [];
 
             const signedUrls = await Promise.all(
-              allPaths.map(async (p) => {
+              allPaths.map(async (p, idx) => {
                 try {
-                  const urlRes = await fetch("/api/media/signed-url", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ media_path: p }),
-                  });
-                  if (urlRes.ok) {
-                    const urlJson = (await urlRes.json()) as {
-                      signed_url?: string;
-                    };
-                    return urlJson.signed_url ?? "";
+                  if (idx === 0) {
+                    const urlRes = await fetch("/api/media/signed-url", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ media_path: p }),
+                    });
+                    if (urlRes.ok) {
+                      const urlJson = (await urlRes.json()) as {
+                        signed_url?: string;
+                      };
+                      if (urlJson.signed_url) return urlJson.signed_url;
+                    }
                   }
+                  const { data: signedData } = await createClient().storage
+                    .from("content-media")
+                    .createSignedUrl(p, 3600);
+                  if (signedData?.signedUrl) return signedData.signedUrl;
                 } catch {}
                 return "";
               })
@@ -1422,6 +1428,7 @@ export function AgencyDashboardClient() {
               "Client"
             : "Client"
         }
+        agencyAuthorName={activeDisplayName}
         notes={
           selectedContentDetail
             ? feedbackByContentId[selectedContentDetail.id] ?? []
@@ -1429,31 +1436,47 @@ export function AgencyDashboardClient() {
         }
         reuploadingId={reuploadingId}
         onClose={() => setSelectedContentDetail(null)}
-        onReuploadRevision={async (item, f) => {
+        onReuploadRevision={async (item, f, replaceSlideIndex) => {
           await handleReuploadRevision(item, f);
-          setSelectedContentDetail(null);
-        }}
-        onDeleteContent={async (item) => {
-          try {
-            const res = await fetch(`/api/content/${item.id}`, {
-              method: "DELETE",
-            });
-            if (!res.ok) {
-              const json = await res.json().catch(() => ({}));
-              setErrorMsg(
-                json.error || `Failed to delete content (${res.status}).`
+          if (
+            typeof replaceSlideIndex === "number" &&
+            typeof window !== "undefined"
+          ) {
+            try {
+              const newUrl = URL.createObjectURL(f);
+              setContent((prev) =>
+                prev.map((c) => {
+                  if (c.id !== item.id) return c;
+                  const existing =
+                    (c as SharedContentItem & { media_urls?: string[] }).media_urls ??
+                    (c.media_url ? [c.media_url] : []);
+                  const nextUrls = [...existing];
+                  nextUrls[replaceSlideIndex] = newUrl;
+                  return {
+                    ...c,
+                    media_url: nextUrls[0] ?? newUrl,
+                    media_urls: nextUrls,
+                  } as SharedContentItem;
+                })
               );
-              setSelectedContentDetail(null);
-              return;
-            }
-            setContent((prev) => prev.filter((c) => c.id !== item.id));
-            setSelectedContentDetail(null);
-          } catch (err) {
-            setErrorMsg(
-              err instanceof Error ? err.message : "Failed to delete content."
-            );
-            setSelectedContentDetail(null);
+            } catch {}
           }
+          setFeedbackByContentId((prev) => ({ ...prev, [item.id]: [] }));
+          if (typeof window !== "undefined") {
+            try {
+              const rawV = window.localStorage.getItem("vouchly_video_annotations_v1");
+              if (rawV) {
+                const mapV = JSON.parse(rawV) as Record<string, unknown>;
+                delete mapV[item.id];
+                window.localStorage.setItem("vouchly_video_annotations_v1", JSON.stringify(mapV));
+              }
+              const rawC = window.localStorage.getItem("vouchly_revision_cleared_at_v1");
+              const mapC = rawC ? (JSON.parse(rawC) as Record<string, string>) : {};
+              mapC[item.id] = new Date().toISOString();
+              window.localStorage.setItem("vouchly_revision_cleared_at_v1", JSON.stringify(mapC));
+            } catch {}
+          }
+          setSelectedContentDetail(null);
         }}
       />
       <EditAgencyProfileModal
