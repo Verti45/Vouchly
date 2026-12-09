@@ -1549,41 +1549,108 @@ export function ClientFeedClient() {
                       className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
                     >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[300px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white backdrop-blur-md ring-1 ring-white/15">
+                        <div className="w-full max-w-[280px] bg-transparent px-2 py-1.5 text-xs text-white">
                           {voice.error ? (
-                            <p className="text-rose-400">{voice.error}</p>
-                          ) : (
-                            <div className="flex flex-col items-center gap-2">
-                              <div className="flex w-full items-center justify-between gap-2">
-                                <p className="flex items-center gap-2 font-medium tabular-nums">
+                            <p className="text-center text-rose-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                              {voice.error}
+                            </p>
+                          ) : voice.isListening || !voice.audioUrl ? (
+                            <div className="flex items-center justify-center gap-3 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                              <span
+                                className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
+                                  voice.isListening
+                                    ? "animate-pulse bg-red-500"
+                                    : "bg-amber-400"
+                                }`}
+                              />
+                              <div className="flex h-6 items-center gap-[3px]">
+                                {[
+                                  35, 65, 45, 85, 55, 100, 70, 40, 90, 60, 80,
+                                  50, 95, 65, 45, 75, 55, 85, 40, 60,
+                                ].map((h, idx) => (
                                   <span
-                                    className={`inline-block h-2 w-2 rounded-full ${voice.isListening
-                                        ? "animate-pulse bg-red-500"
-                                        : "bg-amber-400"
-                                      }`}
+                                    key={idx}
+                                    style={{ height: `${h}%` }}
+                                    className={`w-[2.5px] rounded-full bg-white ${
+                                      voice.isListening ? "animate-pulse" : "opacity-60"
+                                    }`}
                                   />
-                                  {voice.isListening
-                                    ? `Recording · ${voice.formattedDuration}`
-                                    : `Paused · ${voice.formattedDuration}`}
-                                </p>
-                                {!voice.isListening && (
-                                  <button
-                                    type="button"
-                                    onClick={voice.reset}
-                                    aria-label="Discard recording"
-                                    className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-neutral-300 transition hover:bg-white/20 hover:text-white cursor-pointer"
-                                  >
-                                    Clear
-                                  </button>
-                                )}
+                                ))}
                               </div>
-                              {!voice.isListening && voice.audioUrl && (
-                                <audio
-                                  src={voice.audioUrl}
-                                  controls
-                                  className="h-8 w-full"
-                                />
-                              )}
+                              <span className="shrink-0 text-xs font-semibold tabular-nums text-white">
+                                {voice.formattedDuration}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-center gap-3 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                              <audio
+                                ref={voiceAudioRef}
+                                src={voice.audioUrl}
+                                onTimeUpdate={(e) => {
+                                  const a = e.currentTarget;
+                                  const dur =
+                                    a.duration && Number.isFinite(a.duration)
+                                      ? a.duration
+                                      : 0;
+                                  setVoicePlayProgress(
+                                    dur > 0 ? (a.currentTime / dur) * 100 : 0
+                                  );
+                                }}
+                                onEnded={() => {
+                                  setIsPlayingVoice(false);
+                                  setVoicePlayProgress(0);
+                                }}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const a = voiceAudioRef.current;
+                                  if (!a) return;
+                                  if (a.paused) {
+                                    a.play().catch(() => {});
+                                    setIsPlayingVoice(true);
+                                  } else {
+                                    a.pause();
+                                    setIsPlayingVoice(false);
+                                  }
+                                }}
+                                aria-label={
+                                  isPlayingVoice
+                                    ? "Pause voice note"
+                                    : "Play voice note"
+                                }
+                                className="flex h-7 w-7 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                              >
+                                {isPlayingVoice ? (
+                                  <Pause className="h-5 w-5 fill-current" />
+                                ) : (
+                                  <Play className="h-5 w-5 translate-x-[1px] fill-current" />
+                                )}
+                              </button>
+                              <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
+                                {[
+                                  35, 65, 45, 85, 55, 100, 70, 40, 90, 60, 80,
+                                  50, 95, 65, 45, 75, 55, 85, 40, 60, 75, 50,
+                                ].map((h, idx, arr) => {
+                                  const pct = ((idx + 1) / arr.length) * 100;
+                                  const active =
+                                    voicePlayProgress > 0 &&
+                                    pct <= voicePlayProgress;
+                                  return (
+                                    <span
+                                      key={idx}
+                                      style={{ height: `${h}%` }}
+                                      className={`w-[2.5px] rounded-full transition-colors ${
+                                        active ? "bg-white" : "bg-white/65"
+                                      }`}
+                                    />
+                                  );
+                                })}
+                              </div>
+                              <span className="shrink-0 text-xs font-semibold tabular-nums text-white">
+                                {voice.formattedDuration}
+                              </span>
                             </div>
                           )}
                         </div>
@@ -1632,13 +1699,19 @@ export function ClientFeedClient() {
                           title={
                             voice.isListening ? "Pause recording" : "Record / Resume"
                           }
-                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-colors cursor-pointer ${voice.isListening
-                              ? "animate-pulse bg-red-600 text-white ring-4 ring-red-500/35"
-                              : "bg-red-500 text-white hover:bg-red-600"
-                            }`}
+                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
+                            voice.isListening
+                              ? "border-2 border-white bg-black/25 backdrop-blur-sm"
+                              : voice.isPaused
+                                ? "border-2 border-white bg-black/25 p-0.5 backdrop-blur-sm"
+                                : "bg-red-500 text-white hover:bg-red-600"
+                          }`}
                         >
                           {voice.isListening ? (
-                            <span className="block h-4 w-4 rounded-[4px] bg-red-500 transition-all duration-200" />
+                            <span className="flex items-center justify-center gap-1.5">
+                              <span className="block h-4 w-1.5 rounded-full bg-red-500" />
+                              <span className="block h-4 w-1.5 rounded-full bg-red-500" />
+                            </span>
                           ) : voice.isPaused ? (
                             <span className="block h-full w-full rounded-full bg-red-500 transition-all duration-200" />
                           ) : (
