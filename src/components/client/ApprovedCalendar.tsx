@@ -259,6 +259,16 @@ function SwipeableCalendarCard({
             : "bg-[#121214] ring-white/[0.09] hover:ring-white/[0.18]"
         }`}
       >
+        {/* Live Approve (green) / Feedback (amber) gradient wash while dragging */}
+        <motion.div
+          style={{ opacity: approveOpacity }}
+          className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-r from-emerald-500/35 via-emerald-400/15 to-transparent"
+        />
+        <motion.div
+          style={{ opacity: disapproveOpacity }}
+          className="pointer-events-none absolute inset-0 z-20 bg-gradient-to-l from-amber-400/35 via-amber-400/15 to-transparent"
+        />
+
         {/* Approve / Feedback pop overlay */}
         <AnimatePresence>
           {swipeFlash && (
@@ -378,6 +388,7 @@ export function ApprovedCalendar({
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
+  const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
 
   const verticalScrollRef = useRef<HTMLDivElement>(null);
   const dayStripRef = useRef<HTMLDivElement>(null);
@@ -499,6 +510,9 @@ export function ApprovedCalendar({
   const shortMonthName = viewMonth.toLocaleDateString("en-US", {
     month: "long",
   });
+  const shortMonthAbbr = viewMonth.toLocaleDateString("en-US", {
+    month: "short",
+  });
 
   // Smoothly center the active day pill in the top horizontal strip whenever activeDateKey changes
   useEffect(() => {
@@ -577,75 +591,78 @@ export function ApprovedCalendar({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden">
-      {/* Top Month + Cards/Month Switcher */}
-      <div className="flex shrink-0 items-center justify-between gap-2 px-4">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => shiftMonth(-1)}
-            aria-label="Previous month"
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
-              isLight
-                ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1] hover:text-neutral-950"
-                : "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12] hover:text-white"
-            }`}
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={jumpToFirstOfMonth}
-            title="Jump to 1st of month"
-            className={`rounded-full px-2 py-1 text-sm font-bold tracking-tight transition cursor-pointer ${
-              isLight
-                ? "text-neutral-950 hover:bg-black/[0.06]"
-                : "text-white hover:bg-white/[0.08]"
-            }`}
-          >
-            {monthLabel}
-          </button>
-          <button
-            type="button"
-            onClick={() => shiftMonth(1)}
-            aria-label="Next month"
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition cursor-pointer ${
-              isLight
-                ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1] hover:text-neutral-950"
-                : "bg-white/[0.06] text-neutral-300 hover:bg-white/[0.12] hover:text-white"
-            }`}
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
+      {/* 1. Top Month Header: <  December 2026  > */}
+      <div className="flex shrink-0 items-center justify-between px-4 pt-1">
+        <button
+          type="button"
+          onClick={() => shiftMonth(-1)}
+          aria-label="Previous month"
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+            isLight
+              ? "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
+              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
+          }`}
+        >
+          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+        </button>
 
+        <button
+          type="button"
+          onClick={jumpToFirstOfMonth}
+          title="Jump to 1st of month"
+          className={`rounded-full px-3 py-1 text-[15px] font-semibold tracking-tight transition cursor-pointer ${
+            isLight
+              ? "text-neutral-900 hover:bg-black/[0.04]"
+              : "text-white hover:bg-white/[0.08]"
+          }`}
+        >
+          {monthLabel}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => shiftMonth(1)}
+          aria-label="Next month"
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+            isLight
+              ? "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
+              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
+          }`}
+        >
+          <ChevronRight className="h-4 w-4 stroke-[2.25]" />
+        </button>
+      </div>
+
+      {/* 2. Full-Width Card / Month Segmented Control */}
+      <div className="shrink-0 px-4">
         <div
-          className={`inline-flex rounded-full p-0.5 text-[11px] ${
-            isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+          className={`grid grid-cols-2 rounded-xl p-1 text-xs ${
+            isLight ? "bg-neutral-100" : "bg-white/[0.08]"
           }`}
         >
           <button
             type="button"
             onClick={() => setViewMode("cards")}
-            className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+            className={`rounded-lg py-2 font-semibold transition cursor-pointer ${
               viewMode === "cards"
                 ? isLight
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-black"
+                  ? "bg-[#111827] text-white shadow-sm"
+                  : "bg-white text-black shadow-sm"
                 : isLight
                   ? "text-neutral-600 hover:text-neutral-950"
                   : "text-neutral-400 hover:text-white"
             }`}
           >
-            Cards
+            Card
           </button>
           <button
             type="button"
             onClick={() => setViewMode("month")}
-            className={`rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+            className={`rounded-lg py-2 font-semibold transition cursor-pointer ${
               viewMode === "month"
                 ? isLight
-                  ? "bg-neutral-900 text-white"
-                  : "bg-white text-black"
+                  ? "bg-[#111827] text-white shadow-sm"
+                  : "bg-white text-black shadow-sm"
                 : isLight
                   ? "text-neutral-600 hover:text-neutral-950"
                   : "text-neutral-400 hover:text-white"
@@ -656,96 +673,112 @@ export function ApprovedCalendar({
         </div>
       </div>
 
-      {/* Compact Month Summary Strip (no Design audits button) */}
+      {/* 3. Hero Approval Count Banner */}
       <div className="shrink-0 px-4">
         <div
-          className={`flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-medium ring-1 ${
-            isLight
-              ? "bg-indigo-50/70 text-indigo-900 ring-indigo-500/15"
-              : "bg-white/[0.04] text-neutral-300 ring-white/[0.08]"
+          className={`relative overflow-hidden rounded-2xl px-5 py-5 text-center ${
+            isLight ? "bg-neutral-100/90" : "bg-white/[0.06]"
           }`}
         >
-          <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-          <span>
-            {pendingCount} pending · {approvedCount} approved in {shortMonthName}
-          </span>
+          <p
+            className={`text-[21px] leading-[1.28] font-medium tracking-tight ${
+              isLight ? "text-[#111827]" : "text-white"
+            }`}
+          >
+            You have{" "}
+            <span className="font-bold text-orange-500">
+              {pendingCount} creative{pendingCount === 1 ? "" : "s"}
+            </span>
+            <br />
+            needed for approval
+          </p>
         </div>
       </div>
 
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
-          {/* Animated Horizontal Day Strip */}
-          <div
-            ref={dayStripRef}
-            className="flex shrink-0 gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {monthDays.map((d) => {
-              const isActive = d.dateKey === activeDateKey;
-              return (
-                <button
-                  key={d.dateKey}
-                  ref={(el) => {
-                    if (el) dayBtnRefs.current.set(d.dateKey, el);
-                    else dayBtnRefs.current.delete(d.dateKey);
-                  }}
-                  type="button"
-                  onClick={() => scrollToDayCard(d.dateKey)}
-                  className="relative flex w-12 shrink-0 flex-col items-center justify-center rounded-2xl py-2 transition cursor-pointer"
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="active-calendar-day-pill"
-                      transition={{
-                        type: "spring",
-                        stiffness: 420,
-                        damping: 32,
-                      }}
-                      className={`absolute inset-0 rounded-2xl ring-1 ${
-                        isLight
-                          ? "bg-indigo-50 ring-indigo-500/40"
-                          : "bg-white/[0.1] ring-indigo-400/50"
+          {/* 4. Animated Horizontal Day Strip */}
+          <div className="shrink-0">
+            <div
+              ref={dayStripRef}
+              className="flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {monthDays.map((d) => {
+                const isActive = d.dateKey === activeDateKey;
+                const hasPosts = d.count > 0;
+                return (
+                  <button
+                    key={d.dateKey}
+                    ref={(el) => {
+                      if (el) dayBtnRefs.current.set(d.dateKey, el);
+                      else dayBtnRefs.current.delete(d.dateKey);
+                    }}
+                    type="button"
+                    onClick={() => scrollToDayCard(d.dateKey)}
+                    className="relative flex w-12 shrink-0 flex-col items-center justify-center rounded-2xl py-2.5 transition cursor-pointer"
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="active-calendar-day-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 420,
+                          damping: 32,
+                        }}
+                        className={`absolute inset-0 rounded-2xl ${
+                          isLight ? "bg-[#111827]" : "bg-white"
+                        }`}
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 text-[10px] font-medium ${
+                        isActive
+                          ? isLight
+                            ? "text-white/80"
+                            : "text-black/70"
+                          : hasPosts
+                            ? "text-orange-500"
+                            : "text-neutral-500"
+                      }`}
+                    >
+                      {d.shortWeekday}
+                    </span>
+                    <span
+                      className={`relative z-10 mt-0.5 text-sm font-bold tabular-nums ${
+                        isActive
+                          ? isLight
+                            ? "text-white"
+                            : "text-black"
+                          : hasPosts
+                            ? "text-orange-500"
+                            : isLight
+                              ? "text-neutral-900"
+                              : "text-neutral-200"
+                      }`}
+                    >
+                      {d.dayNum}
+                    </span>
+                    <span
+                      className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
+                        isActive
+                          ? isLight
+                            ? "bg-white"
+                            : "bg-black"
+                          : hasPosts
+                            ? "bg-orange-500"
+                            : "bg-transparent"
                       }`}
                     />
-                  )}
-                  <span
-                    className={`relative z-10 text-[10px] font-medium ${
-                      isActive
-                        ? isLight
-                          ? "text-indigo-700"
-                          : "text-indigo-300"
-                        : "text-neutral-500"
-                    }`}
-                  >
-                    {d.shortWeekday}
-                  </span>
-                  <span
-                    className={`relative z-10 mt-0.5 text-sm font-bold tabular-nums ${
-                      isActive
-                        ? isLight
-                          ? "text-indigo-950"
-                          : "text-white"
-                        : d.isToday
-                          ? "text-emerald-400"
-                          : isLight
-                            ? "text-neutral-800"
-                            : "text-neutral-300"
-                    }`}
-                  >
-                    {d.dayNum}
-                  </span>
-                  <span
-                    className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
-                      d.count > 0
-                        ? isActive
-                          ? "bg-indigo-500"
-                          : "bg-emerald-400"
-                        : "bg-transparent"
-                    }`}
-                  />
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className={`mx-auto mt-1 h-[2px] w-28 rounded-full ${
+                isLight ? "bg-[#111827]/70" : "bg-white/30"
+              }`}
+            />
           </div>
 
           {/* Vertically Scrollable Swipeable Post Cards */}
@@ -826,19 +859,26 @@ export function ApprovedCalendar({
             </div>
             <div className="grid grid-cols-7 gap-y-2">
               {monthCells.map((cell) => {
-                const count = byDate.get(cell.dateKey)?.length ?? 0;
-                const isSelected = cell.dateKey === activeDateKey;
+                const cellPosts = byDate.get(cell.dateKey) ?? [];
+                const hasApproved = cellPosts.some((p) => p.status === "approved");
+                const hasPending = cellPosts.some(
+                  (p) => p.status === "pending" || p.status === "resubmitted"
+                );
+                const isSelected = !showAllMonthPosts && cell.dateKey === activeDateKey;
                 return (
                   <button
                     key={cell.dateKey}
                     type="button"
-                    onClick={() => setActiveDateKey(cell.dateKey)}
+                    onClick={() => {
+                      setActiveDateKey(cell.dateKey);
+                      setShowAllMonthPosts(false);
+                    }}
                     className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
                       cell.inMonth ? "" : "opacity-30"
                     }`}
                   >
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition ${
                         isSelected
                           ? isLight
                             ? "bg-neutral-950 font-semibold text-white"
@@ -854,45 +894,89 @@ export function ApprovedCalendar({
                     </span>
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        count > 0 ? "bg-emerald-400" : "bg-transparent"
+                        hasApproved
+                          ? "bg-orange-500"
+                          : hasPending
+                            ? "bg-amber-300"
+                            : "bg-transparent"
                       }`}
                     />
                   </button>
                 );
               })}
             </div>
+
+            {/* Legend + All in Month pill */}
+            <div
+              className={`mt-3 flex items-center justify-between border-t pt-3 ${
+                isLight ? "border-black/[0.06]" : "border-white/[0.08]"
+              }`}
+            >
+              <div className="flex items-center gap-3 text-[11px] text-neutral-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  Pending
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                  Approved
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllMonthPosts(true)}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  showAllMonthPosts
+                    ? isLight
+                      ? "bg-neutral-950 text-white"
+                      : "bg-white text-black"
+                    : isLight
+                      ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1]"
+                      : "bg-white/[0.08] text-neutral-300 hover:bg-white/[0.14]"
+                }`}
+              >
+                All in {shortMonthAbbr} ({monthPosts.length})
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-2 pb-6">
-            {(byDate.get(activeDateKey) ?? []).map((post) => {
-              const plat = getPlatformMeta(post.platform);
-              return (
-                <button
-                  key={post.id}
-                  type="button"
-                  onClick={() => onSelectPost?.(post)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left ring-1 transition cursor-pointer ${
-                    isLight
-                      ? "bg-white ring-black/[0.08] hover:ring-black/20"
-                      : "bg-[#121212] ring-white/[0.08] hover:ring-white/20"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p
-                      className={`truncate text-xs font-semibold ${
-                        isLight ? "text-neutral-950" : "text-white"
-                      }`}
-                    >
-                      {post.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-400">
-                      {plat.label} · {formatShortDate(activeDateKey)}
-                    </p>
+          {/* Full visual post cards below the Month calendar */}
+          <div className="flex flex-col gap-4 pb-8">
+            {(() => {
+              const displayedMonthPosts = showAllMonthPosts
+                ? monthPosts
+                : (byDate.get(activeDateKey) ?? []).map((post) => ({
+                    post,
+                    dateKey: activeDateKey,
+                  }));
+              if (displayedMonthPosts.length === 0) {
+                return (
+                  <div
+                    className={`rounded-[24px] border border-dashed p-6 text-center text-xs ${
+                      isLight
+                        ? "border-black/[0.1] bg-white text-neutral-500"
+                        : "border-white/[0.1] bg-[#121212] text-neutral-400"
+                    }`}
+                  >
+                    {showAllMonthPosts
+                      ? `No posts scheduled in ${shortMonthName}.`
+                      : `No posts on ${formatShortDate(activeDateKey)}.`}
                   </div>
-                  <StatusBadge status={post.status} />
-                </button>
-              );
-            })}
+                );
+              }
+              return displayedMonthPosts.map(({ post, dateKey }) => (
+                <SwipeableCalendarCard
+                  key={post.id}
+                  post={post}
+                  dateKey={dateKey}
+                  todayKey={todayKey}
+                  isLight={isLight}
+                  onSelect={onSelectPost}
+                  onApprove={onApprovePost}
+                  onDisapprove={onDisapprovePost}
+                />
+              ));
+            })()}
           </div>
         </div>
       )}

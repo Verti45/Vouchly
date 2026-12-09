@@ -7,3 +7,11 @@ build/
 supabase/.temp/
 *.tsbuildinfo
 next-env.d.ts
+
+# Mobile / Capacitor local secrets & build outputs
+*.jks
+*.keystore
+android/local.properties
+android/.gradle/
+android/app/build/
+ios/App/Pods/

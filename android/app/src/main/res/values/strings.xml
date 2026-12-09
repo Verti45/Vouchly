@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Vouchly</string>
+    <string name="title_activity_main">Vouchly</string>
+    <string name="package_name">com.vouchly.app</string>
+    <string name="custom_url_scheme">com.vouchly.app</string>
+</resources>

@@ -1,0 +1,19 @@
+{
+  "appId": "com.vouchly.app",
+  "appName": "Vouchly",
+  "webDir": "capacitor-web",
+  "server": {
+    "url": "https://vouchly-two.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https",
+    "errorPath": "index.html"
+  },
+  "android": {
+    "backgroundColor": "#000000",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#000000",
+    "contentInset": "automatic"
+  }
+}

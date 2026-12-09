@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
+  AnimatePresence,
   motion,
   useMotionValue,
   useTransform,
@@ -24,6 +25,7 @@ import {
   Volume2,
   VolumeX,
   RotateCcw,
+  RotateCw,
   Clock,
   RefreshCw,
   ShieldCheck,
@@ -34,7 +36,7 @@ import {
   Rewind,
   FastForward,
   Menu,
-  ArrowLeft,
+  ChevronLeft,
   Image as ImageIcon,
   MessageSquareText,
   Sun,
@@ -46,6 +48,13 @@ import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
+import { ApprovedGridView } from "@/components/client/ApprovedGridView";
+import { VideoDrawingOverlay } from "@/components/client/VideoDrawingOverlay";
+import {
+  formatTimestamp,
+  type NormalizedStroke,
+  type VideoAnnotation,
+} from "@/types/videoAnnotation";
 import {
   readSharedContent,
   writeSharedContent,
@@ -289,6 +298,7 @@ const UUID_RE =
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
+  const [feedViewMode, setFeedViewMode] = useState<"standard" | "grid">("standard");
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>([]);
@@ -299,11 +309,34 @@ export function ClientFeedClient() {
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [showVideoControls, setShowVideoControls] = useState(false);
+  const videoControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoAnnotationsByPost, setVideoAnnotationsByPost] = useState<
+    Record<string, VideoAnnotation[]>
+  >({});
+  const [videoSessionTimestamp, setVideoSessionTimestamp] = useState<
+    number | null
+  >(null);
+  const [videoDraftStrokes, setVideoDraftStrokes] = useState<
+    NormalizedStroke[]
+  >([]);
+  const [videoStrokeWidth] = useState(4.5);
+  const [selectedVideoAnnotationId, setSelectedVideoAnnotationId] = useState<
+    string | null
+  >(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
+  const [showVoiceDeleteMenu, setShowVoiceDeleteMenu] = useState(false);
+  const voiceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement>(null);
+  const [isPlayingVoice, setIsPlayingVoice] = useState(false);
+  const [voicePlayProgress, setVoicePlayProgress] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [carouselSlideIdx, setCarouselSlideIdx] = useState(0);
   const [queuedNotes, setQueuedNotes] = useState<
@@ -566,8 +599,21 @@ export function ClientFeedClient() {
   useEffect(() => {
     setCaptionExpanded(false);
     setIsPaused(false);
+    setVideoTime(0);
+    setVideoDuration(0);
+    setZoomScale(1);
+    setPanOffset({ x: 0, y: 0 });
+    setVideoSessionTimestamp(null);
+    setVideoDraftStrokes([]);
+    setSelectedVideoAnnotationId(null);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
+
+  useEffect(() => {
+    if (zoomScale <= 1) {
+      setPanOffset({ x: 0, y: 0 });
+    }
+  }, [zoomScale]);
 
   function toggleVideoPlayback() {
     const vid = videoRef.current;
@@ -581,9 +627,61 @@ export function ClientFeedClient() {
     }
   }
 
+  function handleVideoAutoPauseAndLock() {
+    const vid = videoRef.current;
+    if (vid && !vid.paused) {
+      vid.pause();
+      setIsPaused(true);
+    }
+    setSelectedVideoAnnotationId(null);
+    setVideoSessionTimestamp((prev) => {
+      if (prev !== null) return prev;
+      const exact = vid?.currentTime ?? videoTime;
+      return Number(exact.toFixed(2));
+    });
+  }
+
+  function handleSaveVideoAnnotationSession() {
+    if (!currentItem || videoSessionTimestamp === null) return;
+    if (videoDraftStrokes.length === 0) return;
+
+    const newAnnotation: VideoAnnotation = {
+      id: `vann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: videoSessionTimestamp,
+      formattedTime: formatTimestamp(videoSessionTimestamp),
+      strokes: videoDraftStrokes,
+      createdAt: new Date().toISOString(),
+    };
+
+    setVideoAnnotationsByPost((prev) => ({
+      ...prev,
+      [currentItem.id]: [...(prev[currentItem.id] ?? []), newAnnotation],
+    }));
+    setVideoDraftStrokes([]);
+    setVideoSessionTimestamp(null);
+    setSelectedVideoAnnotationId(newAnnotation.id);
+    setActiveTool(null);
+  }
+
+  function revealVideoControlsTemporarily() {
+    setShowVideoControls(true);
+    if (videoControlsTimerRef.current) {
+      clearTimeout(videoControlsTimerRef.current);
+    }
+    videoControlsTimerRef.current = setTimeout(() => {
+      setShowVideoControls(false);
+    }, 3000);
+  }
+
   useEffect(() => {
     return () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      if (videoControlsTimerRef.current) {
+        clearTimeout(videoControlsTimerRef.current);
+      }
+      if (voiceHoldTimerRef.current) {
+        clearTimeout(voiceHoldTimerRef.current);
+      }
     };
   }, []);
 
@@ -665,10 +763,75 @@ export function ClientFeedClient() {
   }
 
   function toggleTool(tool: Exclude<AnnotationTool, null>) {
-    setActiveTool((prev) => (prev === tool ? null : tool));
+    setActiveTool((prev) => {
+      const next = prev === tool ? null : tool;
+      if (
+        next &&
+        currentItem?.media_type === "video" &&
+        feedViewMode === "standard"
+      ) {
+        const vid = videoRef.current;
+        if (vid && !vid.paused) {
+          vid.pause();
+          setIsPaused(true);
+        }
+      }
+      return next;
+    });
+  }
+
+  function handleEraseVideoAtPoint(pt: { x: number; y: number }) {
+    const ERASE_RADIUS = 0.055;
+    const hitsStroke = (stroke: NormalizedStroke) =>
+      stroke.points.some(
+        (p) => Math.hypot(p.x - pt.x, p.y - pt.y) <= ERASE_RADIUS
+      );
+
+    setVideoDraftStrokes((prev) => prev.filter((s) => !hitsStroke(s)));
+    if (currentItem) {
+      setVideoAnnotationsByPost((prev) => {
+        const list = prev[currentItem.id] ?? [];
+        const updated = list
+          .map((ann) => ({
+            ...ann,
+            strokes: ann.strokes.filter((s) => !hitsStroke(s)),
+          }))
+          .filter((ann) => ann.strokes.length > 0 || Boolean(ann.comment));
+        return { ...prev, [currentItem.id]: updated };
+      });
+    }
+    const rect = previewRef.current?.getBoundingClientRect();
+    if (rect) {
+      const px = pt.x * rect.width;
+      const py = pt.y * rect.height;
+      setTexts((prev) =>
+        prev.filter((t) => Math.hypot(t.x - px, t.y - py) > 32)
+      );
+    }
   }
 
   function handleUndo() {
+    if (
+      currentItem?.media_type === "video" &&
+      feedViewMode === "standard"
+    ) {
+      if (videoDraftStrokes.length > 0) {
+        setVideoDraftStrokes((prev) => {
+          const next = prev.slice(0, -1);
+          if (next.length === 0) setVideoSessionTimestamp(null);
+          return next;
+        });
+        return;
+      }
+      const saved = videoAnnotationsByPost[currentItem.id] ?? [];
+      if (saved.length > 0) {
+        setVideoAnnotationsByPost((prev) => ({
+          ...prev,
+          [currentItem.id]: (prev[currentItem.id] ?? []).slice(0, -1),
+        }));
+        return;
+      }
+    }
     if (texts.length > 0 && (lines.length === 0 || activeTool === "text")) {
       setTexts((prev) => prev.slice(0, -1));
     } else {
@@ -912,7 +1075,7 @@ export function ClientFeedClient() {
         } ${isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
         }`}
     >
-      {/* Top Bar: hidden on Cards landing page; Back button + Title on Feed/Profile (menu hidden for open testing) */}
+      {/* Top Bar: hidden on Cards landing page; Overlay on Feed; Standard on Profile */}
       {activeTab !== "approved" && (
         <header
           className={`flex shrink-0 items-center justify-between pb-3 ${activeTab === "feed" ? "px-4" : ""
@@ -930,7 +1093,7 @@ export function ClientFeedClient() {
                 : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
               }`}
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
           </button>
 
           <span
@@ -1451,66 +1614,6 @@ export function ClientFeedClient() {
                           ))}
                         </div>
                       )}
-                      {/* Video transport pill above Record + Send for video posts */}
-                      {currentItem.media_type === "video" && currentItem.media_url && (
-                        <div className="mb-1 flex items-center gap-1.5 rounded-full bg-black/65 p-1 ring-1 ring-white/15 backdrop-blur-md">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const v = videoRef.current;
-                              if (v) v.currentTime = Math.max(0, v.currentTime - 5);
-                            }}
-                            aria-label="Rewind 5 seconds"
-                            title="Rewind 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                          >
-                            <Rewind className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={toggleVideoPlayback}
-                            aria-label={isPaused ? "Play video" : "Pause video"}
-                            title={isPaused ? "Play" : "Pause"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-black transition hover:bg-neutral-200 cursor-pointer"
-                          >
-                            {isPaused ? (
-                              <Play className="h-4 w-4 translate-x-0.5 fill-current" />
-                            ) : (
-                              <Pause className="h-4 w-4 fill-current" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const v = videoRef.current;
-                              if (v) {
-                                v.currentTime = Math.min(
-                                  v.duration || v.currentTime + 5,
-                                  v.currentTime + 5
-                                );
-                              }
-                            }}
-                            aria-label="Forward 5 seconds"
-                            title="Forward 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                          >
-                            <FastForward className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsMuted((m) => !m)}
-                            aria-label={isMuted ? "Unmute video" : "Mute video"}
-                            title={isMuted ? "Unmute" : "Mute"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white transition hover:bg-white/15 cursor-pointer"
-                          >
-                            {isMuted ? (
-                              <VolumeX className="h-4 w-4" />
-                            ) : (
-                              <Volume2 className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
                       <div className="flex items-center gap-3">
                         <motion.button
@@ -1518,12 +1621,13 @@ export function ClientFeedClient() {
                           onClick={voice.toggle}
                           whileHover={{ scale: 1.06 }}
                           whileTap={{ scale: 0.94 }}
-                          animate={{ scale: voice.isListening ? 1.1 : 1 }}
                           transition={{ type: "spring", stiffness: 420, damping: 22 }}
                           aria-label={
                             voice.isListening
                               ? "Pause recording"
-                              : "Record voice feedback"
+                              : voice.isPaused
+                                ? "Resume recording"
+                                : "Record voice feedback"
                           }
                           title={
                             voice.isListening ? "Pause recording" : "Record / Resume"
@@ -1534,7 +1638,9 @@ export function ClientFeedClient() {
                             }`}
                         >
                           {voice.isListening ? (
-                            <Pause className="h-5 w-5 fill-current" />
+                            <span className="block h-4 w-4 rounded-[4px] bg-red-500 transition-all duration-200" />
+                          ) : voice.isPaused ? (
+                            <span className="block h-full w-full rounded-full bg-red-500 transition-all duration-200" />
                           ) : (
                             <Mic className="h-5 w-5" />
                           )}
@@ -1748,6 +1854,17 @@ export function ClientFeedClient() {
                   )}
                 </motion.article>
               </div>
+            ) : feedViewMode === "grid" ? (
+              <ApprovedGridView
+                items={approvedItems}
+                isLight={isLight}
+                isLoading={isLoadingFeed}
+                onSelectItem={(item) => {
+                  clearInlineDraft();
+                  setFocusedItemId(item.id);
+                  setFeedViewMode("standard");
+                }}
+              />
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
               <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
@@ -1873,11 +1990,13 @@ export function ClientFeedClient() {
             isLight={isLight}
             onGoToFeed={() => {
               setFocusedItemId(null);
+              setFeedViewMode("standard");
               setActiveTab("feed");
             }}
             onSelectPost={(post) => {
               clearInlineDraft();
               setFocusedItemId(post.id);
+              setFeedViewMode("standard");
               setActiveTab("feed");
             }}
             onApprovePost={(post) => {
@@ -1886,6 +2005,7 @@ export function ClientFeedClient() {
             onDisapprovePost={(post) => {
               clearInlineDraft();
               setFocusedItemId(post.id);
+              setFeedViewMode("standard");
               setActiveTab("feed");
               setActiveTool("draw");
             }}
