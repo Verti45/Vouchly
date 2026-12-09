@@ -339,6 +339,32 @@ export function ClientFeedClient() {
   const [zoomScale, setZoomScale] = useState(1);
   const [, setPanOffset] = useState({ x: 0, y: 0 });
   const [carouselSlideIdx, setCarouselSlideIdx] = useState(0);
+  const [commentTimestamp, setCommentTimestamp] = useState<number | null>(null);
+
+  useEffect(() => {
+    function handleSpace(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        (e.target as HTMLElement | null)?.isContentEditable
+      ) {
+        return;
+      }
+      if (e.code === "Space" && videoRef.current) {
+        e.preventDefault();
+        if (videoRef.current.paused) {
+          videoRef.current.play().catch(() => {});
+          setIsPaused(false);
+        } else {
+          videoRef.current.pause();
+          setIsPaused(true);
+        }
+      }
+    }
+    window.addEventListener("keydown", handleSpace);
+    return () => window.removeEventListener("keydown", handleSpace);
+  }, []);
   const [queuedNotes, setQueuedNotes] = useState<
     Array<{
       lines: AnnotationLine[];
@@ -1007,6 +1033,19 @@ export function ClientFeedClient() {
         }
       }
 
+      const ts =
+        commentTimestamp ??
+        (target.media_type === "video" && videoRef.current
+          ? Number(videoRef.current.currentTime.toFixed(2))
+          : null);
+      if (ts !== null && payload.comment?.trim() && typeof window !== "undefined") {
+        try {
+          const raw = window.localStorage.getItem("vouchly_comment_timestamps_v1");
+          const map = raw ? (JSON.parse(raw) as Record<string, Record<string, number>>) : {};
+          map[target.id] = { ...(map[target.id] ?? {}), [payload.comment.trim()]: ts };
+          window.localStorage.setItem("vouchly_comment_timestamps_v1", JSON.stringify(map));
+        } catch {}
+      }
       fetch(`/api/content/${target.id}/approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1022,10 +1061,7 @@ export function ClientFeedClient() {
                 stageWidth: previewRef.current?.clientWidth || 360,
                 stageHeight: previewRef.current?.clientHeight || 450,
                 slide_index: carouselSlideIdx,
-                timestamp_seconds:
-                  target.media_type === "video" && videoRef.current
-                    ? Number(videoRef.current.currentTime.toFixed(2))
-                    : null,
+                timestamp_seconds: ts,
                 shapes: [
                   ...payload.lines.map((l) => ({
                     type: "freehand" as const,
@@ -1045,7 +1081,15 @@ export function ClientFeedClient() {
                   })),
                 ],
               }
-              : null,
+              : ts !== null
+                ? {
+                    stageWidth: previewRef.current?.clientWidth || 360,
+                    stageHeight: previewRef.current?.clientHeight || 450,
+                    slide_index: carouselSlideIdx,
+                    timestamp_seconds: ts,
+                    shapes: [],
+                  }
+                : null,
         }),
       })
         .then(async (res) => {
@@ -1535,7 +1579,19 @@ export function ClientFeedClient() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setShowCommentInput((v) => !v)}
+                        onClick={() => {
+                        setShowCommentInput((v) => {
+                          const next = !v;
+                          if (next && currentItem.media_type === "video" && videoRef.current) {
+                            videoRef.current.pause();
+                            setIsPaused(true);
+                            setCommentTimestamp(
+                              Number(videoRef.current.currentTime.toFixed(2))
+                            );
+                          }
+                          return next;
+                        });
+                      }}
                         aria-label="Add comment"
                         title="Comment"
                         className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${showCommentInput || typedComment.trim()
@@ -1732,11 +1788,66 @@ export function ClientFeedClient() {
                               .filter(Boolean)
                               .join(" · ");
                             for (const qn of queuedNotes) {
-                              await handleFeedbackSubmit({
-                                comment: qn.comment,
-                                lines: qn.lines,
-                                texts: qn.texts,
-                              });
+                              if (currentItem) {
+                                if (
+                                  qn.timestamp_seconds !== null &&
+                                  qn.comment.trim() &&
+                                  typeof window !== "undefined"
+                                ) {
+                                  try {
+                                    const raw = window.localStorage.getItem(
+                                      "vouchly_comment_timestamps_v1"
+                                    );
+                                    const map = raw
+                                      ? (JSON.parse(raw) as Record<
+                                          string,
+                                          Record<string, number>
+                                        >)
+                                      : {};
+                                    map[currentItem.id] = {
+                                      ...(map[currentItem.id] ?? {}),
+                                      [qn.comment.trim()]: qn.timestamp_seconds,
+                                    };
+                                    window.localStorage.setItem(
+                                      "vouchly_comment_timestamps_v1",
+                                      JSON.stringify(map)
+                                    );
+                                  } catch {}
+                                }
+                                await fetch(`/api/content/${currentItem.id}/feedback`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    version_id: (currentItem as { current_version_id?: string }).current_version_id,
+                                    comment:
+                                      qn.comment ||
+                                      `${qn.lines.length + qn.texts.length} annotation(s)`,
+                                    annotation_data: {
+                                      stageWidth: previewRef.current?.clientWidth || 360,
+                                      stageHeight: previewRef.current?.clientHeight || 450,
+                                      slide_index: carouselSlideIdx,
+                                      timestamp_seconds: qn.timestamp_seconds,
+                                      shapes: [
+                                        ...qn.lines.map((l) => ({
+                                          type: "freehand" as const,
+                                          points: l.points,
+                                          stroke: l.color,
+                                          strokeWidth: l.strokeWidth ?? 3.5,
+                                          timestamp: l.timestamp ?? qn.timestamp_seconds,
+                                        })),
+                                        ...qn.texts.map((t) => ({
+                                          id: t.id,
+                                          type: "pin" as const,
+                                          x: t.x,
+                                          y: t.y,
+                                          stroke: t.color,
+                                          label: t.text,
+                                        })),
+                                      ],
+                                    },
+                                  }),
+                                }).catch(() => {});
+                              }
                             }
                             setQueuedNotes([]);
                             await handleFeedbackSubmit({
@@ -1747,6 +1858,7 @@ export function ClientFeedClient() {
                               voiceDurationSec: durationSec,
                             });
                             setTypedComment("");
+                            setCommentTimestamp(null);
                             setShowCommentInput(false);
                           }}
                           aria-label="Send feedback"
@@ -1766,9 +1878,11 @@ export function ClientFeedClient() {
                             <button
                               type="button"
                               onClick={() => {
-                                const ts = videoRef.current
-                                  ? Number(videoRef.current.currentTime.toFixed(2))
-                                  : lines[0]?.timestamp ?? null;
+                                const ts =
+                                  commentTimestamp ??
+                                  (videoRef.current
+                                    ? Number(videoRef.current.currentTime.toFixed(2))
+                                    : lines[0]?.timestamp ?? null);
                                 setQueuedNotes((prev) => [
                                   ...prev,
                                   {
@@ -1780,6 +1894,8 @@ export function ClientFeedClient() {
                                 ]);
                                 clearInlineDraft();
                                 setTypedComment("");
+                                setCommentTimestamp(null);
+                                setActiveTool(null);
                                 setShowCommentInput(false);
                               }}
                               title="Save this timestamped note and add another"
@@ -1804,9 +1920,16 @@ export function ClientFeedClient() {
                         className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
                       >
                         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
-                        <h3 className="text-sm font-bold text-neutral-950">
-                          Add your comment
-                        </h3>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-bold text-neutral-950">
+                            Add your comment
+                          </h3>
+                          {commentTimestamp !== null && (
+                            <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                              {formatTimestamp(commentTimestamp)}
+                            </span>
+                          )}
+                        </div>
                         <textarea
                           rows={3}
                           autoFocus
