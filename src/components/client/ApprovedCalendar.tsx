@@ -561,9 +561,6 @@ export function ApprovedCalendar({
   const shortMonthName = viewMonth.toLocaleDateString("en-US", {
     month: "long",
   });
-  const shortMonthAbbr = viewMonth.toLocaleDateString("en-US", {
-    month: "short",
-  });
 
   // Smoothly center the active day pill in the top horizontal strip whenever activeDateKey changes
   useEffect(() => {
@@ -978,39 +975,6 @@ export function ApprovedCalendar({
                   </button>
                 );
               })}
-            </div>
-
-            {/* Legend + All in Month pill */}
-            <div
-              className={`mt-3 flex items-center justify-between border-t pt-3 ${
-                isLight ? "border-black/[0.06]" : "border-white/[0.08]"
-              }`}
-            >
-              <div className="flex items-center gap-3 text-[11px] text-neutral-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-                  Pending
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-                  Approved
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllMonthPosts(true)}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                  showAllMonthPosts
-                    ? isLight
-                      ? "bg-neutral-950 text-white"
-                      : "bg-white text-black"
-                    : isLight
-                      ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1]"
-                      : "bg-white/[0.08] text-neutral-300 hover:bg-white/[0.14]"
-                }`}
-              >
-                All in {shortMonthAbbr} ({monthPosts.length})
-              </button>
             </div>
           </div>
 
