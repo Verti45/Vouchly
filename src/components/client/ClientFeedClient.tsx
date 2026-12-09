@@ -41,7 +41,8 @@ import {
   MessageSquareText,
   Sun,
   Moon,
-  ChevronRight,
+  Grip,
+  GalleryVerticalEnd,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
@@ -337,16 +338,14 @@ export function ClientFeedClient() {
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [voicePlayProgress, setVoicePlayProgress] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
-  const [, setPanOffset] = useState({ x: 0, y: 0 });
-  const [carouselSlideIdx, setCarouselSlideIdx] = useState(0);
-  const [queuedNotes, setQueuedNotes] = useState<
-    Array<{
-      lines: AnnotationLine[];
-      texts: AnnotationText[];
-      comment: string;
-      timestamp_seconds: number | null;
-    }>
-  >([]);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panDragRef = useRef<{
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
@@ -477,8 +476,8 @@ export function ClientFeedClient() {
     platformFilter === "all"
       ? allPendingItems
       : allPendingItems.filter(
-        (item) => item.platform.toLowerCase() === platformFilter
-      );
+          (item) => item.platform.toLowerCase() === platformFilter
+        );
   const approvedItems = items.filter((item) => item.status === "approved");
   const waitingOnAgencyItems = items.filter(
     (item) => item.status === "changes_requested"
@@ -511,62 +510,31 @@ export function ClientFeedClient() {
           if (active && Array.isArray(json.content)) {
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
-                const version = row.current_version as
-                  | (typeof row.current_version & { media_paths?: string[] | null })
-                  | null
-                  | undefined;
-                let localPaths: string[] = [];
-                if (typeof window !== "undefined") {
+                const version = row.current_version;
+                let signedUrl = "";
+                if (version?.media_path) {
                   try {
-                    const raw = window.localStorage.getItem("vouchly_carousel_paths_v1");
-                    if (raw) {
-                      const map = JSON.parse(raw) as Record<string, string[]>;
-                      if (Array.isArray(map[row.id])) localPaths = map[row.id];
+                    const urlRes = await fetch("/api/media/signed-url", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ media_path: version.media_path }),
+                    });
+                    if (urlRes.ok) {
+                      const urlJson = (await urlRes.json()) as {
+                        signed_url?: string;
+                      };
+                      signedUrl = urlJson.signed_url ?? "";
                     }
-                  } catch { }
+                  } catch {
+                    // Leave media_url empty if signing fails
+                  }
                 }
-                const allPaths =
-                  (version?.media_paths?.length ?? 0) > 1
-                    ? version!.media_paths!
-                    : localPaths.length > 1
-                      ? localPaths
-                      : version?.media_path
-                        ? [version.media_path]
-                        : [];
-
-                const signedUrls = await Promise.all(
-                  allPaths.map(async (p, idx) => {
-                    try {
-                      if (idx === 0) {
-                        const urlRes = await fetch("/api/media/signed-url", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ media_path: p }),
-                        });
-                        if (urlRes.ok) {
-                          const urlJson = (await urlRes.json()) as {
-                            signed_url?: string;
-                          };
-                          if (urlJson.signed_url) return urlJson.signed_url;
-                        }
-                      }
-                      const { data: signedData } = await createClient().storage
-                        .from("content-media")
-                        .createSignedUrl(p, 3600);
-                      if (signedData?.signedUrl) return signedData.signedUrl;
-                    } catch { }
-                    return "";
-                  })
-                );
-                const validUrls = signedUrls.filter(Boolean);
-                const signedUrl = validUrls[0] ?? "";
                 return {
                   ...row,
                   media_type: version?.media_type?.startsWith("video")
                     ? ("video" as const)
                     : ("image" as const),
                   media_url: signedUrl,
-                  media_urls: validUrls.length > 1 ? validUrls : undefined,
                   version_number: version?.version_number ?? 1,
                 };
               })
@@ -619,7 +587,11 @@ export function ClientFeedClient() {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
-      vid.play().catch(() => { });
+      if (videoSessionTimestamp !== null && videoDraftStrokes.length > 0) {
+        handleSaveVideoAnnotationSession();
+      }
+      setSelectedVideoAnnotationId(null);
+      vid.play().catch(() => {});
       setIsPaused(false);
     } else {
       vid.pause();
@@ -716,7 +688,7 @@ export function ClientFeedClient() {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ previous_status: revertTo }),
-      }).catch(() => { });
+      }).catch(() => {});
     }
     setFocusedItemId(restoredId);
     setUndoToast(null);
@@ -733,13 +705,13 @@ export function ClientFeedClient() {
       const next = prev.map((item) =>
         item.id === itemId
           ? {
-            ...item,
-            status: "resubmitted" as const,
-            version_number: item.version_number + 1,
-            previous_feedback:
-              item.last_feedback ??
-              `v${item.version_number} feedback: Changes requested`,
-          }
+              ...item,
+              status: "resubmitted" as const,
+              version_number: item.version_number + 1,
+              previous_feedback:
+                item.last_feedback ??
+                `v${item.version_number} feedback: Changes requested`,
+            }
           : item
       );
       writeSharedContent(next);
@@ -926,7 +898,7 @@ export function ClientFeedClient() {
             showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
           }
         })
-        .catch(() => { });
+        .catch(() => {});
     }
     setConfirmApproveItem(null);
     setFocusedItemId(nextFocusId);
@@ -958,12 +930,12 @@ export function ClientFeedClient() {
       const next = prev.map((item) =>
         item.id === target.id
           ? {
-            ...item,
-            status: "changes_requested" as const,
-            last_feedback: noteSummary
-              ? `v${item.version_number} feedback: ${noteSummary}`
-              : item.last_feedback,
-          }
+              ...item,
+              status: "changes_requested" as const,
+              last_feedback: noteSummary
+                ? `v${item.version_number} feedback: ${noteSummary}`
+                : item.last_feedback,
+            }
           : item
       );
       writeSharedContent(next);
@@ -1019,28 +991,27 @@ export function ClientFeedClient() {
           annotation_data:
             totalMarks > 0
               ? {
-                stageWidth: previewRef.current?.clientWidth || 360,
-                stageHeight: previewRef.current?.clientHeight || 450,
-                slide_index: carouselSlideIdx,
-                shapes: [
-                  ...payload.lines.map((l) => ({
-                    type: "freehand" as const,
-                    points: l.points,
-                    stroke: l.color,
-                    strokeWidth: l.strokeWidth ?? 3.5,
-                    timestamp: l.timestamp,
-                  })),
-                  ...payload.texts.map((t) => ({
-                    id: t.id,
-                    type: "pin" as const,
-                    x: t.x,
-                    y: t.y,
-                    stroke: t.color,
-                    label: t.text,
-                    timestamp: t.timestamp,
-                  })),
-                ],
-              }
+                  stageWidth: previewRef.current?.clientWidth || 360,
+                  stageHeight: previewRef.current?.clientHeight || 450,
+                  shapes: [
+                    ...payload.lines.map((l) => ({
+                      type: "freehand" as const,
+                      points: l.points,
+                      stroke: l.color,
+                      strokeWidth: l.strokeWidth ?? 3.5,
+                      timestamp: l.timestamp,
+                    })),
+                    ...payload.texts.map((t) => ({
+                      id: t.id,
+                      type: "pin" as const,
+                      x: t.x,
+                      y: t.y,
+                      stroke: t.color,
+                      label: t.text,
+                      timestamp: t.timestamp,
+                    })),
+                  ],
+                }
               : null,
         }),
       })
@@ -1056,7 +1027,7 @@ export function ClientFeedClient() {
             showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
           }
         })
-        .catch(() => { });
+        .catch(() => {});
     }
     const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
@@ -1067,19 +1038,24 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${activeTab === "feed"
-          ? "px-0 pb-0"
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 ${
+        activeTab === "feed"
+          ? "px-0 pt-0 pb-0"
           : activeTab === "approved"
-            ? "px-0 pb-4"
-            : "px-4 pb-4"
-        } ${isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
-        }`}
+            ? "px-0 pt-3 pb-4"
+            : "px-4 pt-3 pb-4"
+      } ${
+        isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
+      }`}
     >
       {/* Top Bar: hidden on Cards landing page; Overlay on Feed; Standard on Profile */}
       {activeTab !== "approved" && (
         <header
-          className={`flex shrink-0 items-center justify-between pb-3 ${activeTab === "feed" ? "px-4" : ""
-            }`}
+          className={`flex shrink-0 items-center justify-between ${
+            activeTab === "feed"
+              ? "pointer-events-none absolute top-5 right-0 left-0 z-30 px-4"
+              : "pb-3"
+          }`}
         >
           <button
             type="button"
@@ -1088,29 +1064,108 @@ export function ClientFeedClient() {
               setActiveTab("approved");
             }}
             aria-label="Back to Calendar"
-            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${isLight
-                ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
-                : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
-              }`}
+            className={`pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+              activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
+                ? "bg-white/20 text-white ring-1 ring-white/25 hover:bg-white/30"
+                : isLight
+                  ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
+                  : "bg-white/[0.1] text-white hover:bg-white/[0.16]"
+            }`}
           >
             <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
           </button>
 
-          <span
-            className={`text-[15px] font-semibold tracking-tight ${isLight ? "text-neutral-950" : "text-white"
+          {activeTab === "feed" ? (
+            <div
+              role="tablist"
+              aria-label="Content view mode"
+              className="pointer-events-auto flex items-center gap-3"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={feedViewMode === "standard"}
+                aria-label="Standard View"
+                title="Standard View"
+                onClick={() => setFeedViewMode("standard")}
+                className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
+                    ? feedViewMode === "standard"
+                      ? "bg-white/20 text-white backdrop-blur-md"
+                      : "text-white/75 hover:bg-white/15 hover:text-white"
+                    : feedViewMode === "standard"
+                      ? isLight
+                        ? "bg-black/[0.06] text-neutral-950"
+                        : "bg-white/[0.14] text-white"
+                      : isLight
+                        ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
+                        : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <GalleryVerticalEnd className="h-5 w-5 stroke-[1.9]" />
+              </button>
+              <span
+                aria-hidden="true"
+                className={`h-5 w-px ${
+                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
+                    ? "bg-white/45"
+                    : isLight
+                      ? "bg-neutral-900/35"
+                      : "bg-white/25"
+                }`}
+              />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={feedViewMode === "grid"}
+                aria-label="Grid View"
+                title="Grid View"
+                onClick={() => {
+                  setActiveTool(null);
+                  setFeedViewMode("grid");
+                }}
+                className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
+                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
+                    ? "text-white/80 hover:bg-white/15 hover:text-white"
+                    : feedViewMode === "grid"
+                      ? isLight
+                        ? "bg-black/[0.06] text-neutral-950"
+                        : "bg-white/[0.14] text-white"
+                      : isLight
+                        ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
+                        : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <Grip className="h-5 w-5 stroke-[2]" />
+              </button>
+            </div>
+          ) : (
+            <span
+              className={`text-[15px] font-semibold tracking-tight ${
+                isLight ? "text-neutral-950" : "text-white"
               }`}
-          >
-            {activeTab === "feed" ? "" : "Profile"}
-          </span>
+            >
+              Profile
+            </span>
+          )}
 
           {activeTab === "feed" && activeTool ? (
             <button
               type="button"
-              onClick={() => setActiveTool(null)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${isLight
-                  ? "bg-neutral-900 text-white hover:bg-neutral-800"
-                  : "bg-white text-black hover:bg-neutral-200"
-                }`}
+              onClick={() => {
+                if (videoSessionTimestamp !== null && videoDraftStrokes.length > 0) {
+                  handleSaveVideoAnnotationSession();
+                } else {
+                  setActiveTool(null);
+                }
+              }}
+              className={`pointer-events-auto px-2 py-1 text-[15px] font-semibold transition cursor-pointer ${
+                currentItem?.media_type === "video" && feedViewMode === "standard"
+                  ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] hover:opacity-80"
+                  : isLight
+                    ? "text-neutral-950 hover:opacity-70"
+                    : "text-white hover:opacity-80"
+              }`}
             >
               Done
             </button>
@@ -1162,496 +1217,773 @@ export function ClientFeedClient() {
                   </motion.div>
                 </div>
                 <motion.article
-                  key={currentItem.id}
-                  style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
-                  drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
-                  dragDirectionLock
-                  dragConstraints={{ left: 0, right: 0 }}
-                  dragElastic={0.55}
-                  dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
-                  onDragEnd={handleDragEnd}
-                  whileDrag={{ scale: 0.985 }}
-                  className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] transition-colors ${isLight
-                      ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
-                      : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
-                    } ${activeTool
-                      ? "cursor-default"
-                      : "cursor-grab active:cursor-grabbing"
-                    }`}
-                >
-                  {/* Subtle light-blue / red color wash while dragging */}
-                  <motion.div
-                    style={{ opacity: approveStampOpacity }}
-                    className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
-                  />
-                  <motion.div
-                    style={{ opacity: changesStampOpacity }}
-                    className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
-                  />
+                key={currentItem.id}
+                style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
+                drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
+                dragDirectionLock
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.55}
+                dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
+                onDragEnd={handleDragEnd}
+                whileDrag={{ scale: 0.985 }}
+                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${
+                  isLight
+                    ? "bg-white"
+                    : "bg-[#121212]"
+                } ${
+                  activeTool
+                    ? "cursor-default"
+                    : "cursor-grab active:cursor-grabbing"
+                }`}
+              >
+                {/* Subtle light-blue / red color wash while dragging */}
+                <motion.div
+                  style={{ opacity: approveStampOpacity }}
+                  className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
+                />
+                <motion.div
+                  style={{ opacity: changesStampOpacity }}
+                  className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
+                />
 
-                  {/* Full-bleed media preview + inline Konva canvas + Messenger-style right tool rail */}
-                  <div
-                    ref={previewRef}
-                    className="relative min-h-0 w-full flex-1 overflow-hidden bg-black"
-                  >
-                    {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
-                    {currentItem.media_type === "video" && currentItem.media_url ? (
-                      <>
-                        <video
-                          ref={videoRef}
-                          key={currentItem.media_url}
+                {/* Full-bleed media preview (smoothly shrinks & expands with layout spring) */}
+                <motion.div
+                  layout
+                  transition={{ type: "spring", stiffness: 280, damping: 30, mass: 0.9 }}
+                  ref={previewRef}
+                  onClick={() => {
+                    if (captionExpanded) {
+                      setCaptionExpanded(false);
+                    } else if (
+                      currentItem.media_type === "video" &&
+                      feedViewMode === "standard" &&
+                      !activeTool
+                    ) {
+                      toggleVideoPlayback();
+                      revealVideoControlsTemporarily();
+                    }
+                  }}
+                  className={`relative min-h-0 overflow-hidden ${
+                    isLight ? "bg-neutral-100" : "bg-black"
+                  } ${
+                    captionExpanded
+                      ? "mx-auto my-2.5 h-[36%] w-[62%] shrink-0 cursor-pointer rounded-2xl shadow-lg"
+                      : "w-full flex-1"
+                  }`}
+                >
+                  {/* 0. Grid View vs Standard View with smooth animated transition */}
+                  <AnimatePresence mode="wait" initial={false}>
+                  {feedViewMode === "grid" ? (
+                    <motion.div
+                      key="grid-view-panel"
+                      initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      onPointerDown={(e) => {
+                        if (!activeTool) e.stopPropagation();
+                      }}
+                      className={`flex h-full w-full flex-col pt-20 ${
+                        isLight ? "bg-neutral-50" : "bg-black"
+                      }`}
+                    >
+                      <ApprovedGridView
+                        items={approvedItems}
+                        isLight={isLight}
+                        isLoading={isLoadingFeed}
+                        onSelectItem={(item) => {
+                          clearInlineDraft();
+                          setFocusedItemId(item.id);
+                          setFeedViewMode("standard");
+                        }}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="standard-view-panel"
+                      initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97, y: -8 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="h-full w-full"
+                    >
+                  {currentItem.media_type === "video" && currentItem.media_url ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        key={currentItem.media_url}
+                        src={currentItem.media_url}
+                        poster={currentItem.poster_url || undefined}
+                        autoPlay
+                        loop
+                        muted={isMuted}
+                        playsInline
+                        onLoadedMetadata={(e) =>
+                          setVideoDuration(e.currentTarget.duration || 0)
+                        }
+                        onTimeUpdate={(e) =>
+                          setVideoTime(e.currentTarget.currentTime || 0)
+                        }
+                        className="pointer-events-none h-full w-full object-cover"
+                      />
+                      {/* Reels-style center Speaker (above) + Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
+                      {!captionExpanded && !activeTool && (
+                        <div
+                          className={`pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 transition-opacity duration-500 ease-out ${
+                            showVideoControls ? "opacity-100" : "opacity-0"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setIsMuted((m) => !m);
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label={isMuted ? "Unmute video" : "Mute video"}
+                            title={isMuted ? "Unmute" : "Mute"}
+                            className={`flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-black/65 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            {isMuted ? (
+                              <VolumeX className="h-4 w-4" />
+                            ) : (
+                              <Volume2 className="h-4 w-4" />
+                            )}
+                          </button>
+
+                          <div className="flex items-center justify-center gap-5">
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const v = videoRef.current;
+                              if (v) {
+                                const next = Math.max(0, v.currentTime - 3);
+                                v.currentTime = next;
+                                setVideoTime(next);
+                              }
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label="Rewind 3 seconds"
+                            title="Rewind 3s"
+                            className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-black/65 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            <RotateCcw className="h-6 w-6 stroke-[1.9]" />
+                            <span className="pointer-events-none absolute mt-[1px] text-[9px] font-bold leading-none tabular-nums">
+                              3
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleVideoPlayback();
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label={isPaused ? "Play video" : "Pause video"}
+                            title={isPaused ? "Play" : "Pause"}
+                            className={`flex h-16 w-16 items-center justify-center rounded-full bg-black/50 text-white ring-1 ring-white/25 backdrop-blur-sm transition hover:bg-black/70 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            {isPaused ? (
+                              <Play className="h-7 w-7 translate-x-0.5 fill-current" />
+                            ) : (
+                              <Pause className="h-7 w-7 fill-current" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const v = videoRef.current;
+                              if (v) {
+                                const next = Math.min(
+                                  v.duration || v.currentTime + 3,
+                                  v.currentTime + 3
+                                );
+                                v.currentTime = next;
+                                setVideoTime(next);
+                              }
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label="Fast forward 3 seconds"
+                            title="Fast forward 3s"
+                            className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-black/65 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            <RotateCw className="h-6 w-6 stroke-[1.9]" />
+                            <span className="pointer-events-none absolute mt-[1px] text-[9px] font-bold leading-none tabular-nums">
+                              3
+                            </span>
+                          </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : currentItem.platform === "blog" ? (
+                    /* 2. Authentic Blog Article preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
+                      <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                        <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
+                          {currentItem.brand_name ?? "yourbrand.com/blog"}
+                        </span>
+                      </div>
+                      <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
                           src={currentItem.media_url}
-                          poster={currentItem.poster_url || undefined}
-                          autoPlay
-                          loop
-                          muted={isMuted}
-                          playsInline
-                          onTimeUpdate={(e) =>
-                            setVideoTime(e.currentTarget.currentTime || 0)
-                          }
-                          className="pointer-events-none h-full w-full bg-black object-contain"
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
                         />
-                      </>
-                    ) : currentItem.platform === "blog" ? (
-                      /* 2. Authentic Blog Article preview */
-                      <div className="pointer-events-none flex h-full w-full flex-col bg-zinc-950 text-left">
-                        <div className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800 bg-zinc-900/90 px-3 py-2 text-[10px] text-zinc-400">
-                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                          <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                          <span className="ml-1.5 truncate rounded bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400">
-                            {currentItem.brand_name ?? "yourbrand.com/blog"}
+                      </div>
+                      <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                          <span>Blog Article</span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            {currentItem.read_time ?? "3 min read"}
+                          </span>
+                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-400">
+                            v{currentItem.version_number}
                           </span>
                         </div>
-                        <div className="h-32 w-full shrink-0 overflow-hidden bg-zinc-900">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={currentItem.media_url}
-                            alt={currentItem.title}
-                            draggable={false}
-                            className="h-full w-full select-none object-cover"
-                          />
-                        </div>
-                        <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
-                          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
-                            <span>Blog Article</span>
-                            <span className="text-zinc-600">·</span>
-                            <span className="text-zinc-400">
-                              {currentItem.read_time ?? "3 min read"}
-                            </span>
-                            <span className="text-zinc-600">·</span>
-                            <span className="text-zinc-400">
-                              v{currentItem.version_number}
-                            </span>
-                          </div>
-                          <h3 className="text-base leading-snug font-bold text-zinc-50">
-                            {currentItem.title}
-                          </h3>
-                          <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
-                            {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
-                              (para, idx) => (
-                                <p key={idx} className="line-clamp-2">
-                                  {para}
-                                </p>
-                              )
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ) : currentItem.platform === "linkedin" ? (
-                      /* 3. Authentic LinkedIn Post preview */
-                      <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
-                        <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
-                            {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0 pr-14">
-                            <p className="truncate text-xs font-semibold text-zinc-100">
-                              {currentItem.brand_name ?? "Brand Page"}
-                            </p>
-                            <p className="text-[10px] text-zinc-400">
-                              Company Update · v{currentItem.version_number} · Public
-                            </p>
-                          </div>
-                        </div>
-                        <div className="shrink-0 px-4 pb-3 pr-16">
-                          <p className="text-xs font-semibold text-zinc-100">
-                            {currentItem.title}
-                          </p>
-                          {currentItem.caption && (
-                            <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
-                              {currentItem.caption}
-                            </p>
+                        <h3 className="text-base leading-snug font-bold text-zinc-50">
+                          {currentItem.title}
+                        </h3>
+                        <div className="space-y-1.5 text-xs leading-relaxed text-zinc-300">
+                          {(currentItem.blog_excerpt ?? [currentItem.caption ?? ""]).map(
+                            (para, idx) => (
+                              <p key={idx} className="line-clamp-2">
+                                {para}
+                              </p>
+                            )
                           )}
                         </div>
-                        <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={currentItem.media_url}
-                            alt={currentItem.title}
-                            draggable={false}
-                            className="h-full w-full select-none object-cover"
-                          />
+                      </div>
+                    </div>
+                  ) : currentItem.platform === "linkedin" ? (
+                    /* 3. Authentic LinkedIn Post preview */
+                    <div className="pointer-events-none flex h-full w-full flex-col bg-[#1b1f23] text-left">
+                      <div className="flex shrink-0 items-center gap-3 px-4 pt-4 pb-2">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-xs font-bold text-sky-300">
+                          {(currentItem.brand_name ?? "GL").slice(0, 2).toUpperCase()}
                         </div>
-                        <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
-                          <span>Like</span>
-                          <span>Comment</span>
-                          <span>Repost</span>
-                          <span>Send</span>
+                        <div className="min-w-0 pr-14">
+                          <p className="truncate text-xs font-semibold text-zinc-100">
+                            {currentItem.brand_name ?? "Brand Page"}
+                          </p>
+                          <p className="text-[10px] text-zinc-400">
+                            Company Update · v{currentItem.version_number} · Public
+                          </p>
                         </div>
                       </div>
-                    ) : (
-                      /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
+                      <div className="shrink-0 px-4 pb-3 pr-16">
+                        <p className="text-xs font-semibold text-zinc-100">
+                          {currentItem.title}
+                        </p>
+                        {currentItem.caption && (
+                          <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-zinc-300">
+                            {currentItem.caption}
+                          </p>
+                        )}
+                      </div>
+                      <div className="min-h-0 flex-1 overflow-hidden bg-zinc-900">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentItem.media_url}
+                          alt={currentItem.title}
+                          draggable={false}
+                          className="h-full w-full select-none object-cover"
+                        />
+                      </div>
+                      <div className="flex shrink-0 items-center justify-around border-t border-zinc-800/90 px-3 py-2 text-[10px] font-medium text-zinc-400">
+                        <span>Like</span>
+                        <span>Comment</span>
+                        <span>Repost</span>
+                        <span>Send</span>
+                      </div>
+                    </div>
+                  ) : (
+                    /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
+                    <div
+                      className={`${activeTool ? "pointer-events-none " : ""}flex h-full w-full flex-col text-left ${
+                        isLight ? "bg-white" : "bg-black"
+                      }`}
+                    >
                       <div
-                        className={`pointer-events-none flex h-full w-full flex-col text-left ${isLight ? "bg-white" : "bg-black"
-                          }`}
-                      >
-                        <div
-                          onWheel={(e) => {
-                            if (activeTool !== null) return;
-                            e.preventDefault();
+                        onWheel={(e) => {
+                          if (activeTool !== null) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setZoomScale((prev) => {
+                            const next = prev - e.deltaY * 0.0025;
+                            return Math.min(3.5, Math.max(1, Number(next.toFixed(2))));
+                          });
+                        }}
+                        onTouchStart={(e) => {
+                          if (e.touches.length === 2) {
+                            const dx = e.touches[0].clientX - e.touches[1].clientX;
+                            const dy = e.touches[0].clientY - e.touches[1].clientY;
+                            pinchStartRef.current = {
+                              dist: Math.hypot(dx, dy),
+                              scale: zoomScale,
+                            };
+                          }
+                        }}
+                        onTouchMove={(e) => {
+                          if (e.touches.length === 2 && pinchStartRef.current) {
                             e.stopPropagation();
-                            setZoomScale((prev) => {
-                              const next = prev - e.deltaY * 0.0025;
-                              return Math.min(3.5, Math.max(1, Number(next.toFixed(2))));
-                            });
-                          }}
-                          onTouchStart={(e) => {
-                            if (e.touches.length === 2) {
-                              const dx = e.touches[0].clientX - e.touches[1].clientX;
-                              const dy = e.touches[0].clientY - e.touches[1].clientY;
-                              pinchStartRef.current = {
-                                dist: Math.hypot(dx, dy),
-                                scale: zoomScale,
-                              };
-                            }
-                          }}
-                          onTouchMove={(e) => {
-                            if (e.touches.length === 2 && pinchStartRef.current) {
-                              e.stopPropagation();
-                              const dx = e.touches[0].clientX - e.touches[1].clientX;
-                              const dy = e.touches[0].clientY - e.touches[1].clientY;
-                              const dist = Math.hypot(dx, dy);
-                              if (pinchStartRef.current.dist > 0) {
-                                const next =
-                                  pinchStartRef.current.scale *
-                                  (dist / pinchStartRef.current.dist);
-                                setZoomScale(
-                                  Math.min(3.5, Math.max(1, Number(next.toFixed(2))))
-                                );
-                              }
-                            }
-                          }}
-                          onTouchEnd={() => {
-                            pinchStartRef.current = null;
-                          }}
-                          onDoubleClick={() => {
-                            if (activeTool !== null) return;
-                            setZoomScale((prev) => (prev > 1.1 ? 1 : 2.2));
-                          }}
-                          className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${isLight ? "bg-neutral-100" : "bg-black"
-                            }`}
-                        >
-                          {(() => {
-                            const slides =
-                              ((currentItem as { media_urls?: string[] }).media_urls
-                                ?.length ?? 0) > 1
-                                ? (currentItem as { media_urls?: string[] }).media_urls!
-                                : currentItem.media_url
-                                  ? [currentItem.media_url]
-                                  : [];
-                            const activeUrl = slides[carouselSlideIdx % Math.max(1, slides.length)] ?? currentItem.media_url;
-                            if (!activeUrl) {
-                              return (
-                                <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
-                                  <ImageIcon className="h-8 w-8 opacity-60" />
-                                  <span className="text-xs">No media attached</span>
-                                </div>
+                            const dx = e.touches[0].clientX - e.touches[1].clientX;
+                            const dy = e.touches[0].clientY - e.touches[1].clientY;
+                            const dist = Math.hypot(dx, dy);
+                            if (pinchStartRef.current.dist > 0) {
+                              const next =
+                                pinchStartRef.current.scale *
+                                (dist / pinchStartRef.current.dist);
+                              setZoomScale(
+                                Math.min(3.5, Math.max(1, Number(next.toFixed(2))))
                               );
                             }
-                            return (
-                              <>
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={activeUrl}
-                                  alt={currentItem.title}
-                                  draggable={false}
-                                  style={{
-                                    transform: `scale(${zoomScale})`,
-                                    transition: pinchStartRef.current
-                                      ? "none"
-                                      : "transform 160ms ease-out",
-                                  }}
-                                  className="h-full w-full select-none object-contain"
-                                />
-                                {slides.length > 1 && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onPointerDown={(e) => e.stopPropagation()}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setCarouselSlideIdx((i) =>
-                                          i <= 0 ? slides.length - 1 : i - 1
-                                        );
-                                      }}
-                                      aria-label="Previous slide"
-                                      className="pointer-events-auto absolute left-2 top-1/2 z-[60] -translate-y-1/2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80 cursor-pointer"
-                                    >
-                                      <ChevronLeft className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onPointerDown={(e) => e.stopPropagation()}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setCarouselSlideIdx((i) =>
-                                          i >= slides.length - 1 ? 0 : i + 1
-                                        );
-                                      }}
-                                      aria-label="Next slide"
-                                      className="pointer-events-auto absolute right-2 top-1/2 z-[60] -translate-y-1/2 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80 cursor-pointer"
-                                    >
-                                      <ChevronRight className="h-4 w-4" />
-                                    </button>
-                                    <div
-                                      onPointerDown={(e) => e.stopPropagation()}
-                                      className="absolute bottom-3 left-1/2 z-50 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1"
-                                    >
-                                      {slides.map((_, idx) => (
-                                        <button
-                                          key={idx}
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setCarouselSlideIdx(idx);
-                                          }}
-                                          aria-label={`Slide ${idx + 1}`}
-                                          className={`h-1.5 rounded-full transition-all cursor-pointer ${idx === carouselSlideIdx % slides.length
-                                              ? "w-4 bg-white"
-                                              : "w-1.5 bg-white/45"
-                                            }`}
-                                        />
-                                      ))}
-                                    </div>
-                                  </>
-                                )}
-                              </>
-                            );
-                          })()}
-                          {zoomScale > 1.05 && (
+                          }
+                        }}
+                        onTouchEnd={() => {
+                          pinchStartRef.current = null;
+                        }}
+                        onDoubleClick={() => {
+                          if (activeTool !== null) return;
+                          setZoomScale((prev) => {
+                            const next = prev > 1.1 ? 1 : 2.2;
+                            if (next === 1) setPanOffset({ x: 0, y: 0 });
+                            return next;
+                          });
+                        }}
+                        onPointerDown={(e) => {
+                          if (activeTool !== null || zoomScale <= 1) return;
+                          e.stopPropagation();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          panDragRef.current = {
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            originX: panOffset.x,
+                            originY: panOffset.y,
+                          };
+                          setIsPanning(true);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!panDragRef.current || zoomScale <= 1) return;
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const maxX = (rect.width * (zoomScale - 1)) / 2;
+                          const maxY = (rect.height * (zoomScale - 1)) / 2;
+                          const nextX =
+                            panDragRef.current.originX +
+                            (e.clientX - panDragRef.current.startX);
+                          const nextY =
+                            panDragRef.current.originY +
+                            (e.clientY - panDragRef.current.startY);
+                          setPanOffset({
+                            x: Math.max(-maxX, Math.min(maxX, nextX)),
+                            y: Math.max(-maxY, Math.min(maxY, nextY)),
+                          });
+                        }}
+                        onPointerUp={(e) => {
+                          if (panDragRef.current) {
+                            e.stopPropagation();
+                            panDragRef.current = null;
+                            setIsPanning(false);
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          panDragRef.current = null;
+                          setIsPanning(false);
+                        }}
+                        className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
+                          zoomScale > 1 && !activeTool
+                            ? isPanning
+                              ? "cursor-grabbing touch-none"
+                              : "cursor-grab touch-none"
+                            : ""
+                        } ${isLight ? "bg-neutral-100" : "bg-black"}`}
+                      >
+                        {currentItem.media_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={currentItem.media_url}
+                            alt={currentItem.title}
+                            draggable={false}
+                            style={{
+                              transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomScale})`,
+                              transition:
+                                isPanning || pinchStartRef.current
+                                  ? "none"
+                                  : "transform 160ms ease-out",
+                            }}
+                            className="h-full w-full select-none object-contain"
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
+                            <ImageIcon className="h-8 w-8 opacity-60" />
+                            <span className="text-xs">No media attached</span>
+                          </div>
+                        )}
+                        {zoomScale > 1.05 && (
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={() => setZoomScale(1)}
+                            className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
+                          >
+                            {Math.round(zoomScale * 100)}% · Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                    </motion.div>
+                  )}
+                  </AnimatePresence>
+
+                  {currentItem.media_type === "video" &&
+                  currentItem.media_url &&
+                  feedViewMode === "standard" && (
+                    <VideoDrawingOverlay
+                      isDrawActive={activeTool === "draw"}
+                      isEraserActive={activeTool === "eraser"}
+                      color={inkColor}
+                      strokeWidth={videoStrokeWidth}
+                      currentTime={videoTime}
+                      isPaused={isPaused}
+                      draftStrokes={videoDraftStrokes}
+                      savedAnnotations={
+                        videoAnnotationsByPost[currentItem.id] ?? []
+                      }
+                      selectedAnnotationId={selectedVideoAnnotationId}
+                      onAutoPauseAndLock={handleVideoAutoPauseAndLock}
+                      onAddDraftStroke={(stroke) =>
+                        setVideoDraftStrokes((prev) => [...prev, stroke])
+                      }
+                      onEraseAtPoint={handleEraseVideoAtPoint}
+                    />
+                  )}
+
+                  <PreviewAnnotationCanvas
+                    activeTool={
+                      currentItem.media_type === "video" &&
+                      feedViewMode === "standard"
+                        ? activeTool === "text"
+                          ? "text"
+                          : null
+                        : activeTool
+                    }
+                    color={inkColor}
+                    lines={lines}
+                    texts={texts}
+                    onLinesChange={setLines}
+                    onTextsChange={setTexts}
+                    onTextDragStateChange={setIsDraggingText}
+                    currentVideoTime={
+                      currentItem.media_type === "video" ? videoTime : undefined
+                    }
+                    onDrawStart={() => {
+                      const v = videoRef.current;
+                      if (v && !v.paused) {
+                        v.pause();
+                        setIsPaused(true);
+                      }
+                    }}
+                  />
+
+                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded) */}
+                  {!captionExpanded && (
+                  <div
+                    ref={micControlsRef}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={`absolute top-24 right-3 z-20 flex flex-col items-center gap-2 transition-opacity duration-200 ${
+                      activeTool || voice.isListening
+                        ? "opacity-100"
+                        : "opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={handleUndo}
+                      disabled={
+                        lines.length === 0 &&
+                        texts.length === 0 &&
+                        videoDraftStrokes.length === 0 &&
+                        (videoAnnotationsByPost[currentItem.id]?.length ?? 0) === 0
+                      }
+                      aria-label="Undo"
+                      title="Undo"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 disabled:opacity-35 cursor-pointer"
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleTool("draw")}
+                      aria-label="Draw"
+                      title="Draw"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
+                        activeTool === "draw"
+                          ? "bg-amber-400 text-zinc-950 shadow-md"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleTool("text")}
+                      aria-label="Add text"
+                      title="Text"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${
+                        activeTool === "text"
+                          ? "bg-amber-400 text-zinc-950 shadow-md"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      Aa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleTool("eraser")}
+                      aria-label="Eraser"
+                      title="Eraser"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
+                        activeTool === "eraser"
+                          ? "bg-amber-400 text-zinc-950 shadow-md"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      <Eraser className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCommentInput((v) => !v)}
+                      aria-label="Add comment"
+                      title="Comment"
+                      className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+                        showCommentInput || typedComment.trim()
+                          ? "bg-amber-400 text-zinc-950 shadow-md"
+                          : "bg-black/55 text-white hover:bg-black/75"
+                      }`}
+                    >
+                      <MessageSquareText className="h-4 w-4" />
+                    </button>
+                  </div>
+                  )}
+
+                  {/* Mute button overlay on shrunken video when caption is expanded */}
+                  {captionExpanded && currentItem.media_type === "video" && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsMuted((m) => !m);
+                      }}
+                      aria-label={isMuted ? "Unmute video" : "Mute video"}
+                      className="absolute right-2.5 bottom-2.5 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur-md transition hover:bg-black/85 cursor-pointer"
+                    >
+                      {isMuted ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4" />
+                      )}
+                    </button>
+                  )}
+
+                  {/* Top-left glassmorphic voice recording status & playback bar (long-press to Delete) */}
+                  {!captionExpanded &&
+                    (voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                      <div
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          if (voice.isListening) return;
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                          }
+                          voiceHoldTimerRef.current = setTimeout(() => {
+                            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                              navigator.vibrate(15);
+                            }
+                            setShowVoiceDeleteMenu(true);
+                          }, 450);
+                        }}
+                        onPointerUp={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onPointerLeave={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onContextMenu={(e) => {
+                          if (voice.isListening) return;
+                          e.preventDefault();
+                          setShowVoiceDeleteMenu(true);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-20 left-4 z-20 w-[260px] select-none bg-transparent px-2 py-1.5 text-xs text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                      >
+                        {voice.error ? (
+                          <p className="text-center text-rose-200">{voice.error}</p>
+                        ) : voice.isListening || !voice.audioUrl ? (
+                          <div className="flex items-center gap-3">
                             <button
                               type="button"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={() => setZoomScale(1)}
-                              className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
+                              onClick={voice.toggle}
+                              aria-label="Pause recording"
+                              title="Pause recording"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
                             >
-                              {zoomScale.toFixed(1)}x · Reset
+                              <span className="flex items-center justify-center gap-1">
+                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
+                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
+                              </span>
                             </button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    <PreviewAnnotationCanvas
-                      activeTool={activeTool}
-                      color={inkColor}
-                      lines={lines}
-                      texts={texts}
-                      onLinesChange={setLines}
-                      onTextsChange={setTexts}
-                      onTextDragStateChange={setIsDraggingText}
-                      currentVideoTime={
-                        currentItem.media_type === "video" ? videoTime : undefined
-                      }
-                      onDrawStart={() => {
-                        const v = videoRef.current;
-                        if (v && !v.paused) {
-                          v.pause();
-                          setIsPaused(true);
-                        }
-                      }}
-                    />
-
-                    {/* Messenger-style floating icon buttons on the right (44px touch targets, low opacity when idle) */}
-                    <div
-                      ref={micControlsRef}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className={`absolute top-2.5 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${activeTool || voice.isListening
-                          ? "opacity-100"
-                          : "opacity-40 hover:opacity-80"
-                        }`}
-                    >
-                      {(lines.length > 0 || texts.length > 0) && (
-                        <button
-                          type="button"
-                          onClick={handleUndo}
-                          aria-label="Undo"
-                          title="Undo"
-                          className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
-                        >
-                          <Undo2 className="h-4 w-4" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => toggleTool("draw")}
-                        aria-label="Draw"
-                        title="Draw"
-                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${activeTool === "draw"
-                            ? "bg-amber-400 text-zinc-950 shadow-md"
-                            : "bg-black/55 text-white hover:bg-black/75"
-                          }`}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleTool("text")}
-                        aria-label="Add text"
-                        title="Text"
-                        className={`flex h-11 w-11 items-center justify-center rounded-full text-xs font-bold tracking-tight backdrop-blur-md transition ${activeTool === "text"
-                            ? "bg-amber-400 text-zinc-950 shadow-md"
-                            : "bg-black/55 text-white hover:bg-black/75"
-                          }`}
-                      >
-                        Aa
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleTool("eraser")}
-                        aria-label="Eraser"
-                        title="Eraser"
-                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${activeTool === "eraser"
-                            ? "bg-amber-400 text-zinc-950 shadow-md"
-                            : "bg-black/55 text-white hover:bg-black/75"
-                          }`}
-                      >
-                        <Eraser className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowCommentInput((v) => !v)}
-                        aria-label="Add comment"
-                        title="Comment"
-                        className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${showCommentInput || typedComment.trim()
-                            ? "bg-amber-400 text-zinc-950 shadow-md"
-                            : "bg-black/55 text-white hover:bg-black/75"
-                          }`}
-                      >
-                        <MessageSquareText className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    {/* Floating live transcript & bottom-center Mic + Send buttons */}
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
-                    >
-                      {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[310px] bg-transparent px-3 py-1.5 text-xs text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-                          {voice.error ? (
-                            <p className="text-center text-rose-200">
-                              {voice.error}
-                            </p>
-                          ) : voice.isListening || !voice.audioUrl ? (
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={voice.toggle}
-                                aria-label="Pause recording"
-                                title="Pause recording"
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
-                              >
-                                <span className="flex items-center justify-center gap-1">
-                                  <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                                  <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                                </span>
-                              </button>
-                              <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                                {voice.waveformLevels.map((h, idx) => (
+                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
+                              {voice.waveformLevels.map((h, idx) => (
+                                <span
+                                  key={idx}
+                                  style={{ height: `${h}%` }}
+                                  className="w-[2.5px] rounded-full bg-white transition-[height] duration-75"
+                                />
+                              ))}
+                            </div>
+                            <span className="shrink-0 font-semibold tabular-nums text-white">
+                              {voice.formattedDuration}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <audio
+                              ref={voiceAudioRef}
+                              src={voice.audioUrl}
+                              onTimeUpdate={(e) => {
+                                const a = e.currentTarget;
+                                const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
+                                setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
+                              }}
+                              onEnded={() => {
+                                setIsPlayingVoice(false);
+                                setVoicePlayProgress(0);
+                              }}
+                              className="hidden"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const a = voiceAudioRef.current;
+                                if (!a) return;
+                                if (a.paused) {
+                                  a.play().catch(() => {});
+                                  setIsPlayingVoice(true);
+                                } else {
+                                  a.pause();
+                                  setIsPlayingVoice(false);
+                                }
+                              }}
+                              aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                            >
+                              {isPlayingVoice ? (
+                                <Pause className="h-5 w-5 fill-current" />
+                              ) : (
+                                <Play className="h-5 w-5 translate-x-[1px] fill-current" />
+                              )}
+                            </button>
+                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
+                              {voice.waveformLevels.map((h, idx, arr) => {
+                                const pct = ((idx + 1) / arr.length) * 100;
+                                const active =
+                                  voicePlayProgress > 0 && pct <= voicePlayProgress;
+                                return (
                                   <span
                                     key={idx}
                                     style={{ height: `${h}%` }}
-                                    className="w-[2.5px] rounded-full bg-white transition-[height] duration-75"
+                                    className={`w-[2.5px] rounded-full transition-colors ${
+                                      active ? "bg-white" : "bg-white/75"
+                                    }`}
                                   />
-                                ))}
-                              </div>
-                              <span className="shrink-0 text-xs font-semibold tabular-nums text-white">
-                                {voice.formattedDuration}
-                              </span>
+                                );
+                              })}
                             </div>
-                          ) : (
-                            <div className="flex items-center gap-3">
-                              <audio
-                                ref={voiceAudioRef}
-                                src={voice.audioUrl}
-                                onTimeUpdate={(e) => {
-                                  const a = e.currentTarget;
-                                  const dur =
-                                    a.duration && Number.isFinite(a.duration)
-                                      ? a.duration
-                                      : 0;
-                                  setVoicePlayProgress(
-                                    dur > 0 ? (a.currentTime / dur) * 100 : 0
-                                  );
-                                }}
-                                onEnded={() => {
-                                  setIsPlayingVoice(false);
-                                  setVoicePlayProgress(0);
-                                }}
-                                className="hidden"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const a = voiceAudioRef.current;
-                                  if (!a) return;
-                                  if (a.paused) {
-                                    a.play().catch(() => {});
-                                    setIsPlayingVoice(true);
-                                  } else {
-                                    a.pause();
-                                    setIsPlayingVoice(false);
-                                  }
-                                }}
-                                aria-label={
-                                  isPlayingVoice
-                                    ? "Pause voice note"
-                                    : "Play voice note"
-                                }
-                                className="flex h-7 w-7 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
-                              >
-                                {isPlayingVoice ? (
-                                  <Pause className="h-5 w-5 fill-current" />
-                                ) : (
-                                  <Play className="h-5 w-5 translate-x-[1px] fill-current" />
-                                )}
-                              </button>
-                              <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                                {voice.waveformLevels.map((h, idx, arr) => {
-                                  const pct = ((idx + 1) / arr.length) * 100;
-                                  const active =
-                                    voicePlayProgress > 0 &&
-                                    pct <= voicePlayProgress;
-                                  return (
-                                    <span
-                                      key={idx}
-                                      style={{ height: `${h}%` }}
-                                      className={`w-[2.5px] rounded-full transition-colors ${
-                                        active ? "bg-white" : "bg-white/75"
-                                      }`}
-                                    />
-                                  );
-                                })}
-                              </div>
-                              <span className="shrink-0 text-xs font-semibold tabular-nums text-white">
-                                {voice.formattedDuration}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                            <span className="shrink-0 font-semibold tabular-nums text-white">
+                              {voice.formattedDuration}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                  {/* Long-press Delete popover for recorded voice note */}
+                  {showVoiceDeleteMenu && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setShowVoiceDeleteMenu(false)}
+                      className="absolute inset-0 z-40 bg-black/25 backdrop-blur-[1px]"
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-36 left-4 w-44 overflow-hidden rounded-2xl bg-white py-1 shadow-2xl ring-1 ring-black/10"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            voiceAudioRef.current?.pause();
+                            setIsPlayingVoice(false);
+                            setVoicePlayProgress(0);
+                            voice.reset();
+                            setShowVoiceDeleteMenu(false);
+                          }}
+                          className="flex w-full items-center px-4 py-3 text-left text-sm font-medium text-rose-600 transition hover:bg-neutral-100 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
+                  {!captionExpanded && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-4 ${
+                      feedViewMode === "standard"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-4"
+                        : "pb-4"
+                    }`}
+                  >
                       {/* Horizontal color palette above Record + Send when Draw or Text is active */}
                       {(activeTool === "draw" || activeTool === "text") && (
                         <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
@@ -1670,10 +2002,11 @@ export function ClientFeedClient() {
                               aria-label={`Color ${swatch.label}`}
                               title={swatch.label}
                               style={{ backgroundColor: swatch.hex }}
-                              className={`h-5 w-5 rounded-full transition cursor-pointer ${inkColor === swatch.hex
+                              className={`h-5 w-5 rounded-full transition cursor-pointer ${
+                                inkColor === swatch.hex
                                   ? "scale-125 ring-2 ring-white ring-offset-2 ring-offset-black"
                                   : "ring-1 ring-white/30 hover:scale-110"
-                                }`}
+                              }`}
                             />
                           ))}
                         </div>
@@ -1694,7 +2027,11 @@ export function ClientFeedClient() {
                                 : "Record voice feedback"
                           }
                           title={
-                            voice.isListening ? "Pause recording" : "Record / Resume"
+                            voice.isListening
+                              ? "Pause recording"
+                              : voice.isPaused
+                                ? "Resume recording"
+                                : "Record voice feedback"
                           }
                           className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
                             voice.isListening
@@ -1727,14 +2064,6 @@ export function ClientFeedClient() {
                             const combined = [voiceLabel, typedComment.trim()]
                               .filter(Boolean)
                               .join(" · ");
-                            for (const qn of queuedNotes) {
-                              await handleFeedbackSubmit({
-                                comment: qn.comment,
-                                lines: qn.lines,
-                                texts: qn.texts,
-                              });
-                            }
-                            setQueuedNotes([]);
                             await handleFeedbackSubmit({
                               comment: combined,
                               lines,
@@ -1750,179 +2079,305 @@ export function ClientFeedClient() {
                           className="inline-flex h-12 items-center gap-2 rounded-full border border-neutral-200 bg-white px-5 text-sm font-semibold text-neutral-900 shadow-lg transition hover:bg-neutral-100 active:scale-95 cursor-pointer"
                         >
                           <Send className="h-4 w-4" />
-                          <span>
-                            Send{queuedNotes.length > 0 ? ` (${queuedNotes.length + (lines.length > 0 || texts.length > 0 || typedComment.trim() ? 1 : 0)})` : ""}
-                          </span>
+                          <span>Send</span>
                         </button>
+                      </div>
 
-                        {currentItem.media_type === "video" &&
-                          (lines.length > 0 ||
-                            texts.length > 0 ||
-                            typedComment.trim().length > 0) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const ts = videoRef.current
-                                  ? Number(videoRef.current.currentTime.toFixed(2))
-                                  : lines[0]?.timestamp ?? null;
-                                setQueuedNotes((prev) => [
-                                  ...prev,
-                                  {
-                                    lines,
-                                    texts,
-                                    comment: typedComment.trim(),
-                                    timestamp_seconds: ts,
-                                  },
-                                ]);
-                                clearInlineDraft();
-                                setTypedComment("");
-                                setShowCommentInput(false);
-                              }}
-                              title="Save this timestamped note and add another"
-                              className="inline-flex h-12 items-center gap-1.5 rounded-full border border-amber-400/50 bg-amber-500 px-4 text-xs font-semibold text-zinc-950 shadow-lg transition hover:bg-amber-400 active:scale-95 cursor-pointer"
+                      {/* Reels-style overlaid Profile & Caption for both images and videos */}
+                      {feedViewMode === "standard" && (
+                          <div className="mt-1 w-full text-left text-white">
+                            <div
+                              onClick={() => setCaptionExpanded(true)}
+                              className="cursor-pointer pr-10"
                             >
-                              <span>+ Add ({queuedNotes.length + 1})</span>
-                            </button>
-                          )}
-                      </div>
-                    </div>
-                  </div>
+                              <div className="mb-1.5 flex items-center gap-2">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold text-white ring-1 ring-white/35 backdrop-blur-md">
+                                  {(currentItem.brand_name ?? "GL")
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold leading-tight text-white drop-shadow-sm">
+                                    {currentItem.brand_name ?? "glowlab.ph"}
+                                  </p>
+                                  {currentItem.audio_label && (
+                                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight text-white/80">
+                                      <span aria-hidden="true">♪</span>
+                                      <span>{currentItem.audio_label}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
 
-                  {/* Bottom-sheet Comment Drawer with darkened backdrop */}
-                  {showCommentInput && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setShowCommentInput(false)}
-                      className="absolute inset-0 z-40 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
-                    >
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
-                      >
-                        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
-                        <h3 className="text-sm font-bold text-neutral-950">
-                          Add your comment
-                        </h3>
-                        <textarea
-                          rows={3}
-                          autoFocus
-                          value={typedComment}
-                          onChange={(e) => setTypedComment(e.target.value)}
-                          placeholder="Add your comment here..."
-                          className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
-                        />
-                        <div className="mt-3 flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowCommentInput(false)}
-                            className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
-                          >
-                            Done
-                          </button>
-                        </div>
-                      </div>
+                              {currentItem.caption && (() => {
+                                const raw = currentItem.caption;
+                                const isLong =
+                                  raw.length > 145 || raw.split("\n").length > 3;
+                                const previewText = isLong
+                                  ? raw
+                                      .replace(/\s+/g, " ")
+                                      .slice(0, 138)
+                                      .replace(/\s+\S*$/, "")
+                                  : raw;
+                                return (
+                                  <p className="text-[12.5px] leading-snug text-white/95 drop-shadow-sm">
+                                    {previewText}
+                                    {isLong && (
+                                      <span className="ml-1 font-semibold text-white/75">
+                                        ... See more
+                                      </span>
+                                    )}
+                                  </p>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        )}
                     </div>
                   )}
 
-                  {/* Single unified caption (expands upward with blur over the whole card) */}
-                  {!captionExpanded && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setCaptionExpanded(true)}
-                      className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${isLight
-                          ? "border-black/[0.06] bg-white"
-                          : "border-white/[0.06] bg-[#0e0e0e]"
-                        }`}
-                    >
-                      {/* Profile + Instagram-style Music/Audio row above caption */}
-                      <div className="mb-2 flex items-center gap-2.5">
-                        <div
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${isLight
-                              ? "bg-neutral-900 text-white"
-                              : "bg-white/15 text-white"
-                            }`}
-                        >
-                          {(currentItem.brand_name ?? "GL")
-                            .slice(0, 2)
-                            .toUpperCase()}
+                  {/* Edge-to-edge IG Reels progress bar pinned to the very bottom of the screen (still draggable) */}
+                  {!captionExpanded &&
+                    currentItem.media_type === "video" &&
+                    feedViewMode === "standard" && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 bottom-0 left-0 z-30 flex h-4 items-end"
+                      >
+                        <div className="h-[3px] w-full overflow-hidden bg-white/25">
+                          <div
+                            className="h-full bg-white transition-[width] duration-75"
+                            style={{
+                              width: `${
+                                videoDuration > 0
+                                  ? Math.min(
+                                      100,
+                                      (videoTime / videoDuration) * 100
+                                    )
+                                  : 0
+                              }%`,
+                            }}
+                          />
                         </div>
-                        <div className="min-w-0">
-                          <p
-                            className={`truncate text-xs font-semibold leading-tight ${isLight ? "text-neutral-950" : "text-white"
-                              }`}
-                          >
-                            {currentItem.brand_name ?? "glowlab.ph"}
-                          </p>
-                          {currentItem.audio_label && (
-                            <p
-                              className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${isLight ? "text-neutral-500" : "text-neutral-400"
-                                }`}
-                            >
-                              <span aria-hidden="true">♪</span>
-                              <span>{currentItem.audio_label}</span>
-                            </p>
-                          )}
-                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={videoDuration || 1}
+                          step={0.05}
+                          value={Math.min(videoTime, videoDuration || 1)}
+                          onChange={(e) => {
+                            const nextTime = Number(e.target.value);
+                            const v = videoRef.current;
+                            if (v) v.currentTime = nextTime;
+                            setVideoTime(nextTime);
+                          }}
+                          aria-label="Seek video"
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
                       </div>
+                    )}
+                </motion.div>
 
+                {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+                {showCommentInput && (
+                  <div
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setShowCommentInput(false)}
+                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full rounded-t-3xl bg-white px-5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
+                    >
+                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
+                      <h3 className="text-sm font-bold text-neutral-950">
+                        Add your comment
+                      </h3>
+                      <textarea
+                        rows={3}
+                        autoFocus
+                        value={typedComment}
+                        onChange={(e) => setTypedComment(e.target.value)}
+                        placeholder="Add your comment here..."
+                        className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
+                      />
+                      <div className="mt-3 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowCommentInput(false)}
+                          className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Single unified caption (hidden when collapsed on video Reels overlay; shown for photos & expanded sheet) */}
+                <AnimatePresence mode="popLayout" initial={false}>
+                {!captionExpanded ? (
+                  feedViewMode === "standard" ? null : (
+                  <motion.div
+                    key="caption-collapsed"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => setCaptionExpanded(true)}
+                    className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${
+                      isLight
+                        ? "border-black/[0.06] bg-white"
+                        : "border-white/[0.06] bg-[#0e0e0e]"
+                    }`}
+                  >
+                    {/* Profile + Instagram-style Music/Audio row above caption */}
+                    <div className="mb-2 flex items-center gap-2.5">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                          isLight
+                            ? "bg-neutral-900 text-white"
+                            : "bg-white/15 text-white"
+                        }`}
+                      >
+                        {(currentItem.brand_name ?? "GL")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-xs font-semibold leading-tight ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? "glowlab.ph"}
+                        </p>
+                        {currentItem.audio_label && (
+                          <p
+                            className={`mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight ${
+                              isLight ? "text-neutral-500" : "text-neutral-400"
+                            }`}
+                          >
+                            <span aria-hidden="true">♪</span>
+                            <span>{currentItem.audio_label}</span>
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {currentItem.caption && (() => {
+                      const raw = currentItem.caption;
+                      const isLong =
+                        raw.length > 145 || raw.split("\n").length > 3;
+                      const previewText = isLong
+                        ? raw
+                            .replace(/\s+/g, " ")
+                            .slice(0, 138)
+                            .replace(/\s+\S*$/, "")
+                        : raw;
+                      return (
+                        <p
+                          className={`text-[13px] leading-relaxed ${
+                            isLight ? "text-neutral-700" : "text-neutral-200"
+                          }`}
+                        >
+                          {previewText}
+                          {isLong && (
+                            <span
+                              className={`ml-1 font-medium ${
+                                isLight
+                                  ? "text-neutral-500 hover:text-neutral-900"
+                                  : "text-neutral-400 hover:text-white"
+                              }`}
+                            >
+                              ... See more
+                            </span>
+                          )}
+                        </p>
+                      );
+                    })()}
+                  </motion.div>
+                  )
+                ) : (
+                  <motion.div
+                    key="caption-expanded"
+                    layout
+                    initial={{ opacity: 0, y: 36 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 36 }}
+                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-5 text-left ${
+                      isLight
+                        ? "border-black/[0.08] bg-white text-neutral-900"
+                        : "border-white/[0.1] bg-[#161618] text-neutral-100"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setCaptionExpanded(false)}
+                      aria-label="Collapse caption"
+                      className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-neutral-400/50 transition hover:bg-neutral-400 cursor-pointer"
+                    />
+                    <div className="mb-3 flex shrink-0 items-center gap-2.5">
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                          isLight
+                            ? "bg-neutral-900 text-white"
+                            : "bg-white/15 text-white"
+                        }`}
+                      >
+                        {(currentItem.brand_name ?? "GL")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p
+                          className={`truncate text-sm font-semibold ${
+                            isLight ? "text-neutral-950" : "text-white"
+                          }`}
+                        >
+                          {currentItem.brand_name ?? "glowlab.ph"}
+                        </p>
+                        {currentItem.audio_label && (
+                          <p className="truncate text-[11px] text-neutral-500">
+                            ♪ {currentItem.audio_label}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <h3
+                        className={`text-sm font-bold leading-snug ${
+                          isLight ? "text-neutral-950" : "text-white"
+                        }`}
+                      >
+                        {currentItem.title}
+                      </h3>
                       {currentItem.caption && (
                         <p
-                          className={`line-clamp-3 text-[13px] leading-relaxed ${isLight ? "text-neutral-700" : "text-neutral-200"
-                            }`}
+                          className={`text-[13px] leading-relaxed whitespace-pre-wrap ${
+                            isLight ? "text-neutral-700" : "text-neutral-200"
+                          }`}
                         >
                           {currentItem.caption}
                         </p>
                       )}
-                      {currentItem.caption &&
-                        (currentItem.caption.length > 130 ||
-                          currentItem.caption.split("\n").length > 3) && (
-                          <span
-                            className={`mt-1 inline-block text-xs font-medium ${isLight
-                                ? "text-neutral-500 hover:text-neutral-900"
-                                : "text-neutral-400 hover:text-white"
-                              }`}
-                          >
-                            ... See more
-                          </span>
-                        )}
-                    </div>
-                  )}
-
-                  {/* Expanded caption overlay — covers the whole card with a dark blur so the ONE caption expands upward like Facebook */}
-                  {captionExpanded && (
-                    <div
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setCaptionExpanded(false)}
-                      className="absolute inset-0 z-40 flex flex-col justify-end bg-black/75 p-5 text-left backdrop-blur-sm"
-                    >
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="max-h-[85%] space-y-2.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      <button
+                        type="button"
+                        onClick={() => setCaptionExpanded(false)}
+                        className="pt-2 text-xs font-semibold text-neutral-500 hover:text-neutral-900 dark:hover:text-white cursor-pointer"
                       >
-                        <div className="flex items-center gap-2 text-[11px] font-medium text-neutral-300">
-                          <span className="font-semibold uppercase tracking-wider text-white">
-                            {currentItem.platform}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-bold leading-snug text-white">
-                          {currentItem.title}
-                        </h3>
-                        {currentItem.caption && (
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap text-neutral-100">
-                            {currentItem.caption}
-                          </p>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setCaptionExpanded(false)}
-                          className="pt-1 text-xs font-semibold text-neutral-400 hover:text-white cursor-pointer"
-                        >
-                          See less
-                        </button>
-                      </div>
+                        See less
+                      </button>
                     </div>
-                  )}
-                </motion.article>
+                  </motion.div>
+                )}
+                </AnimatePresence>
+              </motion.article>
               </div>
             ) : feedViewMode === "grid" ? (
               <ApprovedGridView
@@ -1985,20 +2440,23 @@ export function ClientFeedClient() {
             {/* Top Month + Mode Switcher Skeleton */}
             <div className="flex shrink-0 items-center justify-between px-4">
               <div
-                className={`h-8 w-40 animate-pulse rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
-                  }`}
+                className={`h-8 w-40 animate-pulse rounded-full ${
+                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                }`}
               />
               <div
-                className={`h-8 w-28 animate-pulse rounded-full ${isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
-                  }`}
+                className={`h-8 w-28 animate-pulse rounded-full ${
+                  isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
+                }`}
               />
             </div>
 
             {/* Summary Strip Skeleton */}
             <div className="shrink-0 px-4">
               <div
-                className={`h-9 w-full animate-pulse rounded-2xl ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                  }`}
+                className={`h-9 w-full animate-pulse rounded-2xl ${
+                  isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                }`}
               />
             </div>
 
@@ -2007,8 +2465,9 @@ export function ClientFeedClient() {
               {Array.from({ length: 7 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className={`h-14 w-12 shrink-0 animate-pulse rounded-2xl ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                    }`}
+                  className={`h-14 w-12 shrink-0 animate-pulse rounded-2xl ${
+                    isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                  }`}
                 />
               ))}
             </div>
@@ -2018,36 +2477,43 @@ export function ClientFeedClient() {
               {[0, 1].map((idx) => (
                 <div
                   key={idx}
-                  className={`animate-pulse rounded-[26px] p-4 ring-1 ${isLight
+                  className={`animate-pulse rounded-[26px] p-4 ring-1 ${
+                    isLight
                       ? "bg-white ring-black/[0.06]"
                       : "bg-[#121214] ring-white/[0.06]"
-                    }`}
+                  }`}
                 >
                   <div className="mb-3 flex items-center justify-between">
                     <div
-                      className={`h-4 w-32 rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
-                        }`}
+                      className={`h-4 w-32 rounded-full ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                      }`}
                     />
                     <div
-                      className={`h-3.5 w-14 rounded-full ${isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
-                        }`}
+                      className={`h-3.5 w-14 rounded-full ${
+                        isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
+                      }`}
                     />
                   </div>
                   <div
-                    className={`rounded-[20px] p-3 ${isLight ? "bg-neutral-50" : "bg-black/40"
-                      }`}
+                    className={`rounded-[20px] p-3 ${
+                      isLight ? "bg-neutral-50" : "bg-black/40"
+                    }`}
                   >
                     <div
-                      className={`aspect-[16/10] w-full rounded-2xl ${isLight ? "bg-black/[0.07]" : "bg-white/[0.07]"
-                        }`}
+                      className={`aspect-[16/10] w-full rounded-2xl ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.07]"
+                      }`}
                     />
                     <div
-                      className={`mt-3 h-4 w-2/3 rounded-full ${isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
-                        }`}
+                      className={`mt-3 h-4 w-2/3 rounded-full ${
+                        isLight ? "bg-black/[0.07]" : "bg-white/[0.08]"
+                      }`}
                     />
                     <div
-                      className={`mt-2 h-3 w-1/2 rounded-full ${isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
-                        }`}
+                      className={`mt-2 h-3 w-1/2 rounded-full ${
+                        isLight ? "bg-black/[0.05]" : "bg-white/[0.05]"
+                      }`}
                     />
                   </div>
                 </div>
@@ -2200,10 +2666,11 @@ export function ClientFeedClient() {
                   <button
                     type="button"
                     onClick={() => toggleTheme("dark")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${themeMode === "dark"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                      themeMode === "dark"
                         ? "bg-white text-black"
                         : "text-zinc-400 hover:text-white"
-                      }`}
+                    }`}
                   >
                     <Moon className="h-3 w-3" />
                     <span>Dark</span>
@@ -2211,10 +2678,11 @@ export function ClientFeedClient() {
                   <button
                     type="button"
                     onClick={() => toggleTheme("light")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${themeMode === "light"
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
+                      themeMode === "light"
                         ? "bg-white text-black"
                         : "text-zinc-400 hover:text-white"
-                      }`}
+                    }`}
                   >
                     <Sun className="h-3 w-3" />
                     <span>Light</span>
@@ -2258,10 +2726,11 @@ export function ClientFeedClient() {
                       aria-label={`Ink color ${opt.label}`}
                       title={opt.label}
                       style={{ backgroundColor: opt.value }}
-                      className={`h-7 w-7 rounded-full transition ${inkColor === opt.value
+                      className={`h-7 w-7 rounded-full transition ${
+                        inkColor === opt.value
                           ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
                           : "opacity-65 hover:opacity-100"
-                        }`}
+                      }`}
                     />
                   ))}
                 </div>
@@ -2289,25 +2758,28 @@ export function ClientFeedClient() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${isLight
+            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${
+              isLight
                 ? "bg-white text-neutral-900 ring-black/[0.08]"
                 : "bg-[#111111] text-white ring-white/[0.08]"
-              }`}
+            }`}
           >
             <div>
               <div
-                className={`flex items-center justify-between border-b pb-4 ${isLight ? "border-black/[0.08]" : "border-white/[0.08]"
-                  }`}
+                className={`flex items-center justify-between border-b pb-4 ${
+                  isLight ? "border-black/[0.08]" : "border-white/[0.08]"
+                }`}
               >
                 <span className="text-sm font-semibold">Menu</span>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close menu"
-                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${isLight
+                  className={`flex h-8 w-8 items-center justify-center rounded-full cursor-pointer ${
+                    isLight
                       ? "bg-black/[0.06] text-neutral-700 hover:text-neutral-950"
                       : "bg-white/[0.06] text-neutral-300 hover:text-white"
-                    }`}
+                  }`}
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -2330,14 +2802,15 @@ export function ClientFeedClient() {
                         setActiveTab(item.id);
                         setMenuOpen(false);
                       }}
-                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition cursor-pointer ${active
+                      className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium transition cursor-pointer ${
+                        active
                           ? isLight
                             ? "bg-neutral-900 text-white"
                             : "bg-white text-black"
                           : isLight
-                            ? "text-neutral-700 hover:bg-black/[0.05] hover:text-neutral-950"
-                            : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
-                        }`}
+                          ? "text-neutral-700 hover:bg-black/[0.05] hover:text-neutral-950"
+                          : "text-neutral-300 hover:bg-white/[0.06] hover:text-white"
+                      }`}
                     >
                       <span className="inline-flex items-center gap-3">
                         <Icon className="h-4 w-4" />
@@ -2345,14 +2818,15 @@ export function ClientFeedClient() {
                       </span>
                       {item.count !== undefined && item.count > 0 && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${active
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            active
                               ? isLight
                                 ? "bg-white/20 text-white"
                                 : "bg-black/15 text-black"
                               : isLight
-                                ? "bg-black/[0.07] text-neutral-600"
-                                : "bg-white/[0.08] text-neutral-400"
-                            }`}
+                              ? "bg-black/[0.07] text-neutral-600"
+                              : "bg-white/[0.08] text-neutral-400"
+                          }`}
                         >
                           {item.count}
                         </span>
@@ -2369,8 +2843,9 @@ export function ClientFeedClient() {
                 setMenuOpen(false);
                 setShowSignOutConfirm(true);
               }}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-medium text-rose-500 transition hover:bg-rose-500/15 cursor-pointer ${isLight ? "bg-rose-500/10" : "bg-white/[0.06]"
-                }`}
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-medium text-rose-500 transition hover:bg-rose-500/15 cursor-pointer ${
+                isLight ? "bg-rose-500/10" : "bg-white/[0.06]"
+              }`}
             >
               <LogOut className="h-4 w-4" />
               <span>Sign Out</span>

@@ -41,8 +41,8 @@ export function isAnnotationVisibleAtTime(
 ): boolean {
   if (typeof windowOrDrawing === "boolean") {
     if (windowOrDrawing && selectedId === annotation.id) return true;
-    return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + 3.0;
+    return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + 1.0;
   }
-  const windowSeconds = typeof windowOrDrawing === "number" ? windowOrDrawing : 3.0;
+  const windowSeconds = typeof windowOrDrawing === "number" ? windowOrDrawing : 1.0;
   return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + windowSeconds;
 }
