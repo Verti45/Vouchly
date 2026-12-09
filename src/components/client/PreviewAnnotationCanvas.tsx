@@ -169,7 +169,8 @@ export function PreviewAnnotationCanvas({
       : lines.filter(
           (l) =>
             l.timestamp === undefined ||
-            Math.abs(currentVideoTime - l.timestamp) <= 0.1
+            (currentVideoTime >= l.timestamp - 0.05 &&
+              currentVideoTime <= l.timestamp + 1.0)
         );
   const visibleTexts =
     currentVideoTime === undefined
@@ -177,7 +178,8 @@ export function PreviewAnnotationCanvas({
       : texts.filter(
           (t) =>
             t.timestamp === undefined ||
-            Math.abs(currentVideoTime - t.timestamp) <= 0.1
+            (currentVideoTime >= t.timestamp - 0.05 &&
+              currentVideoTime <= t.timestamp + 1.0)
         );
 
   return (

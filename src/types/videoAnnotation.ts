@@ -19,7 +19,7 @@ export interface VideoAnnotation {
   createdAt: string;
 }
 
-export const DISPLAY_WINDOW_SEC = 3.0;
+export const DISPLAY_WINDOW_SEC = 1.0;
 
 export function formatTimestamp(seconds: number): string {
   const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));

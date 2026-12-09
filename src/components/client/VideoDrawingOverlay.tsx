@@ -10,6 +10,7 @@ import {
 
 interface VideoDrawingOverlayProps {
   isDrawActive: boolean;
+  isEraserActive?: boolean;
   color: string;
   strokeWidth: number;
   currentTime: number;
@@ -19,6 +20,7 @@ interface VideoDrawingOverlayProps {
   selectedAnnotationId: string | null;
   onAutoPauseAndLock: () => void;
   onAddDraftStroke: (stroke: NormalizedStroke) => void;
+  onEraseAtPoint?: (pt: NormalizedPoint) => void;
 }
 
 const MIN_MOVE_DIST = 0.004;
@@ -36,6 +38,7 @@ function pointsToSvgPath(points: NormalizedPoint[]): string {
 
 export function VideoDrawingOverlay({
   isDrawActive,
+  isEraserActive = false,
   color,
   strokeWidth,
   currentTime,
@@ -45,11 +48,13 @@ export function VideoDrawingOverlay({
   selectedAnnotationId,
   onAutoPauseAndLock,
   onAddDraftStroke,
+  onEraseAtPoint,
 }: VideoDrawingOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const [liveStroke, setLiveStroke] = useState<NormalizedStroke | null>(null);
   const liveStrokeRef = useRef<NormalizedStroke | null>(null);
   const movedEnoughRef = useRef(false);
+  const isErasingRef = useRef(false);
 
   function toNormalizedPoint(clientX: number, clientY: number): NormalizedPoint | null {
     const el = overlayRef.current;
@@ -63,12 +68,19 @@ export function VideoDrawingOverlay({
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!isDrawActive) return;
+    if (!isDrawActive && !isEraserActive) return;
     e.stopPropagation();
     const pt = toNormalizedPoint(e.clientX, e.clientY);
     if (!pt) return;
 
     e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (isEraserActive) {
+      isErasingRef.current = true;
+      onEraseAtPoint?.(pt);
+      return;
+    }
+
     onAutoPauseAndLock();
 
     const newStroke: NormalizedStroke = {
@@ -83,6 +95,12 @@ export function VideoDrawingOverlay({
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (isErasingRef.current) {
+      e.stopPropagation();
+      const pt = toNormalizedPoint(e.clientX, e.clientY);
+      if (pt) onEraseAtPoint?.(pt);
+      return;
+    }
     if (!liveStrokeRef.current) return;
     e.stopPropagation();
     const pt = toNormalizedPoint(e.clientX, e.clientY);
@@ -107,6 +125,7 @@ export function VideoDrawingOverlay({
 
   function finishStroke(e?: React.PointerEvent<HTMLDivElement>) {
     if (e) e.stopPropagation();
+    isErasingRef.current = false;
     const finished = liveStrokeRef.current;
     liveStrokeRef.current = null;
     setLiveStroke(null);
@@ -126,7 +145,7 @@ export function VideoDrawingOverlay({
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
       className={`absolute inset-0 z-10 ${
-        isDrawActive
+        isDrawActive || isEraserActive
           ? "pointer-events-auto cursor-crosshair touch-none"
           : "pointer-events-none"
       }`}
