@@ -1556,25 +1556,24 @@ export function ClientFeedClient() {
                             </p>
                           ) : voice.isListening || !voice.audioUrl ? (
                             <div className="flex items-center gap-3">
-                              <span
-                                className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
-                                  voice.isListening
-                                    ? "animate-pulse bg-white"
-                                    : "bg-white/70"
-                                }`}
-                              />
+                              <button
+                                type="button"
+                                onClick={voice.toggle}
+                                aria-label="Pause recording"
+                                title="Pause recording"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
+                              >
+                                <span className="flex items-center justify-center gap-1">
+                                  <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
+                                  <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
+                                </span>
+                              </button>
                               <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                                {[
-                                  20, 45, 25, 70, 95, 55, 75, 40, 85, 30, 20,
-                                  45, 25, 80, 95, 65, 80, 50, 70, 25, 20, 45,
-                                  25, 75, 95, 65, 80, 50, 25, 45, 20,
-                                ].map((h, idx) => (
+                                {voice.waveformLevels.map((h, idx) => (
                                   <span
                                     key={idx}
                                     style={{ height: `${h}%` }}
-                                    className={`w-[2.5px] rounded-full bg-white ${
-                                      voice.isListening ? "animate-pulse" : "opacity-75"
-                                    }`}
+                                    className="w-[2.5px] rounded-full bg-white transition-[height] duration-75"
                                   />
                                 ))}
                               </div>
@@ -1630,11 +1629,7 @@ export function ClientFeedClient() {
                                 )}
                               </button>
                               <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                                {[
-                                  20, 45, 25, 70, 95, 55, 75, 40, 85, 30, 20,
-                                  45, 25, 80, 95, 65, 80, 50, 70, 25, 20, 45,
-                                  25, 75, 95, 65, 80, 50, 25, 45, 20,
-                                ].map((h, idx, arr) => {
+                                {voice.waveformLevels.map((h, idx, arr) => {
                                   const pct = ((idx + 1) / arr.length) * 100;
                                   const active =
                                     voicePlayProgress > 0 &&
@@ -1703,7 +1698,7 @@ export function ClientFeedClient() {
                           }
                           className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
                             voice.isListening
-                              ? "border-2 border-white bg-black/25 backdrop-blur-sm"
+                              ? "bg-white text-neutral-950 hover:bg-neutral-100"
                               : voice.isPaused
                                 ? "border-2 border-white bg-black/25 p-0.5 backdrop-blur-sm"
                                 : "bg-red-500 text-white hover:bg-red-600"
@@ -1711,8 +1706,8 @@ export function ClientFeedClient() {
                         >
                           {voice.isListening ? (
                             <span className="flex items-center justify-center gap-1.5">
-                              <span className="block h-4 w-1.5 rounded-full bg-red-500" />
-                              <span className="block h-4 w-1.5 rounded-full bg-red-500" />
+                              <span className="block h-4 w-1.5 rounded-full bg-neutral-950" />
+                              <span className="block h-4 w-1.5 rounded-full bg-neutral-950" />
                             </span>
                           ) : voice.isPaused ? (
                             <span className="block h-full w-full rounded-full bg-red-500 transition-all duration-200" />

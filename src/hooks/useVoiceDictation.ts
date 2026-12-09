@@ -2,6 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 
+const WAVEFORM_BARS = 28;
+
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -15,12 +17,18 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [waveformLevels, setWaveformLevels] = useState<number[]>(() =>
+    Array(WAVEFORM_BARS).fill(14)
+  );
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const durationRef = useRef(0);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const meterTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -42,6 +50,42 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     streamRef.current = null;
   }, []);
 
+  const stopMeter = useCallback(() => {
+    if (meterTimerRef.current) {
+      clearInterval(meterTimerRef.current);
+      meterTimerRef.current = null;
+    }
+  }, []);
+
+  const closeAudioContext = useCallback(() => {
+    analyserRef.current = null;
+    const ctx = audioCtxRef.current;
+    audioCtxRef.current = null;
+    if (ctx && ctx.state !== "closed") {
+      ctx.close().catch(() => {});
+    }
+  }, []);
+
+  const startMeter = useCallback(() => {
+    stopMeter();
+    const analyser = analyserRef.current;
+    if (!analyser) return;
+    const data = new Uint8Array(analyser.fftSize);
+    meterTimerRef.current = setInterval(() => {
+      const node = analyserRef.current;
+      if (!node) return;
+      node.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      const level = Math.min(100, Math.max(14, Math.round(14 + rms * 340)));
+      setWaveformLevels((prev) => [...prev.slice(1), level]);
+    }, 75);
+  }, [stopMeter]);
+
   const finalizeBlob = useCallback(() => {
     if (chunksRef.current.length === 0) return;
     const mimeType = mediaRecorderRef.current?.mimeType || "audio/webm";
@@ -57,6 +101,8 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
 
   const stop = useCallback(() => {
     clearTimer();
+    stopMeter();
+    closeAudioContext();
     const rec = mediaRecorderRef.current;
     if (rec && rec.state !== "inactive") {
       try {
@@ -69,13 +115,15 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     stopTracks();
     setIsListening(false);
     setIsPaused(false);
-  }, [clearTimer, stopTracks]);
+  }, [clearTimer, closeAudioContext, stopMeter, stopTracks]);
 
   const stopAndGetBlob = useCallback(async (): Promise<{
     blob: Blob | null;
     durationSec: number;
   }> => {
     clearTimer();
+    stopMeter();
+    closeAudioContext();
     const rec = mediaRecorderRef.current;
     const dur = durationRef.current;
     if (rec && rec.state !== "inactive") {
@@ -106,13 +154,14 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       blob: new Blob(chunksRef.current, { type: mimeType }),
       durationSec: dur,
     };
-  }, [audioBlob, clearTimer, stopTracks]);
+  }, [audioBlob, clearTimer, closeAudioContext, stopMeter, stopTracks]);
 
   const reset = useCallback(() => {
     stop();
     chunksRef.current = [];
     durationRef.current = 0;
     setDurationSec(0);
+    setWaveformLevels(Array(WAVEFORM_BARS).fill(14));
     setAudioBlob(null);
     setAudioUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -129,6 +178,7 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       try {
         rec.pause();
         clearTimer();
+        stopMeter();
         setIsListening(false);
         setIsPaused(true);
         // Request data so paused preview is immediately playable
@@ -144,6 +194,7 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       try {
         rec.resume();
         startTimer();
+        startMeter();
         setIsListening(true);
         setIsPaused(false);
       } catch {
@@ -201,6 +252,26 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       mediaRecorderRef.current = recorder;
       recorder.start(500);
       startTimer();
+      setWaveformLevels(Array(WAVEFORM_BARS).fill(14));
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          closeAudioContext();
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          audioCtxRef.current = ctx;
+          analyserRef.current = analyser;
+          startMeter();
+        }
+      } catch {
+        // Non-fatal: recording still works without live meter
+      }
       setIsListening(true);
       setIsPaused(false);
     } catch (err) {
@@ -215,11 +286,13 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       setIsListening(false);
       setIsPaused(false);
     }
-  }, [clearTimer, finalizeBlob, startTimer, stop, stopTracks]);
+  }, [clearTimer, closeAudioContext, finalizeBlob, startMeter, startTimer, stop, stopMeter, stopTracks]);
 
   useEffect(() => {
     return () => {
       clearTimer();
+      stopMeter();
+      closeAudioContext();
       const rec = mediaRecorderRef.current;
       if (rec && rec.state !== "inactive") {
         try {
@@ -230,7 +303,7 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
       }
       stopTracks();
     };
-  }, [clearTimer, stopTracks]);
+  }, [clearTimer, closeAudioContext, stopMeter, stopTracks]);
 
   const formattedDuration = formatDuration(durationSec);
   const fullText =
@@ -243,6 +316,7 @@ export function useVoiceDictation(onTranscriptChange?: (text: string) => void) {
     isPaused,
     durationSec,
     formattedDuration,
+    waveformLevels,
     audioUrl,
     audioBlob,
     transcript: fullText,
