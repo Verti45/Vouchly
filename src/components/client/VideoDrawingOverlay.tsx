@@ -157,12 +157,9 @@ export function VideoDrawingOverlay({
       >
         {/* Saved timestamped annotations with 3-second playback window & fade */}
         {savedAnnotations.map((annotation) => {
-          const visible = isAnnotationVisibleAtTime(
-            annotation,
-            currentTime,
-            selectedAnnotationId,
-            isPaused
-          );
+          const visible =
+            (isPaused && selectedAnnotationId === annotation.id) ||
+            isAnnotationVisibleAtTime(annotation, currentTime);
           const isHighlighted = selectedAnnotationId === annotation.id;
           return (
             <g
@@ -179,7 +176,9 @@ export function VideoDrawingOverlay({
                   fill="none"
                   stroke={stroke.color}
                   strokeWidth={
-                    isHighlighted ? stroke.strokeWidth + 1 : stroke.strokeWidth
+                    isHighlighted
+                      ? (stroke.strokeWidth ?? 4.5) + 1
+                      : (stroke.strokeWidth ?? 4.5)
                   }
                   strokeLinecap="round"
                   strokeLinejoin="round"
