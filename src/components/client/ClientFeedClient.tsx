@@ -1045,7 +1045,7 @@ export function ClientFeedClient() {
         <header
           className={`flex shrink-0 items-center justify-between ${
             activeTab === "feed"
-              ? "pointer-events-none absolute top-7 right-0 left-0 z-30 px-5"
+              ? "pointer-events-none absolute top-5 right-0 left-0 z-30 px-4"
               : "pb-3"
           }`}
         >
@@ -1151,12 +1151,18 @@ export function ClientFeedClient() {
                   setActiveTool(null);
                 }
               }}
-              className="pointer-events-auto rounded-full bg-black/55 px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
+              className={`pointer-events-auto px-2 py-1 text-[15px] font-semibold transition cursor-pointer ${
+                currentItem?.media_type === "video" && feedViewMode === "standard"
+                  ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)] hover:opacity-80"
+                  : isLight
+                    ? "text-neutral-950 hover:opacity-70"
+                    : "text-white hover:opacity-80"
+              }`}
             >
               Done
             </button>
           ) : (
-            <div className="h-9 w-9" aria-hidden="true" />
+            <div className="h-10 w-10" aria-hidden="true" />
           )}
         </header>
       )}
@@ -1805,7 +1811,7 @@ export function ClientFeedClient() {
                     className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-4 ${
                       currentItem.media_type === "video" &&
                       feedViewMode === "standard"
-                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-4"
                         : "pb-4"
                     }`}
                   >
@@ -1986,44 +1992,52 @@ export function ClientFeedClient() {
                                 );
                               })()}
                             </div>
-
-                            {/* Sleek dot-free IG Reels progress bar at bottom (still draggable) */}
-                            <div className="relative mt-2.5 flex h-4 w-full items-center">
-                              <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/25">
-                                <div
-                                  className="h-full rounded-full bg-white transition-[width] duration-75"
-                                  style={{
-                                    width: `${
-                                      videoDuration > 0
-                                        ? Math.min(
-                                            100,
-                                            (videoTime / videoDuration) * 100
-                                          )
-                                        : 0
-                                    }%`,
-                                  }}
-                                />
-                              </div>
-                              <input
-                                type="range"
-                                min={0}
-                                max={videoDuration || 1}
-                                step={0.05}
-                                value={Math.min(videoTime, videoDuration || 1)}
-                                onChange={(e) => {
-                                  const nextTime = Number(e.target.value);
-                                  const v = videoRef.current;
-                                  if (v) v.currentTime = nextTime;
-                                  setVideoTime(nextTime);
-                                }}
-                                aria-label="Seek video"
-                                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                              />
-                            </div>
                           </div>
                         )}
                     </div>
                   )}
+
+                  {/* Edge-to-edge IG Reels progress bar pinned to the very bottom of the screen (still draggable) */}
+                  {!captionExpanded &&
+                    currentItem.media_type === "video" &&
+                    feedViewMode === "standard" && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-0 bottom-0 left-0 z-30 flex h-4 items-end"
+                      >
+                        <div className="h-[3px] w-full overflow-hidden bg-white/25">
+                          <div
+                            className="h-full bg-white transition-[width] duration-75"
+                            style={{
+                              width: `${
+                                videoDuration > 0
+                                  ? Math.min(
+                                      100,
+                                      (videoTime / videoDuration) * 100
+                                    )
+                                  : 0
+                              }%`,
+                            }}
+                          />
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={videoDuration || 1}
+                          step={0.05}
+                          value={Math.min(videoTime, videoDuration || 1)}
+                          onChange={(e) => {
+                            const nextTime = Number(e.target.value);
+                            const v = videoRef.current;
+                            if (v) v.currentTime = nextTime;
+                            setVideoTime(nextTime);
+                          }}
+                          aria-label="Seek video"
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        />
+                      </div>
+                    )}
                 </motion.div>
 
                 {/* Bottom-sheet Comment Drawer with darkened backdrop */}
