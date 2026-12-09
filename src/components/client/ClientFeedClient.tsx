@@ -1549,7 +1549,7 @@ export function ClientFeedClient() {
                       className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
                     >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[310px] rounded-full bg-[#0064E0] px-4 py-2.5 text-xs text-white shadow-lg">
+                        <div className="w-full max-w-[310px] bg-transparent px-3 py-1.5 text-xs text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                           {voice.error ? (
                             <p className="text-center text-rose-200">
                               {voice.error}
