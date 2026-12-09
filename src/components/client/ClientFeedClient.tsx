@@ -1803,6 +1803,57 @@ export function ClientFeedClient() {
                     </button>
                   )}
 
+                  {/* Top-left glassmorphic voice recording status & playback bar (time/length on the right) */}
+                  {!captionExpanded &&
+                    (voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-20 left-4 z-20 w-[250px] rounded-2xl bg-white/20 px-3 py-2 text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl"
+                      >
+                        {voice.error ? (
+                          <p className="text-rose-200 drop-shadow-sm">{voice.error}</p>
+                        ) : (
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="flex items-center gap-1.5 font-medium drop-shadow-sm">
+                                <span
+                                  className={`inline-block h-2 w-2 rounded-full ${
+                                    voice.isListening
+                                      ? "animate-pulse bg-red-500"
+                                      : "bg-amber-400"
+                                  }`}
+                                />
+                                {voice.isListening ? "Recording" : "Paused"}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold tabular-nums drop-shadow-sm">
+                                  {voice.formattedDuration}
+                                </span>
+                                {!voice.isListening && (
+                                  <button
+                                    type="button"
+                                    onClick={voice.reset}
+                                    aria-label="Discard recording"
+                                    className="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/35 cursor-pointer"
+                                  >
+                                    Clear
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {!voice.isListening && voice.audioUrl && (
+                              <audio
+                                src={voice.audioUrl}
+                                controls
+                                className="h-8 w-full opacity-95"
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                   {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
                   {!captionExpanded && (
                   <div
@@ -1815,47 +1866,6 @@ export function ClientFeedClient() {
                         : "pb-4"
                     }`}
                   >
-                      {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
-                        <div className="w-full max-w-[300px] rounded-2xl bg-white/20 px-3.5 py-2.5 text-center text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-1 ring-white/35">
-                          {voice.error ? (
-                            <p className="text-rose-200 drop-shadow-sm">{voice.error}</p>
-                          ) : (
-                            <div className="flex flex-col items-center gap-2">
-                              <div className="flex w-full items-center justify-between gap-2">
-                                <p className="flex items-center gap-2 font-medium tabular-nums drop-shadow-sm">
-                                  <span
-                                    className={`inline-block h-2 w-2 rounded-full ${
-                                      voice.isListening
-                                        ? "animate-pulse bg-red-500"
-                                        : "bg-amber-400"
-                                    }`}
-                                  />
-                                  {voice.isListening
-                                    ? `Recording · ${voice.formattedDuration}`
-                                    : `Paused · ${voice.formattedDuration}`}
-                                </p>
-                                {!voice.isListening && (
-                                  <button
-                                    type="button"
-                                    onClick={voice.reset}
-                                    aria-label="Discard recording"
-                                    className="rounded-full bg-white/25 px-2.5 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/30 backdrop-blur-md transition hover:bg-white/35 cursor-pointer"
-                                  >
-                                    Clear
-                                  </button>
-                                )}
-                              </div>
-                              {!voice.isListening && voice.audioUrl && (
-                                <audio
-                                  src={voice.audioUrl}
-                                  controls
-                                  className="h-8 w-full opacity-95"
-                                />
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
                       {/* Horizontal color palette above Record + Send when Draw or Text is active */}
                       {(activeTool === "draw" || activeTool === "text") && (
                         <div className="mb-1 flex items-center gap-2 rounded-full bg-black/75 px-3 py-2 shadow-lg ring-1 ring-white/15 backdrop-blur-md">
@@ -1890,24 +1900,31 @@ export function ClientFeedClient() {
                           onClick={voice.toggle}
                           whileHover={{ scale: 1.06 }}
                           whileTap={{ scale: 0.94 }}
-                          animate={{ scale: voice.isListening ? 1.1 : 1 }}
                           transition={{ type: "spring", stiffness: 420, damping: 22 }}
                           aria-label={
                             voice.isListening
                               ? "Pause recording"
-                              : "Record voice feedback"
+                              : voice.isPaused
+                                ? "Resume recording"
+                                : "Record voice feedback"
                           }
                           title={
-                            voice.isListening ? "Pause recording" : "Record / Resume"
-                          }
-                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition-colors cursor-pointer ${
                             voice.isListening
-                              ? "animate-pulse bg-red-600 text-white ring-4 ring-red-500/35"
+                              ? "Pause recording"
+                              : voice.isPaused
+                                ? "Resume recording"
+                                : "Record voice feedback"
+                          }
+                          className={`flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition cursor-pointer ${
+                            voice.isListening || voice.isPaused
+                              ? "border-2 border-white bg-black/25 p-1.5 backdrop-blur-sm"
                               : "bg-red-500 text-white hover:bg-red-600"
                           }`}
                         >
                           {voice.isListening ? (
-                            <Pause className="h-5 w-5 fill-current" />
+                            <span className="block h-4 w-4 rounded-[4px] bg-red-500 transition-all duration-200" />
+                          ) : voice.isPaused ? (
+                            <span className="block h-full w-full rounded-full bg-red-500 transition-all duration-200" />
                           ) : (
                             <Mic className="h-5 w-5" />
                           )}
