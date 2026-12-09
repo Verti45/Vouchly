@@ -1151,7 +1151,24 @@ export function AgencyDashboardClient() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
           >
-            <ApprovedCalendar items={approvedItems} isLight={theme === "light"} />
+            <AgencyOverviewCalendar
+              items={approvedItems}
+              clients={clients}
+              onSelectPost={(item) => {
+                setSelectedContentDetail(item);
+                if (agencyId) void handleLoadFeedback(item.id);
+              }}
+              onClickDate={(dateKey) => {
+                setUploadInitialDate(dateKey);
+                setUploadInitialFile(null);
+                setUploadOpen(true);
+              }}
+              onDropFileOnDate={(dateKey, file) => {
+                setUploadInitialDate(dateKey);
+                setUploadInitialFile(file);
+                setUploadOpen(true);
+              }}
+            />
           </motion.div>
         ) : activeTab === "clients" ? (
           <motion.section

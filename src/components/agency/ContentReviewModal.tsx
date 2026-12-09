@@ -725,14 +725,14 @@ export function ContentReviewModal({
                 })),
                 ...activeNotes
                   .filter((note) => {
-                    if (detail.media_type !== "video") return true;
                     const ts = getNoteTimestamp(note);
-                    const rawComment = note.comment?.trim() ?? "";
-                    const isUntimedDoodleOnly =
-                      ts === null &&
-                      (/^\d+\s+annotation\(s\)$/i.test(rawComment) || !rawComment) &&
-                      !note.voice_note_url;
-                    return !isUntimedDoodleOnly;
+                    const hasSlide =
+                      carouselSlides.length > 1 &&
+                      typeof note.annotation_data?.slide_index === "number";
+                    const hasMarksOnNote =
+                      (note.lines?.length ?? 0) > 0 || (note.texts?.length ?? 0) > 0;
+                    // Only keep timestamped, slide-specific, or doodle notes on the left
+                    return ts !== null || hasSlide || hasMarksOnNote;
                   })
                   .map((note) => {
                   const ts = getNoteTimestamp(note);
@@ -870,39 +870,90 @@ export function ContentReviewModal({
             </div>
           </div>
 
-          {/* Right Column (5/12): Agency Team Comment Section */}
+          {/* Right Column (5/12): Unified Comments (Client + Team) */}
+          {(() => {
+            const clientComments = activeNotes
+              .filter((note) => {
+                const ts = getNoteTimestamp(note);
+                const hasSlide =
+                  carouselSlides.length > 1 &&
+                  typeof note.annotation_data?.slide_index === "number";
+                const hasMarksOnNote =
+                  (note.lines?.length ?? 0) > 0 || (note.texts?.length ?? 0) > 0;
+                return ts === null && !hasSlide && !hasMarksOnNote && (note.comment?.trim() || note.voice_note_url);
+              })
+              .map((note) => ({
+                id: `client-${note.id}`,
+                author: note.author_name ?? clientName,
+                role: "Client" as const,
+                text: note.comment?.trim() ?? "",
+                voiceNoteUrl: note.voice_note_url ?? null,
+                createdAt: note.created_at,
+              }));
+
+            const mergedComments = [
+              ...clientComments,
+              ...teamComments.map((c) => ({
+                id: c.id,
+                author: c.author,
+                role: "Team" as const,
+                text: c.text,
+                voiceNoteUrl: null as string | null,
+                createdAt: c.createdAt,
+              })),
+            ].sort(
+              (a, b) =>
+                new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+            );
+
+            return (
           <div className="flex min-h-0 flex-col bg-zinc-50/70 dark:bg-zinc-950/40 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-5 py-3 shrink-0">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-800 dark:text-zinc-200">
-                  Team Comments ({teamComments.length})
+                  Comments ({mergedComments.length})
                 </h3>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-              {teamComments.length === 0 ? (
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {mergedComments.length === 0 ? (
                 <div className="flex h-full min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center">
                   <MessageSquare className="h-6 w-6 text-zinc-400 dark:text-zinc-600 mb-2" />
                   <p className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                    No team comments yet
+                    No comments yet
                   </p>
                   <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-500">
-                    Discuss client feedback and revisions with your team here.
+                    Client comments and team replies will appear here.
                   </p>
                 </div>
               ) : (
-                teamComments.map((c) => (
+                mergedComments.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 text-xs space-y-1.5 shadow-xs"
+                    className={`rounded-xl border p-3.5 text-xs space-y-1.5 shadow-xs ${
+                      c.role === "Client"
+                        ? "border-amber-500/30 bg-amber-50/60 dark:bg-amber-950/20"
+                        : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                        {c.author}
-                      </span>
-                      <span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                          {c.author}
+                        </span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider ${
+                            c.role === "Client"
+                              ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              : "bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
+                          }`}
+                        >
+                          {c.role}
+                        </span>
+                      </div>
+                      <span className="shrink-0">
                         {new Date(c.createdAt).toLocaleString("en-US", {
                           month: "short",
                           day: "numeric",
@@ -911,9 +962,18 @@ export function ContentReviewModal({
                         })}
                       </span>
                     </div>
-                    <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-                      {c.text}
-                    </p>
+                    {c.text && (
+                      <p className="text-zinc-700 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                        {c.text}
+                      </p>
+                    )}
+                    {c.voiceNoteUrl && (
+                      <audio
+                        src={c.voiceNoteUrl}
+                        controls
+                        className="mt-1.5 h-9 w-full"
+                      />
+                    )}
                   </div>
                 ))
               )}
@@ -976,6 +1036,8 @@ export function ContentReviewModal({
               </label>
             </div>
           </div>
+            );
+          })()}
         </div>
       </div>
     </div>
