@@ -111,7 +111,7 @@ export function VideoDoodleOverlay({
           d={toSvgPath(stroke.points)}
           fill="none"
           stroke={stroke.color}
-          strokeWidth={stroke.width * 2.2}
+          strokeWidth={(stroke.width ?? 3) * 2.2}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
