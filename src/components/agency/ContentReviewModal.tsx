@@ -883,12 +883,13 @@ export function ContentReviewModal({
                   typeof note.annotation_data?.slide_index === "number";
                 const hasMarksOnNote =
                   (note.lines?.length ?? 0) > 0 || (note.texts?.length ?? 0) > 0;
-                return ts === null && !hasSlide && !hasMarksOnNote && (note.comment?.trim() || note.voice_note_url);
+                return !hasSlide && !hasMarksOnNote && (note.comment?.trim() || note.voice_note_url);
               })
               .map((note) => ({
                 id: `client-${note.id}`,
                 author: note.author_name ?? clientName,
                 role: "Client" as const,
+                timestamp: getNoteTimestamp(note),
                 text: note.comment?.trim() ?? "",
                 voiceNoteUrl: note.voice_note_url ?? null,
                 createdAt: note.created_at,
@@ -900,6 +901,7 @@ export function ContentReviewModal({
                 id: c.id,
                 author: c.author,
                 role: "Team" as const,
+                timestamp: null as number | null,
                 text: c.text,
                 voiceNoteUrl: null as string | null,
                 createdAt: c.createdAt,
@@ -955,6 +957,16 @@ export function ContentReviewModal({
                         >
                           {c.role}
                         </span>
+                        {c.timestamp !== null && (
+                          <button
+                            type="button"
+                            onClick={() => jumpToTimestamp(c.timestamp!)}
+                            className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/25 cursor-pointer"
+                            title="Jump to timestamp"
+                          >
+                            {formatVideoTimestamp(c.timestamp)}
+                          </button>
+                        )}
                       </div>
                       <span className="shrink-0">
                         {new Date(c.createdAt).toLocaleString("en-US", {

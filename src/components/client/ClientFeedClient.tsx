@@ -1022,6 +1022,10 @@ export function ClientFeedClient() {
                 stageWidth: previewRef.current?.clientWidth || 360,
                 stageHeight: previewRef.current?.clientHeight || 450,
                 slide_index: carouselSlideIdx,
+                timestamp_seconds:
+                  target.media_type === "video" && videoRef.current
+                    ? Number(videoRef.current.currentTime.toFixed(2))
+                    : null,
                 shapes: [
                   ...payload.lines.map((l) => ({
                     type: "freehand" as const,
