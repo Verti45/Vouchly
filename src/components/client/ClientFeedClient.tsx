@@ -25,6 +25,7 @@ import {
   Volume2,
   VolumeX,
   RotateCcw,
+  RotateCw,
   Clock,
   RefreshCw,
   ShieldCheck,
@@ -311,6 +312,10 @@ export function ClientFeedClient() {
   const [isPaused, setIsPaused] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [showVideoControls, setShowVideoControls] = useState(false);
+  const videoControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoAnnotationsByPost, setVideoAnnotationsByPost] = useState<
     Record<string, VideoAnnotation[]>
@@ -624,9 +629,22 @@ export function ClientFeedClient() {
     setActiveTool(null);
   }
 
+  function revealVideoControlsTemporarily() {
+    setShowVideoControls(true);
+    if (videoControlsTimerRef.current) {
+      clearTimeout(videoControlsTimerRef.current);
+    }
+    videoControlsTimerRef.current = setTimeout(() => {
+      setShowVideoControls(false);
+    }, 3000);
+  }
+
   useEffect(() => {
     return () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      if (videoControlsTimerRef.current) {
+        clearTimeout(videoControlsTimerRef.current);
+      }
     };
   }, []);
 
@@ -1163,6 +1181,7 @@ export function ClientFeedClient() {
                       !activeTool
                     ) {
                       toggleVideoPlayback();
+                      revealVideoControlsTemporarily();
                     }
                   }}
                   className={`relative min-h-0 overflow-hidden ${
@@ -1228,12 +1247,86 @@ export function ClientFeedClient() {
                         }
                         className="pointer-events-none h-full w-full object-cover"
                       />
-                      {/* Reels-style center Play indicator when paused */}
-                      {isPaused && !captionExpanded && !activeTool && (
-                        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm ring-1 ring-white/20">
-                            <Play className="h-7 w-7 translate-x-0.5 fill-current" />
-                          </div>
+                      {/* Reels-style center Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
+                      {!captionExpanded && !activeTool && (
+                        <div
+                          className={`pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-5 transition-opacity duration-500 ease-out ${
+                            showVideoControls ? "opacity-100" : "opacity-0"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const v = videoRef.current;
+                              if (v) {
+                                const next = Math.max(0, v.currentTime - 3);
+                                v.currentTime = next;
+                                setVideoTime(next);
+                              }
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label="Rewind 3 seconds"
+                            title="Rewind 3s"
+                            className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-black/65 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            <RotateCcw className="h-6 w-6 stroke-[1.9]" />
+                            <span className="pointer-events-none absolute mt-[1px] text-[9px] font-bold leading-none tabular-nums">
+                              3
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleVideoPlayback();
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label={isPaused ? "Play video" : "Pause video"}
+                            title={isPaused ? "Play" : "Pause"}
+                            className={`flex h-16 w-16 items-center justify-center rounded-full bg-black/50 text-white ring-1 ring-white/25 backdrop-blur-sm transition hover:bg-black/70 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            {isPaused ? (
+                              <Play className="h-7 w-7 translate-x-0.5 fill-current" />
+                            ) : (
+                              <Pause className="h-7 w-7 fill-current" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const v = videoRef.current;
+                              if (v) {
+                                const next = Math.min(
+                                  v.duration || v.currentTime + 3,
+                                  v.currentTime + 3
+                                );
+                                v.currentTime = next;
+                                setVideoTime(next);
+                              }
+                              revealVideoControlsTemporarily();
+                            }}
+                            aria-label="Fast forward 3 seconds"
+                            title="Fast forward 3s"
+                            className={`relative flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-black/65 active:scale-95 cursor-pointer ${
+                              showVideoControls ? "pointer-events-auto" : "pointer-events-none"
+                            }`}
+                          >
+                            <RotateCw className="h-6 w-6 stroke-[1.9]" />
+                            <span className="pointer-events-none absolute mt-[1px] text-[9px] font-bold leading-none tabular-nums">
+                              3
+                            </span>
+                          </button>
                         </div>
                       )}
                     </>
