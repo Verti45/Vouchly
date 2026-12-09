@@ -334,6 +334,9 @@ export function ClientFeedClient() {
   const [typedComment, setTypedComment] = useState("");
   const [showVoiceDeleteMenu, setShowVoiceDeleteMenu] = useState(false);
   const voiceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement>(null);
+  const [isPlayingVoice, setIsPlayingVoice] = useState(false);
+  const [voicePlayProgress, setVoicePlayProgress] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -1849,34 +1852,73 @@ export function ClientFeedClient() {
                           setShowVoiceDeleteMenu(true);
                         }}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-20 left-4 z-20 w-[250px] select-none rounded-2xl bg-white/20 px-3 py-2 text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl"
+                        className="absolute top-20 left-4 z-20 w-[250px] select-none rounded-full bg-white/20 px-3.5 py-2 text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl"
                       >
                         {voice.error ? (
                           <p className="text-rose-200 drop-shadow-sm">{voice.error}</p>
-                        ) : (
-                          <div className="flex flex-col gap-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="flex items-center gap-1.5 font-medium drop-shadow-sm">
-                                <span
-                                  className={`inline-block h-2 w-2 rounded-full ${
-                                    voice.isListening
-                                      ? "animate-pulse bg-red-500"
-                                      : "bg-amber-400"
-                                  }`}
-                                />
-                                {voice.isListening ? "Recording" : "Paused"}
-                              </span>
-                              <span className="font-semibold tabular-nums drop-shadow-sm">
-                                {voice.formattedDuration}
-                              </span>
-                            </div>
-                            {!voice.isListening && voice.audioUrl && (
-                              <audio
-                                src={voice.audioUrl}
-                                controls
-                                className="h-8 w-full opacity-95"
+                        ) : voice.isListening || !voice.audioUrl ? (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 font-medium drop-shadow-sm">
+                              <span
+                                className={`inline-block h-2 w-2 rounded-full ${
+                                  voice.isListening
+                                    ? "animate-pulse bg-red-500"
+                                    : "bg-amber-400"
+                                }`}
                               />
-                            )}
+                              {voice.isListening ? "Recording" : "Paused"}
+                            </span>
+                            <span className="font-semibold tabular-nums drop-shadow-sm">
+                              {voice.formattedDuration}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2.5">
+                            <audio
+                              ref={voiceAudioRef}
+                              src={voice.audioUrl}
+                              onTimeUpdate={(e) => {
+                                const a = e.currentTarget;
+                                const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
+                                setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
+                              }}
+                              onEnded={() => {
+                                setIsPlayingVoice(false);
+                                setVoicePlayProgress(0);
+                              }}
+                              className="hidden"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const a = voiceAudioRef.current;
+                                if (!a) return;
+                                if (a.paused) {
+                                  a.play().catch(() => {});
+                                  setIsPlayingVoice(true);
+                                } else {
+                                  a.pause();
+                                  setIsPlayingVoice(false);
+                                }
+                              }}
+                              aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:bg-neutral-100 cursor-pointer"
+                            >
+                              {isPlayingVoice ? (
+                                <Pause className="h-3.5 w-3.5 fill-current" />
+                              ) : (
+                                <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                              )}
+                            </button>
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
+                              <div
+                                className="h-full rounded-full bg-white transition-[width] duration-100"
+                                style={{ width: `${voicePlayProgress}%` }}
+                              />
+                            </div>
+                            <span className="shrink-0 font-semibold tabular-nums drop-shadow-sm">
+                              {voice.formattedDuration}
+                            </span>
                           </div>
                         )}
                       </div>
@@ -1896,6 +1938,9 @@ export function ClientFeedClient() {
                         <button
                           type="button"
                           onClick={() => {
+                            voiceAudioRef.current?.pause();
+                            setIsPlayingVoice(false);
+                            setVoicePlayProgress(0);
                             voice.reset();
                             setShowVoiceDeleteMenu(false);
                           }}
