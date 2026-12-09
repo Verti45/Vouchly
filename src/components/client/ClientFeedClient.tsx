@@ -332,6 +332,8 @@ export function ClientFeedClient() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
+  const [showVoiceDeleteMenu, setShowVoiceDeleteMenu] = useState(false);
+  const voiceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -645,6 +647,9 @@ export function ClientFeedClient() {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (videoControlsTimerRef.current) {
         clearTimeout(videoControlsTimerRef.current);
+      }
+      if (voiceHoldTimerRef.current) {
+        clearTimeout(voiceHoldTimerRef.current);
       }
     };
   }, []);
@@ -1803,13 +1808,48 @@ export function ClientFeedClient() {
                     </button>
                   )}
 
-                  {/* Top-left glassmorphic voice recording status & playback bar (time/length on the right) */}
+                  {/* Top-left glassmorphic voice recording status & playback bar (long-press to Delete) */}
                   {!captionExpanded &&
                     (voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
                       <div
-                        onPointerDown={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          if (voice.isListening) return;
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                          }
+                          voiceHoldTimerRef.current = setTimeout(() => {
+                            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                              navigator.vibrate(15);
+                            }
+                            setShowVoiceDeleteMenu(true);
+                          }, 450);
+                        }}
+                        onPointerUp={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onPointerLeave={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          if (voiceHoldTimerRef.current) {
+                            clearTimeout(voiceHoldTimerRef.current);
+                            voiceHoldTimerRef.current = null;
+                          }
+                        }}
+                        onContextMenu={(e) => {
+                          if (voice.isListening) return;
+                          e.preventDefault();
+                          setShowVoiceDeleteMenu(true);
+                        }}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-20 left-4 z-20 w-[250px] rounded-2xl bg-white/20 px-3 py-2 text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl"
+                        className="absolute top-20 left-4 z-20 w-[250px] select-none rounded-2xl bg-white/20 px-3 py-2 text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl"
                       >
                         {voice.error ? (
                           <p className="text-rose-200 drop-shadow-sm">{voice.error}</p>
@@ -1826,21 +1866,9 @@ export function ClientFeedClient() {
                                 />
                                 {voice.isListening ? "Recording" : "Paused"}
                               </span>
-                              <div className="flex items-center gap-2">
-                                <span className="font-semibold tabular-nums drop-shadow-sm">
-                                  {voice.formattedDuration}
-                                </span>
-                                {!voice.isListening && (
-                                  <button
-                                    type="button"
-                                    onClick={voice.reset}
-                                    aria-label="Discard recording"
-                                    className="rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-semibold text-white ring-1 ring-white/30 transition hover:bg-white/35 cursor-pointer"
-                                  >
-                                    Clear
-                                  </button>
-                                )}
-                              </div>
+                              <span className="font-semibold tabular-nums drop-shadow-sm">
+                                {voice.formattedDuration}
+                              </span>
                             </div>
                             {!voice.isListening && voice.audioUrl && (
                               <audio
@@ -1853,6 +1881,31 @@ export function ClientFeedClient() {
                         )}
                       </div>
                     )}
+
+                  {/* Long-press Delete popover for recorded voice note */}
+                  {showVoiceDeleteMenu && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setShowVoiceDeleteMenu(false)}
+                      className="absolute inset-0 z-40 bg-black/25 backdrop-blur-[1px]"
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute top-36 left-4 w-44 overflow-hidden rounded-2xl bg-white py-1 shadow-2xl ring-1 ring-black/10"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            voice.reset();
+                            setShowVoiceDeleteMenu(false);
+                          }}
+                          className="flex w-full items-center px-4 py-3 text-left text-sm font-medium text-rose-600 transition hover:bg-neutral-100 cursor-pointer"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
                   {!captionExpanded && (
