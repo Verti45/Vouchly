@@ -378,6 +378,7 @@ export function ApprovedCalendar({
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
+  const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
 
   const verticalScrollRef = useRef<HTMLDivElement>(null);
   const dayStripRef = useRef<HTMLDivElement>(null);
@@ -498,6 +499,9 @@ export function ApprovedCalendar({
   });
   const shortMonthName = viewMonth.toLocaleDateString("en-US", {
     month: "long",
+  });
+  const shortMonthAbbr = viewMonth.toLocaleDateString("en-US", {
+    month: "short",
   });
 
   // Smoothly center the active day pill in the top horizontal strip whenever activeDateKey changes
@@ -826,19 +830,26 @@ export function ApprovedCalendar({
             </div>
             <div className="grid grid-cols-7 gap-y-2">
               {monthCells.map((cell) => {
-                const count = byDate.get(cell.dateKey)?.length ?? 0;
-                const isSelected = cell.dateKey === activeDateKey;
+                const cellPosts = byDate.get(cell.dateKey) ?? [];
+                const hasApproved = cellPosts.some((p) => p.status === "approved");
+                const hasPending = cellPosts.some(
+                  (p) => p.status === "pending" || p.status === "resubmitted"
+                );
+                const isSelected = !showAllMonthPosts && cell.dateKey === activeDateKey;
                 return (
                   <button
                     key={cell.dateKey}
                     type="button"
-                    onClick={() => setActiveDateKey(cell.dateKey)}
+                    onClick={() => {
+                      setActiveDateKey(cell.dateKey);
+                      setShowAllMonthPosts(false);
+                    }}
                     className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
                       cell.inMonth ? "" : "opacity-30"
                     }`}
                   >
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition ${
                         isSelected
                           ? isLight
                             ? "bg-neutral-950 font-semibold text-white"
@@ -854,45 +865,89 @@ export function ApprovedCalendar({
                     </span>
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
-                        count > 0 ? "bg-emerald-400" : "bg-transparent"
+                        hasApproved
+                          ? "bg-orange-500"
+                          : hasPending
+                            ? "bg-amber-300"
+                            : "bg-transparent"
                       }`}
                     />
                   </button>
                 );
               })}
             </div>
+
+            {/* Legend + All in Month pill */}
+            <div
+              className={`mt-3 flex items-center justify-between border-t pt-3 ${
+                isLight ? "border-black/[0.06]" : "border-white/[0.08]"
+              }`}
+            >
+              <div className="flex items-center gap-3 text-[11px] text-neutral-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  Pending
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+                  Approved
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAllMonthPosts(true)}
+                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  showAllMonthPosts
+                    ? isLight
+                      ? "bg-neutral-950 text-white"
+                      : "bg-white text-black"
+                    : isLight
+                      ? "bg-black/[0.06] text-neutral-700 hover:bg-black/[0.1]"
+                      : "bg-white/[0.08] text-neutral-300 hover:bg-white/[0.14]"
+                }`}
+              >
+                All in {shortMonthAbbr} ({monthPosts.length})
+              </button>
+            </div>
           </div>
 
-          <div className="space-y-2 pb-6">
-            {(byDate.get(activeDateKey) ?? []).map((post) => {
-              const plat = getPlatformMeta(post.platform);
-              return (
-                <button
-                  key={post.id}
-                  type="button"
-                  onClick={() => onSelectPost?.(post)}
-                  className={`flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left ring-1 transition cursor-pointer ${
-                    isLight
-                      ? "bg-white ring-black/[0.08] hover:ring-black/20"
-                      : "bg-[#121212] ring-white/[0.08] hover:ring-white/20"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p
-                      className={`truncate text-xs font-semibold ${
-                        isLight ? "text-neutral-950" : "text-white"
-                      }`}
-                    >
-                      {post.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-400">
-                      {plat.label} · {formatShortDate(activeDateKey)}
-                    </p>
+          {/* Full visual post cards below the Month calendar */}
+          <div className="flex flex-col gap-4 pb-8">
+            {(() => {
+              const displayedMonthPosts = showAllMonthPosts
+                ? monthPosts
+                : (byDate.get(activeDateKey) ?? []).map((post) => ({
+                    post,
+                    dateKey: activeDateKey,
+                  }));
+              if (displayedMonthPosts.length === 0) {
+                return (
+                  <div
+                    className={`rounded-[24px] border border-dashed p-6 text-center text-xs ${
+                      isLight
+                        ? "border-black/[0.1] bg-white text-neutral-500"
+                        : "border-white/[0.1] bg-[#121212] text-neutral-400"
+                    }`}
+                  >
+                    {showAllMonthPosts
+                      ? `No posts scheduled in ${shortMonthName}.`
+                      : `No posts on ${formatShortDate(activeDateKey)}.`}
                   </div>
-                  <StatusBadge status={post.status} />
-                </button>
-              );
-            })}
+                );
+              }
+              return displayedMonthPosts.map(({ post, dateKey }) => (
+                <SwipeableCalendarCard
+                  key={post.id}
+                  post={post}
+                  dateKey={dateKey}
+                  todayKey={todayKey}
+                  isLight={isLight}
+                  onSelect={onSelectPost}
+                  onApprove={onApprovePost}
+                  onDisapprove={onDisapprovePost}
+                />
+              ));
+            })()}
           </div>
         </div>
       )}

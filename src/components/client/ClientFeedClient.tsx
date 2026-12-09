@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
+  AnimatePresence,
   motion,
   useMotionValue,
   useTransform,
@@ -34,16 +35,21 @@ import {
   Rewind,
   FastForward,
   Menu,
-  ArrowLeft,
+  ChevronLeft,
   Image as ImageIcon,
   MessageSquareText,
   Sun,
   Moon,
+  Grip,
+  GalleryVerticalEnd,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
+import { ApprovedGridView } from "@/components/client/ApprovedGridView";
 import {
   readSharedContent,
   writeSharedContent,
@@ -287,6 +293,7 @@ const UUID_RE =
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
+  const [feedViewMode, setFeedViewMode] = useState<"standard" | "grid">("standard");
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>([]);
@@ -303,6 +310,14 @@ export function ClientFeedClient() {
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
   const [zoomScale, setZoomScale] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panDragRef = useRef<{
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
   const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
@@ -524,8 +539,16 @@ export function ClientFeedClient() {
   useEffect(() => {
     setCaptionExpanded(false);
     setIsPaused(false);
+    setZoomScale(1);
+    setPanOffset({ x: 0, y: 0 });
     dragX.set(0);
   }, [currentItem?.id, dragX]);
+
+  useEffect(() => {
+    if (zoomScale <= 1) {
+      setPanOffset({ x: 0, y: 0 });
+    }
+  }, [zoomScale]);
 
   function toggleVideoPlayback() {
     const vid = videoRef.current;
@@ -885,22 +908,78 @@ export function ClientFeedClient() {
               setActiveTab("approved");
             }}
             aria-label="Back to Calendar"
-            className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+            className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
               isLight
                 ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
-                : "bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                : "bg-white/[0.08] text-white hover:bg-white/[0.14]"
             }`}
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
           </button>
 
-          <span
-            className={`text-[15px] font-semibold tracking-tight ${
-              isLight ? "text-neutral-950" : "text-white"
-            }`}
-          >
-            {activeTab === "feed" ? "" : "Profile"}
-          </span>
+          {activeTab === "feed" ? (
+            <div
+              role="tablist"
+              aria-label="Content view mode"
+              className="flex items-center gap-2"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={feedViewMode === "standard"}
+                aria-label="Standard View"
+                title="Standard View"
+                onClick={() => setFeedViewMode("standard")}
+                className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                  feedViewMode === "standard"
+                    ? isLight
+                      ? "bg-black/[0.08] text-neutral-950"
+                      : "bg-white/[0.14] text-white"
+                    : isLight
+                      ? "text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900"
+                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <GalleryVerticalEnd className="h-[18px] w-[18px]" />
+              </button>
+              <span
+                aria-hidden="true"
+                className={`h-4 w-px ${
+                  isLight ? "bg-neutral-300" : "bg-white/20"
+                }`}
+              />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={feedViewMode === "grid"}
+                aria-label="Grid View"
+                title="Grid View"
+                onClick={() => {
+                  setActiveTool(null);
+                  setFeedViewMode("grid");
+                }}
+                className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                  feedViewMode === "grid"
+                    ? isLight
+                      ? "bg-black/[0.08] text-neutral-950"
+                      : "bg-white/[0.14] text-white"
+                    : isLight
+                      ? "text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900"
+                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                }`}
+              >
+                <Grip className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          ) : (
+            <span
+              className={`text-[15px] font-semibold tracking-tight ${
+                isLight ? "text-neutral-950" : "text-white"
+              }`}
+            >
+              Profile
+            </span>
+          )}
 
           {activeTab === "feed" && activeTool ? (
             <button
@@ -991,19 +1070,56 @@ export function ClientFeedClient() {
                   className="pointer-events-none absolute inset-0 z-30 bg-rose-500/15"
                 />
 
-                {/* Full-bleed media preview (smoothly shrinks like IG Reels when See more is open, keeping video playing) */}
-                <div
+                {/* Full-bleed media preview (smoothly shrinks & expands with layout spring) */}
+                <motion.div
+                  layout
+                  transition={{ type: "spring", stiffness: 320, damping: 32 }}
                   ref={previewRef}
                   onClick={() => {
                     if (captionExpanded) setCaptionExpanded(false);
                   }}
-                  className={`relative min-h-0 overflow-hidden bg-black transition-all duration-300 ease-out ${
+                  className={`relative min-h-0 overflow-hidden bg-black ${
                     captionExpanded
                       ? "mx-auto my-2.5 h-[36%] w-[62%] shrink-0 cursor-pointer rounded-2xl shadow-lg"
                       : "w-full flex-1"
                   }`}
                 >
-                  {/* 1. Video preview (any platform with video media_type — autoplays muted & looped) */}
+                  {/* 0. Grid View vs Standard View with smooth animated transition */}
+                  <AnimatePresence mode="wait" initial={false}>
+                  {feedViewMode === "grid" ? (
+                    <motion.div
+                      key="grid-view-panel"
+                      initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      onPointerDown={(e) => {
+                        if (!activeTool) e.stopPropagation();
+                      }}
+                      className={`flex h-full w-full flex-col ${
+                        isLight ? "bg-neutral-50" : "bg-black"
+                      }`}
+                    >
+                      <ApprovedGridView
+                        items={approvedItems}
+                        isLight={isLight}
+                        isLoading={isLoadingFeed}
+                        onSelectItem={(item) => {
+                          clearInlineDraft();
+                          setFocusedItemId(item.id);
+                          setFeedViewMode("standard");
+                        }}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="standard-view-panel"
+                      initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97, y: -8 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="h-full w-full"
+                    >
                   {currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
                       <video
@@ -1112,7 +1228,7 @@ export function ClientFeedClient() {
                   ) : (
                     /* 4. Authentic clean Instagram Post preview (full image, profile + audio below) */
                     <div
-                      className={`pointer-events-none flex h-full w-full flex-col text-left ${
+                      className={`${activeTool ? "pointer-events-none " : ""}flex h-full w-full flex-col text-left ${
                         isLight ? "bg-white" : "bg-black"
                       }`}
                     >
@@ -1157,11 +1273,59 @@ export function ClientFeedClient() {
                         }}
                         onDoubleClick={() => {
                           if (activeTool !== null) return;
-                          setZoomScale((prev) => (prev > 1.1 ? 1 : 2.2));
+                          setZoomScale((prev) => {
+                            const next = prev > 1.1 ? 1 : 2.2;
+                            if (next === 1) setPanOffset({ x: 0, y: 0 });
+                            return next;
+                          });
+                        }}
+                        onPointerDown={(e) => {
+                          if (activeTool !== null || zoomScale <= 1) return;
+                          e.stopPropagation();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          panDragRef.current = {
+                            startX: e.clientX,
+                            startY: e.clientY,
+                            originX: panOffset.x,
+                            originY: panOffset.y,
+                          };
+                          setIsPanning(true);
+                        }}
+                        onPointerMove={(e) => {
+                          if (!panDragRef.current || zoomScale <= 1) return;
+                          e.stopPropagation();
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const maxX = (rect.width * (zoomScale - 1)) / 2;
+                          const maxY = (rect.height * (zoomScale - 1)) / 2;
+                          const nextX =
+                            panDragRef.current.originX +
+                            (e.clientX - panDragRef.current.startX);
+                          const nextY =
+                            panDragRef.current.originY +
+                            (e.clientY - panDragRef.current.startY);
+                          setPanOffset({
+                            x: Math.max(-maxX, Math.min(maxX, nextX)),
+                            y: Math.max(-maxY, Math.min(maxY, nextY)),
+                          });
+                        }}
+                        onPointerUp={(e) => {
+                          if (panDragRef.current) {
+                            e.stopPropagation();
+                            panDragRef.current = null;
+                            setIsPanning(false);
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          panDragRef.current = null;
+                          setIsPanning(false);
                         }}
                         className={`relative flex min-h-0 flex-1 items-center justify-center overflow-hidden ${
-                          isLight ? "bg-neutral-100" : "bg-black"
-                        }`}
+                          zoomScale > 1 && !activeTool
+                            ? isPanning
+                              ? "cursor-grabbing touch-none"
+                              : "cursor-grab touch-none"
+                            : ""
+                        } ${isLight ? "bg-neutral-100" : "bg-black"}`}
                       >
                         {currentItem.media_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -1170,10 +1334,11 @@ export function ClientFeedClient() {
                             alt={currentItem.title}
                             draggable={false}
                             style={{
-                              transform: `scale(${zoomScale})`,
-                              transition: pinchStartRef.current
-                                ? "none"
-                                : "transform 160ms ease-out",
+                              transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomScale})`,
+                              transition:
+                                isPanning || pinchStartRef.current
+                                  ? "none"
+                                  : "transform 160ms ease-out",
                             }}
                             className="h-full w-full select-none object-contain"
                           />
@@ -1190,12 +1355,71 @@ export function ClientFeedClient() {
                             onClick={() => setZoomScale(1)}
                             className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
                           >
-                            {zoomScale.toFixed(1)}x · Reset
+                            {Math.round(zoomScale * 100)}% · Reset
                           </button>
                         )}
                       </div>
                     </div>
                   )}
+                    </motion.div>
+                  )}
+                  </AnimatePresence>
+
+                  {/* Floating photo zoom controls (top-left, photo posts in Standard View only) */}
+                  {feedViewMode === "standard" &&
+                    !captionExpanded &&
+                    currentItem.media_type === "image" &&
+                    currentItem.media_url &&
+                    currentItem.platform !== "blog" &&
+                    currentItem.platform !== "linkedin" && (
+                      <div
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className="absolute top-3 left-3 z-20 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-white ring-1 ring-white/15 backdrop-blur-md"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomScale((prev) =>
+                              Math.max(1, Number((prev - 0.25).toFixed(2)))
+                            )
+                          }
+                          disabled={zoomScale <= 1}
+                          aria-label="Zoom out"
+                          title="Zoom out"
+                          className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ZoomOut className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="min-w-[38px] text-center text-[11px] font-semibold tabular-nums">
+                          {Math.round(zoomScale * 100)}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setZoomScale((prev) =>
+                              Math.min(3.5, Number((prev + 0.25).toFixed(2)))
+                            )
+                          }
+                          disabled={zoomScale >= 3.5}
+                          aria-label="Zoom in"
+                          title="Zoom in"
+                          className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 disabled:opacity-35 cursor-pointer"
+                        >
+                          <ZoomIn className="h-3.5 w-3.5" />
+                        </button>
+                        {zoomScale > 1.01 && (
+                          <button
+                            type="button"
+                            onClick={() => setZoomScale(1)}
+                            aria-label="Reset zoom"
+                            title="Reset zoom"
+                            className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                   <PreviewAnnotationCanvas
                     activeTool={activeTool}
@@ -1508,18 +1732,18 @@ export function ClientFeedClient() {
                       </div>
                     </div>
                   )}
-                </div>
+                </motion.div>
 
                 {/* Bottom-sheet Comment Drawer with darkened backdrop */}
                 {showCommentInput && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowCommentInput(false)}
-                    className="absolute inset-0 z-40 flex flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/45 backdrop-blur-[1px]"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
+                      className="w-full rounded-t-3xl bg-white px-5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
                     >
                       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
                       <h3 className="text-sm font-bold text-neutral-950">
@@ -1546,9 +1770,15 @@ export function ClientFeedClient() {
                   </div>
                 )}
 
-                {/* Single unified caption (expands upward with blur over the whole card) */}
-                {!captionExpanded && (
-                  <div
+                {/* Single unified caption (smoothly animates between collapsed & expanded) */}
+                <AnimatePresence mode="wait" initial={false}>
+                {!captionExpanded ? (
+                  <motion.div
+                    key="caption-collapsed"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setCaptionExpanded(true)}
                     className={`shrink-0 cursor-pointer border-t px-4 py-3 text-left ${
@@ -1622,12 +1852,14 @@ export function ClientFeedClient() {
                         </p>
                       );
                     })()}
-                  </div>
-                )}
-
-                {/* IG-style expanded caption sheet below the shrunken playing media */}
-                {captionExpanded && (
-                  <div
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="caption-expanded"
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 24 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                     onPointerDown={(e) => e.stopPropagation()}
                     className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-5 text-left ${
                       isLight
@@ -1694,10 +1926,22 @@ export function ClientFeedClient() {
                         See less
                       </button>
                     </div>
-                  </div>
+                  </motion.div>
                 )}
+                </AnimatePresence>
               </motion.article>
               </div>
+            ) : feedViewMode === "grid" ? (
+              <ApprovedGridView
+                items={approvedItems}
+                isLight={isLight}
+                isLoading={isLoadingFeed}
+                onSelectItem={(item) => {
+                  clearInlineDraft();
+                  setFocusedItemId(item.id);
+                  setFeedViewMode("standard");
+                }}
+              />
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
               <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
@@ -1834,11 +2078,13 @@ export function ClientFeedClient() {
             isLight={isLight}
             onGoToFeed={() => {
               setFocusedItemId(null);
+              setFeedViewMode("standard");
               setActiveTab("feed");
             }}
             onSelectPost={(post) => {
               clearInlineDraft();
               setFocusedItemId(post.id);
+              setFeedViewMode("standard");
               setActiveTab("feed");
             }}
             onApprovePost={(post) => {
@@ -1847,6 +2093,7 @@ export function ClientFeedClient() {
             onDisapprovePost={(post) => {
               clearInlineDraft();
               setFocusedItemId(post.id);
+              setFeedViewMode("standard");
               setActiveTab("feed");
               setActiveTool("draw");
             }}
