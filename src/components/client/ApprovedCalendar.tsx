@@ -431,10 +431,13 @@ export function ApprovedCalendar({
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
+  const [isMonthCollapsed, setIsMonthCollapsed] = useState(false);
 
   const verticalScrollRef = useRef<HTMLDivElement>(null);
+  const monthScrollRef = useRef<HTMLDivElement>(null);
   const dayStripRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const monthCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const dayBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const isProgrammaticScroll = useRef(false);
 
@@ -553,6 +556,37 @@ export function ApprovedCalendar({
       };
     });
   }, [viewMonth, todayKey]);
+
+  const monthWeeks = useMemo(() => {
+    const weeks: Array<typeof monthCells> = [];
+    for (let i = 0; i < monthCells.length; i += 7) {
+      weeks.push(monthCells.slice(i, i + 7));
+    }
+    return weeks;
+  }, [monthCells]);
+
+  function handleMonthScroll() {
+    const container = monthScrollRef.current;
+    if (!container) return;
+    const shouldCollapse = container.scrollTop > 20;
+    if (shouldCollapse !== isMonthCollapsed) {
+      setIsMonthCollapsed(shouldCollapse);
+    }
+    const containerTop = container.getBoundingClientRect().top;
+    let closestDateKey: string | null = null;
+    let closestDist = Infinity;
+    for (const [key, el] of monthCardRefs.current.entries()) {
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top - containerTop - 12);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestDateKey = key;
+      }
+    }
+    if (closestDateKey && closestDateKey !== activeDateKey) {
+      setActiveDateKey(closestDateKey);
+    }
+  }
 
   const monthLabel = viewMonth.toLocaleDateString("en-US", {
     month: "long",
@@ -913,11 +947,19 @@ export function ApprovedCalendar({
         </>
       )}
 
-      {/* ── COMPACT MONTH GRID VIEW ── */}
+      {/* ── COMPACT MONTH GRID VIEW (collapses smoothly to 1 week row on scroll) ── */}
       {viewMode === "month" && (
-        <div className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto px-[22px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div
-            className={`rounded-[24px] p-4 ring-1 ${
+        <motion.div
+          key="month-view-container"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-[22px]"
+        >
+          <motion.div
+            layout
+            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+            className={`shrink-0 overflow-hidden rounded-[24px] p-4 ring-1 ${
               isLight
                 ? "bg-white ring-black/[0.08]"
                 : "bg-[#121212] ring-white/[0.08]"
@@ -928,58 +970,110 @@ export function ApprovedCalendar({
                 <div key={i}>{d}</div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-y-2">
-              {monthCells.map((cell) => {
-                const cellPosts = byDate.get(cell.dateKey) ?? [];
-                const hasApproved = cellPosts.some((p) => p.status === "approved");
-                const hasPending = cellPosts.some(
-                  (p) => p.status === "pending" || p.status === "resubmitted"
-                );
-                const isSelected = !showAllMonthPosts && cell.dateKey === activeDateKey;
-                return (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    onClick={() => {
-                      setActiveDateKey(cell.dateKey);
-                      setShowAllMonthPosts(false);
-                    }}
-                    className={`flex flex-col items-center gap-1 py-1 cursor-pointer ${
-                      cell.inMonth ? "" : "opacity-30"
-                    }`}
-                  >
-                    <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition ${
-                        isSelected
-                          ? isLight
-                            ? "bg-neutral-950 font-semibold text-white"
-                            : "bg-white font-semibold text-black"
-                          : cell.isToday
-                            ? "bg-emerald-500/20 text-emerald-400"
-                            : isLight
-                              ? "text-neutral-800 hover:bg-black/[0.06]"
-                              : "text-neutral-200 hover:bg-white/[0.08]"
-                      }`}
+            <div className="flex flex-col">
+              <AnimatePresence initial={false}>
+                {monthWeeks.map((week, weekIdx) => {
+                  const containsActive = week.some(
+                    (c) => c.dateKey === activeDateKey
+                  );
+                  const isVisible =
+                    !isMonthCollapsed ||
+                    containsActive ||
+                    (!monthWeeks.some((w) =>
+                      w.some((c) => c.dateKey === activeDateKey)
+                    ) &&
+                      weekIdx === 0);
+                  if (!isVisible) return null;
+                  return (
+                    <motion.div
+                      key={week[0]?.dateKey ?? weekIdx}
+                      layout
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{
+                        duration: 0.24,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      className="grid grid-cols-7 overflow-hidden py-1"
                     >
-                      {cell.dayNum}
-                    </span>
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        hasApproved
-                          ? "bg-orange-500"
-                          : hasPending
-                            ? "bg-amber-300"
-                            : "bg-transparent"
-                      }`}
-                    />
-                  </button>
-                );
-              })}
+                      {week.map((cell) => {
+                        const cellPosts = byDate.get(cell.dateKey) ?? [];
+                        const hasApproved = cellPosts.some(
+                          (p) => p.status === "approved"
+                        );
+                        const hasPending = cellPosts.some(
+                          (p) =>
+                            p.status === "pending" || p.status === "resubmitted"
+                        );
+                        const isSelected = cell.dateKey === activeDateKey;
+                        return (
+                          <button
+                            key={cell.dateKey}
+                            type="button"
+                            onClick={() => {
+                              setActiveDateKey(cell.dateKey);
+                              setShowAllMonthPosts(true);
+                              const targetEl = monthCardRefs.current.get(
+                                cell.dateKey
+                              );
+                              const container = monthScrollRef.current;
+                              if (targetEl && container) {
+                                const top =
+                                  targetEl.getBoundingClientRect().top -
+                                  container.getBoundingClientRect().top +
+                                  container.scrollTop -
+                                  8;
+                                container.scrollTo({
+                                  top: Math.max(0, top),
+                                  behavior: "smooth",
+                                });
+                              }
+                            }}
+                            className={`flex flex-col items-center gap-1 py-0.5 cursor-pointer ${
+                              cell.inMonth ? "" : "opacity-30"
+                            }`}
+                          >
+                            <span
+                              className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-medium transition ${
+                                isSelected
+                                  ? isLight
+                                    ? "bg-[#111521] font-semibold text-white"
+                                    : "bg-white font-semibold text-black"
+                                  : cell.isToday
+                                    ? "bg-emerald-500/20 text-emerald-400"
+                                    : isLight
+                                      ? "text-neutral-800 hover:bg-black/[0.06]"
+                                      : "text-neutral-200 hover:bg-white/[0.08]"
+                              }`}
+                            >
+                              {cell.dayNum}
+                            </span>
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                hasApproved
+                                  ? "bg-orange-500"
+                                  : hasPending
+                                    ? "bg-amber-300"
+                                    : "bg-transparent"
+                              }`}
+                            />
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
 
-          {/* Full visual post cards below the Month calendar */}
-          <div className="flex flex-col gap-[26px] pt-3 pb-10">
+          {/* Full visual post cards below the Month calendar (scrolls independently & collapses calendar) */}
+          <div
+            ref={monthScrollRef}
+            onScroll={handleMonthScroll}
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts
                 ? monthPosts
@@ -1003,21 +1097,28 @@ export function ApprovedCalendar({
                 );
               }
               return displayedMonthPosts.map(({ post, dateKey }, idx) => (
-                <SwipeableCalendarCard
+                <div
                   key={post.id}
-                  post={post}
-                  dateKey={dateKey}
-                  todayKey={todayKey}
-                  isLight={isLight}
-                  tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
-                  onSelect={onSelectPost}
-                  onApprove={onApprovePost}
-                  onDisapprove={onDisapprovePost}
-                />
+                  ref={(el) => {
+                    if (el) monthCardRefs.current.set(dateKey, el);
+                    else monthCardRefs.current.delete(dateKey);
+                  }}
+                >
+                  <SwipeableCalendarCard
+                    post={post}
+                    dateKey={dateKey}
+                    todayKey={todayKey}
+                    isLight={isLight}
+                    tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
+                    onSelect={onSelectPost}
+                    onApprove={onApprovePost}
+                    onDisapprove={onDisapprovePost}
+                  />
+                </div>
               ));
             })()}
           </div>
-        </div>
+        </motion.div>
       )}
     </section>
   );
