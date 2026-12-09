@@ -50,6 +50,12 @@ import type { ContentItem, SocialPlatform } from "@/types/database";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import { ApprovedGridView } from "@/components/client/ApprovedGridView";
+import { VideoDrawingOverlay } from "@/components/client/VideoDrawingOverlay";
+import {
+  formatTimestamp,
+  type NormalizedStroke,
+  type VideoAnnotation,
+} from "@/types/videoAnnotation";
 import {
   readSharedContent,
   writeSharedContent,
@@ -304,7 +310,21 @@ export function ClientFeedClient() {
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [videoTime, setVideoTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoAnnotationsByPost, setVideoAnnotationsByPost] = useState<
+    Record<string, VideoAnnotation[]>
+  >({});
+  const [videoSessionTimestamp, setVideoSessionTimestamp] = useState<
+    number | null
+  >(null);
+  const [videoDraftStrokes, setVideoDraftStrokes] = useState<
+    NormalizedStroke[]
+  >([]);
+  const [videoStrokeWidth] = useState(4.5);
+  const [selectedVideoAnnotationId, setSelectedVideoAnnotationId] = useState<
+    string | null
+  >(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
@@ -539,8 +559,13 @@ export function ClientFeedClient() {
   useEffect(() => {
     setCaptionExpanded(false);
     setIsPaused(false);
+    setVideoTime(0);
+    setVideoDuration(0);
     setZoomScale(1);
     setPanOffset({ x: 0, y: 0 });
+    setVideoSessionTimestamp(null);
+    setVideoDraftStrokes([]);
+    setSelectedVideoAnnotationId(null);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
 
@@ -554,12 +579,49 @@ export function ClientFeedClient() {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
+      setSelectedVideoAnnotationId(null);
       vid.play().catch(() => {});
       setIsPaused(false);
     } else {
       vid.pause();
       setIsPaused(true);
     }
+  }
+
+  function handleVideoAutoPauseAndLock() {
+    const vid = videoRef.current;
+    if (vid && !vid.paused) {
+      vid.pause();
+      setIsPaused(true);
+    }
+    setSelectedVideoAnnotationId(null);
+    setVideoSessionTimestamp((prev) => {
+      if (prev !== null) return prev;
+      const exact = vid?.currentTime ?? videoTime;
+      return Number(exact.toFixed(2));
+    });
+  }
+
+  function handleSaveVideoAnnotationSession() {
+    if (!currentItem || videoSessionTimestamp === null) return;
+    if (videoDraftStrokes.length === 0) return;
+
+    const newAnnotation: VideoAnnotation = {
+      id: `vann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: videoSessionTimestamp,
+      formattedTime: formatTimestamp(videoSessionTimestamp),
+      strokes: videoDraftStrokes,
+      createdAt: new Date().toISOString(),
+    };
+
+    setVideoAnnotationsByPost((prev) => ({
+      ...prev,
+      [currentItem.id]: [...(prev[currentItem.id] ?? []), newAnnotation],
+    }));
+    setVideoDraftStrokes([]);
+    setVideoSessionTimestamp(null);
+    setSelectedVideoAnnotationId(newAnnotation.id);
+    setActiveTool(null);
   }
 
   useEffect(() => {
@@ -650,6 +712,27 @@ export function ClientFeedClient() {
   }
 
   function handleUndo() {
+    if (
+      currentItem?.media_type === "video" &&
+      feedViewMode === "standard"
+    ) {
+      if (videoDraftStrokes.length > 0) {
+        setVideoDraftStrokes((prev) => {
+          const next = prev.slice(0, -1);
+          if (next.length === 0) setVideoSessionTimestamp(null);
+          return next;
+        });
+        return;
+      }
+      const saved = videoAnnotationsByPost[currentItem.id] ?? [];
+      if (saved.length > 0) {
+        setVideoAnnotationsByPost((prev) => ({
+          ...prev,
+          [currentItem.id]: (prev[currentItem.id] ?? []).slice(0, -1),
+        }));
+        return;
+      }
+    }
     if (texts.length > 0 && (lines.length === 0 || activeTool === "text")) {
       setTexts((prev) => prev.slice(0, -1));
     } else {
@@ -884,21 +967,23 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden pt-3 transition-colors duration-200 ${
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 ${
         activeTab === "feed"
-          ? "px-0 pb-0"
+          ? "px-0 pt-0 pb-0"
           : activeTab === "approved"
-            ? "px-0 pb-4"
-            : "px-4 pb-4"
+            ? "px-0 pt-3 pb-4"
+            : "px-4 pt-3 pb-4"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
-      {/* Top Bar: hidden on Cards landing page; Back button + Title on Feed/Profile (menu hidden for open testing) */}
+      {/* Top Bar: hidden on Cards landing page; Overlay on Feed; Standard on Profile */}
       {activeTab !== "approved" && (
         <header
-          className={`flex shrink-0 items-center justify-between pb-3 ${
-            activeTab === "feed" ? "px-4" : ""
+          className={`flex shrink-0 items-center justify-between ${
+            activeTab === "feed"
+              ? "pointer-events-none absolute top-3 right-0 left-0 z-30 px-4"
+              : "pb-3"
           }`}
         >
           <button
@@ -908,10 +993,12 @@ export function ClientFeedClient() {
               setActiveTab("approved");
             }}
             aria-label="Back to Calendar"
-            className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
-              isLight
-                ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
-                : "bg-white/[0.08] text-white hover:bg-white/[0.14]"
+            className={`pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
+              activeTab === "feed"
+                ? "bg-black/35 text-white ring-1 ring-white/25 hover:bg-black/55"
+                : isLight
+                  ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
+                  : "bg-white/[0.08] text-white hover:bg-white/[0.14]"
             }`}
           >
             <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
@@ -921,7 +1008,7 @@ export function ClientFeedClient() {
             <div
               role="tablist"
               aria-label="Content view mode"
-              className="flex items-center gap-2"
+              className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/35 px-2 py-1 ring-1 ring-white/25 backdrop-blur-md"
             >
               <button
                 type="button"
@@ -930,23 +1017,17 @@ export function ClientFeedClient() {
                 aria-label="Standard View"
                 title="Standard View"
                 onClick={() => setFeedViewMode("standard")}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
                   feedViewMode === "standard"
-                    ? isLight
-                      ? "bg-black/[0.08] text-neutral-950"
-                      : "bg-white/[0.14] text-white"
-                    : isLight
-                      ? "text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900"
-                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                    ? "bg-white/25 text-white"
+                    : "text-white/70 hover:bg-white/15 hover:text-white"
                 }`}
               >
-                <GalleryVerticalEnd className="h-[18px] w-[18px]" />
+                <GalleryVerticalEnd className="h-[16px] w-[16px]" />
               </button>
               <span
                 aria-hidden="true"
-                className={`h-4 w-px ${
-                  isLight ? "bg-neutral-300" : "bg-white/20"
-                }`}
+                className="h-3.5 w-px bg-white/30"
               />
               <button
                 type="button"
@@ -958,17 +1039,13 @@ export function ClientFeedClient() {
                   setActiveTool(null);
                   setFeedViewMode("grid");
                 }}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition cursor-pointer ${
+                className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
                   feedViewMode === "grid"
-                    ? isLight
-                      ? "bg-black/[0.08] text-neutral-950"
-                      : "bg-white/[0.14] text-white"
-                    : isLight
-                      ? "text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900"
-                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                    ? "bg-white/25 text-white"
+                    : "text-white/70 hover:bg-white/15 hover:text-white"
                 }`}
               >
-                <Grip className="h-[18px] w-[18px]" />
+                <Grip className="h-[16px] w-[16px]" />
               </button>
             </div>
           ) : (
@@ -984,17 +1061,19 @@ export function ClientFeedClient() {
           {activeTab === "feed" && activeTool ? (
             <button
               type="button"
-              onClick={() => setActiveTool(null)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                isLight
-                  ? "bg-neutral-900 text-white hover:bg-neutral-800"
-                  : "bg-white text-black hover:bg-neutral-200"
-              }`}
+              onClick={() => {
+                if (videoSessionTimestamp !== null && videoDraftStrokes.length > 0) {
+                  handleSaveVideoAnnotationSession();
+                } else {
+                  setActiveTool(null);
+                }
+              }}
+              className="pointer-events-auto rounded-full bg-black/55 px-4 py-1.5 text-xs font-semibold text-white ring-1 ring-white/25 backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
             >
               Done
             </button>
           ) : (
-            <div className="h-10 w-10" aria-hidden="true" />
+            <div className="h-9 w-9" aria-hidden="true" />
           )}
         </header>
       )}
@@ -1050,10 +1129,10 @@ export function ClientFeedClient() {
                 dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
-                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[28px] rounded-b-none transition-colors ${
+                className={`relative flex min-h-0 flex-1 flex-col overflow-hidden transition-colors ${
                   isLight
-                    ? "bg-white ring-1 ring-black/[0.08] shadow-[0_14px_40px_rgba(0,0,0,0.08)]"
-                    : "bg-[#121212] ring-1 ring-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
+                    ? "bg-white"
+                    : "bg-[#121212]"
                 } ${
                   activeTool
                     ? "cursor-default"
@@ -1076,7 +1155,15 @@ export function ClientFeedClient() {
                   transition={{ type: "spring", stiffness: 320, damping: 32 }}
                   ref={previewRef}
                   onClick={() => {
-                    if (captionExpanded) setCaptionExpanded(false);
+                    if (captionExpanded) {
+                      setCaptionExpanded(false);
+                    } else if (
+                      currentItem.media_type === "video" &&
+                      feedViewMode === "standard" &&
+                      !activeTool
+                    ) {
+                      toggleVideoPlayback();
+                    }
                   }}
                   className={`relative min-h-0 overflow-hidden ${
                     isLight ? "bg-neutral-100" : "bg-black"
@@ -1133,11 +1220,22 @@ export function ClientFeedClient() {
                         loop
                         muted={isMuted}
                         playsInline
+                        onLoadedMetadata={(e) =>
+                          setVideoDuration(e.currentTarget.duration || 0)
+                        }
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
                         className="pointer-events-none h-full w-full object-cover"
                       />
+                      {/* Reels-style center Play indicator when paused */}
+                      {isPaused && !captionExpanded && !activeTool && (
+                        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm ring-1 ring-white/20">
+                            <Play className="h-7 w-7 translate-x-0.5 fill-current" />
+                          </div>
+                        </div>
+                      )}
                     </>
                   ) : currentItem.platform === "blog" ? (
                     /* 2. Authentic Blog Article preview */
@@ -1423,41 +1521,67 @@ export function ClientFeedClient() {
                       </div>
                     )}
 
-                  <PreviewAnnotationCanvas
-                    activeTool={activeTool}
-                    color={inkColor}
-                    lines={lines}
-                    texts={texts}
-                    onLinesChange={setLines}
-                    onTextsChange={setTexts}
-                    onTextDragStateChange={setIsDraggingText}
-                    currentVideoTime={
-                      currentItem.media_type === "video" ? videoTime : undefined
-                    }
-                    onDrawStart={() => {
-                      const v = videoRef.current;
-                      if (v && !v.paused) {
-                        v.pause();
-                        setIsPaused(true);
+                  {currentItem.media_type === "video" &&
+                  currentItem.media_url &&
+                  feedViewMode === "standard" ? (
+                    <VideoDrawingOverlay
+                      isDrawActive={activeTool === "draw"}
+                      color={inkColor}
+                      strokeWidth={videoStrokeWidth}
+                      currentTime={videoTime}
+                      isPaused={isPaused}
+                      draftStrokes={videoDraftStrokes}
+                      savedAnnotations={
+                        videoAnnotationsByPost[currentItem.id] ?? []
                       }
-                    }}
-                  />
+                      selectedAnnotationId={selectedVideoAnnotationId}
+                      onAutoPauseAndLock={handleVideoAutoPauseAndLock}
+                      onAddDraftStroke={(stroke) =>
+                        setVideoDraftStrokes((prev) => [...prev, stroke])
+                      }
+                    />
+                  ) : (
+                    <PreviewAnnotationCanvas
+                      activeTool={activeTool}
+                      color={inkColor}
+                      lines={lines}
+                      texts={texts}
+                      onLinesChange={setLines}
+                      onTextsChange={setTexts}
+                      onTextDragStateChange={setIsDraggingText}
+                      currentVideoTime={
+                        currentItem.media_type === "video" ? videoTime : undefined
+                      }
+                      onDrawStart={() => {
+                        const v = videoRef.current;
+                        if (v && !v.paused) {
+                          v.pause();
+                          setIsPaused(true);
+                        }
+                      }}
+                    />
+                  )}
 
                   {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded) */}
                   {!captionExpanded && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-2.5 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+                    className={`absolute top-16 right-3 z-20 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
                       activeTool || voice.isListening
                         ? "opacity-100"
-                        : "opacity-40 hover:opacity-80"
+                        : "opacity-70 hover:opacity-100"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={handleUndo}
-                      disabled={lines.length === 0 && texts.length === 0}
+                      disabled={
+                        lines.length === 0 &&
+                        texts.length === 0 &&
+                        videoDraftStrokes.length === 0 &&
+                        (videoAnnotationsByPost[currentItem.id]?.length ?? 0) === 0
+                      }
                       aria-label="Undo"
                       title="Undo"
                       className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 disabled:opacity-35 cursor-pointer"
@@ -1539,11 +1663,17 @@ export function ClientFeedClient() {
                     </button>
                   )}
 
-                  {/* Floating live transcript & bottom-center Mic + Send buttons (hidden while caption is expanded) */}
+                  {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
                   {!captionExpanded && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="absolute right-3 bottom-8 left-3 z-20 flex flex-col items-center gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-3 ${
+                      currentItem.media_type === "video" &&
+                      feedViewMode === "standard"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-3"
+                        : "pb-4"
+                    }`}
                   >
                       {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
                         <div className="w-full max-w-[300px] rounded-2xl bg-white/20 px-3.5 py-2.5 text-center text-xs text-white shadow-[0_8px_32px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-1 ring-white/35">
@@ -1613,66 +1743,6 @@ export function ClientFeedClient() {
                           ))}
                         </div>
                       )}
-                      {/* Video transport pill above Record + Send for video posts (glassmorphism) */}
-                      {currentItem.media_type === "video" && currentItem.media_url && (
-                        <div className="mb-2.5 flex items-center gap-2.5 rounded-full bg-white/20 px-3 py-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.22)] ring-1 ring-white/35 backdrop-blur-xl">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const v = videoRef.current;
-                              if (v) v.currentTime = Math.max(0, v.currentTime - 5);
-                            }}
-                            aria-label="Rewind 5 seconds"
-                            title="Rewind 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
-                          >
-                            <Rewind className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={toggleVideoPlayback}
-                            aria-label={isPaused ? "Play video" : "Pause video"}
-                            title={isPaused ? "Play" : "Pause"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-neutral-950 shadow-sm transition hover:bg-white cursor-pointer"
-                          >
-                            {isPaused ? (
-                              <Play className="h-4 w-4 translate-x-0.5 fill-current" />
-                            ) : (
-                              <Pause className="h-4 w-4 fill-current" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const v = videoRef.current;
-                              if (v) {
-                                v.currentTime = Math.min(
-                                  v.duration || v.currentTime + 5,
-                                  v.currentTime + 5
-                                );
-                              }
-                            }}
-                            aria-label="Forward 5 seconds"
-                            title="Forward 5s"
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
-                          >
-                            <FastForward className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsMuted((m) => !m)}
-                            aria-label={isMuted ? "Unmute video" : "Mute video"}
-                            title={isMuted ? "Unmute" : "Mute"}
-                            className="flex h-8 w-8 items-center justify-center rounded-full text-white drop-shadow-sm transition hover:bg-white/20 cursor-pointer"
-                          >
-                            {isMuted ? (
-                              <VolumeX className="h-4 w-4" />
-                            ) : (
-                              <Volume2 className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                      )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
                       <div className="flex items-center gap-3">
                         <motion.button
@@ -1732,6 +1802,94 @@ export function ClientFeedClient() {
                           <span>Send</span>
                         </button>
                       </div>
+
+                      {/* Reels-style overlaid Profile, Caption & Timeline Scrubber for video posts */}
+                      {currentItem.media_type === "video" &&
+                        feedViewMode === "standard" && (
+                          <div className="mt-1 w-full text-left text-white">
+                            <div
+                              onClick={() => setCaptionExpanded(true)}
+                              className="cursor-pointer pr-10"
+                            >
+                              <div className="mb-1.5 flex items-center gap-2">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-[11px] font-bold text-white ring-1 ring-white/35 backdrop-blur-md">
+                                  {(currentItem.brand_name ?? "GL")
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold leading-tight text-white drop-shadow-sm">
+                                    {currentItem.brand_name ?? "glowlab.ph"}
+                                  </p>
+                                  {currentItem.audio_label && (
+                                    <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight text-white/80">
+                                      <span aria-hidden="true">♪</span>
+                                      <span>{currentItem.audio_label}</span>
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              {currentItem.caption && (() => {
+                                const raw = currentItem.caption;
+                                const isLong =
+                                  raw.length > 90 || raw.split("\n").length > 2;
+                                const previewText = isLong
+                                  ? raw
+                                      .replace(/\s+/g, " ")
+                                      .slice(0, 84)
+                                      .replace(/\s+\S*$/, "")
+                                  : raw;
+                                return (
+                                  <p className="text-[12.5px] leading-snug text-white/95 drop-shadow-sm">
+                                    {previewText}
+                                    {isLong && (
+                                      <span className="ml-1 font-semibold text-white/75">
+                                        ... more
+                                      </span>
+                                    )}
+                                  </p>
+                                );
+                              })()}
+                            </div>
+
+                            {/* Bottom Reels timeline scrubber + timestamp + mute icon */}
+                            <div className="mt-2.5 flex items-center justify-between gap-3">
+                              <span className="text-[11px] font-medium tabular-nums text-white/90 drop-shadow-sm">
+                                {formatTimestamp(videoTime)} /{" "}
+                                {formatTimestamp(videoDuration)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setIsMuted((m) => !m)}
+                                aria-label={isMuted ? "Unmute video" : "Mute video"}
+                                title={isMuted ? "Unmute" : "Mute"}
+                                className="flex h-7 w-7 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 cursor-pointer"
+                              >
+                                {isMuted ? (
+                                  <VolumeX className="h-4 w-4" />
+                                ) : (
+                                  <Volume2 className="h-4 w-4" />
+                                )}
+                              </button>
+                            </div>
+                            <input
+                              type="range"
+                              min={0}
+                              max={videoDuration || 1}
+                              step={0.05}
+                              value={Math.min(videoTime, videoDuration || 1)}
+                              onChange={(e) => {
+                                const nextTime = Number(e.target.value);
+                                const v = videoRef.current;
+                                if (v) v.currentTime = nextTime;
+                                setVideoTime(nextTime);
+                              }}
+                              aria-label="Seek video"
+                              className="mt-1 h-1 w-full cursor-pointer appearance-none rounded-full bg-white/30 accent-white"
+                            />
+                          </div>
+                        )}
                     </div>
                   )}
                 </motion.div>
@@ -1772,9 +1930,11 @@ export function ClientFeedClient() {
                   </div>
                 )}
 
-                {/* Single unified caption (smoothly animates between collapsed & expanded) */}
+                {/* Single unified caption (hidden when collapsed on video Reels overlay; shown for photos & expanded sheet) */}
                 <AnimatePresence mode="wait" initial={false}>
                 {!captionExpanded ? (
+                  currentItem.media_type === "video" &&
+                  feedViewMode === "standard" ? null : (
                   <motion.div
                     key="caption-collapsed"
                     initial={{ opacity: 0, y: 10 }}
@@ -1855,6 +2015,7 @@ export function ClientFeedClient() {
                       );
                     })()}
                   </motion.div>
+                  )
                 ) : (
                   <motion.div
                     key="caption-expanded"
