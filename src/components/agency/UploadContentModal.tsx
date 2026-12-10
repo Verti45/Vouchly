@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock } from "lucide-react";
 import type { ClientWorkspace, SocialPlatform } from "@/types/database";
+import { compressImageForUpload } from "@/lib/compressImage";
+import { compressVideoForUpload } from "@/lib/compressVideo";
 
 interface UploadContentModalProps {
   open: boolean;
@@ -58,6 +60,7 @@ export function UploadContentModal({
   const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [addingClient, setAddingClient] = useState(false);
@@ -180,15 +183,28 @@ export function UploadContentModal({
 
     setSubmitting(true);
     setErrorMsg(null);
+    setVideoProgress(null);
     try {
+      const processedFile = file.type.startsWith("video/")
+        ? await compressVideoForUpload(file, {
+            onProgress: (pct) => setVideoProgress(pct),
+          })
+        : await compressImageForUpload(file);
+      setVideoProgress(null);
+
+      const compressedFiles =
+        files.length > 0
+          ? await Promise.all(files.map((f) => compressImageForUpload(f)))
+          : files;
+
       await onSubmit({
         clientId,
         title: finalTitle,
         caption: caption.trim(),
         platform,
         plannedPostDate,
-        file,
-        files,
+        file: processedFile,
+        files: compressedFiles,
       });
       setTitle("");
       setCaption("");
@@ -442,7 +458,11 @@ export function UploadContentModal({
               {submitting ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Uploading...</span>
+                  <span>
+                    {videoProgress !== null
+                      ? `Compressing video (${videoProgress}%)...`
+                      : "Uploading..."}
+                  </span>
                 </>
               ) : (
                 <>
