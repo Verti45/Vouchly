@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -127,6 +128,13 @@ const DEFAULT_CLIENTS: ClientWorkspace[] = [
 
 export function AgencyDashboardClient() {
   const queryClient = useQueryClient();
+
+  // Native APK is client-only; never allow landing on /agency inside the APK
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      window.location.replace("/client");
+    }
+  }, []);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [agencyId, setAgencyId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | undefined>(

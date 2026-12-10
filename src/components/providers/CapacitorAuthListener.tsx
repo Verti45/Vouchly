@@ -22,7 +22,9 @@ export function CapacitorAuthListener() {
         const parsed = new URL(url);
         if (parsed.protocol === "com.vouchly.app:" && parsed.host === "auth") {
           await Browser.close().catch(() => {});
-          const callbackPath = `/auth${parsed.pathname}${parsed.search}`;
+          const params = new URLSearchParams(parsed.search);
+          params.set("next", "/client");
+          const callbackPath = `/auth${parsed.pathname}?${params.toString()}`;
           window.location.assign(`${window.location.origin}${callbackPath}`);
         }
       } catch {

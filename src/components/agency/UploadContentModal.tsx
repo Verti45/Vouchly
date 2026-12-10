@@ -99,9 +99,6 @@ export function UploadContentModal({
       ) {
         setErrorMsg(null);
         setFile(initialFile);
-        if (!title.trim()) {
-          setTitle(filenameToTitle(initialFile.name));
-        }
       } else {
         setErrorMsg("Only image, video, or audio files are supported.");
       }
@@ -143,16 +140,10 @@ export function UploadContentModal({
       const next = imagesOnly.length > 0 ? imagesOnly : [valid[0]];
       setFiles(next);
       setFile(next[0]);
-      if (!title.trim()) {
-        setTitle(filenameToTitle(next[0].name));
-      }
       return;
     }
     setFiles([valid[0]]);
     setFile(valid[0]);
-    if (!title.trim()) {
-      setTitle(filenameToTitle(valid[0].name));
-    }
   }
 
   async function handleQuickCreateClient() {
