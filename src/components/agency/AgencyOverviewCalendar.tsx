@@ -384,7 +384,13 @@ export function AgencyOverviewCalendar({
 
                   {/* Scheduled Post Pills */}
                   <div className="space-y-1">
-                    {dayPosts.map((post) => {
+                    {[...dayPosts]
+                      .sort(
+                        (a, b) =>
+                          new Date(a.created_at).getTime() -
+                          new Date(b.created_at).getTime()
+                      )
+                      .map((post) => {
                       const clientName =
                         clients.find((c) => c.id === post.client_id)?.name ??
                         "";
@@ -515,7 +521,13 @@ export function AgencyOverviewCalendar({
                       dayPosts.length === 1 ? "justify-center" : "overflow-y-auto"
                     }`}
                   >
-                    {dayPosts.map((post) => {
+                    {[...dayPosts]
+                      .sort(
+                        (a, b) =>
+                          new Date(a.created_at).getTime() -
+                          new Date(b.created_at).getTime()
+                      )
+                      .map((post) => {
                       const isVideo =
                         post.media_type === "video" ||
                         post.platform.toLowerCase() === "tiktok" ||
