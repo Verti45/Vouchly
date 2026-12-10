@@ -1808,8 +1808,8 @@ export function ClientFeedClient() {
                     }}
                   />
 
-                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded) */}
-                  {!captionExpanded && (
+                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded or in grid view) */}
+                  {!captionExpanded && feedViewMode !== "grid" && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -2084,7 +2084,7 @@ export function ClientFeedClient() {
                   )}
 
                   {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
-                  {!captionExpanded && (
+                  {!captionExpanded && feedViewMode !== "grid" && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
@@ -2336,7 +2336,7 @@ export function ClientFeedClient() {
                 {/* Single unified caption (hidden when collapsed on video Reels overlay; shown for photos & expanded sheet) */}
                 <AnimatePresence mode="popLayout" initial={false}>
                 {!captionExpanded ? (
-                  feedViewMode === "standard" ? null : (
+                  feedViewMode === "standard" || feedViewMode === "grid" ? null : (
                   <motion.div
                     key="caption-collapsed"
                     initial={{ opacity: 0, y: 10 }}
