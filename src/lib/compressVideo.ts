@@ -1,28 +1,50 @@
-import { FFmpeg } from "@ffmpeg/ffmpeg";
-import { fetchFile, toBlobURL } from "@ffmpeg/util";
+type FFmpegInstance = {
+  load: (config: { coreURL: string; wasmURL: string }) => Promise<unknown>;
+  on: (event: "progress", cb: (e: { progress: number }) => void) => void;
+  off: (event: "progress", cb: (e: { progress: number }) => void) => void;
+  writeFile: (path: string, data: Uint8Array) => Promise<unknown>;
+  exec: (args: string[]) => Promise<unknown>;
+  readFile: (path: string) => Promise<Uint8Array | string>;
+  deleteFile: (path: string) => Promise<unknown>;
+};
 
-let ffmpegInstance: FFmpeg | null = null;
-let ffmpegLoadPromise: Promise<FFmpeg> | null = null;
+let ffmpegInstance: FFmpegInstance | null = null;
+let ffmpegLoadPromise: Promise<FFmpegInstance> | null = null;
+let fetchFileFn: ((file: File) => Promise<Uint8Array>) | null = null;
 
-async function getFFmpeg(): Promise<FFmpeg> {
-  if (ffmpegInstance) return ffmpegInstance;
-  if (ffmpegLoadPromise) return ffmpegLoadPromise;
+const runtimeImport = (url: string) =>
+  (new Function("u", "return import(u)") as (u: string) => Promise<any>)(url);
 
-  ffmpegLoadPromise = (async () => {
-    const ffmpeg = new FFmpeg();
-    const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
-    await ffmpeg.load({
-      coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, "text/javascript"),
-      wasmURL: await toBlobURL(
-        `${baseURL}/ffmpeg-core.wasm`,
-        "application/wasm"
-      ),
-    });
-    ffmpegInstance = ffmpeg;
-    return ffmpeg;
-  })();
+async function getFFmpeg(): Promise<{
+  ffmpeg: FFmpegInstance;
+  fetchFile: (file: File) => Promise<Uint8Array>;
+}> {
+  if (ffmpegInstance && fetchFileFn) {
+    return { ffmpeg: ffmpegInstance, fetchFile: fetchFileFn };
+  }
+  if (!ffmpegLoadPromise) {
+    ffmpegLoadPromise = (async () => {
+      const [{ FFmpeg }, { fetchFile, toBlobURL }] = await Promise.all([
+        runtimeImport("https://esm.sh/@ffmpeg/ffmpeg@0.12.15"),
+        runtimeImport("https://esm.sh/@ffmpeg/util@0.12.2"),
+      ]);
+      fetchFileFn = fetchFile;
+      const ffmpeg: FFmpegInstance = new FFmpeg();
+      const baseURL = "https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm";
+      await ffmpeg.load({
+        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, "text/javascript"),
+        wasmURL: await toBlobURL(
+          `${baseURL}/ffmpeg-core.wasm`,
+          "application/wasm"
+        ),
+      });
+      ffmpegInstance = ffmpeg;
+      return ffmpeg;
+    })();
+  }
 
-  return ffmpegLoadPromise;
+  const ffmpeg = await ffmpegLoadPromise;
+  return { ffmpeg, fetchFile: fetchFileFn! };
 }
 
 export interface CompressVideoOptions {
@@ -45,7 +67,7 @@ export async function compressVideoForUpload(
   const { maxWidth = 1280, onProgress } = options;
 
   try {
-    const ffmpeg = await getFFmpeg();
+    const { ffmpeg, fetchFile } = await getFFmpeg();
 
     const progressHandler = ({ progress }: { progress: number }) => {
       if (onProgress) {
