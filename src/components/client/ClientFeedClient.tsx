@@ -2043,7 +2043,7 @@ export function ClientFeedClient() {
                               }
                             : undefined
                         }
-                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col-reverse gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         {savedVoiceMemos.map((memo) => {
                           const isPlayingThis = playingSavedMemoId === memo.id;
