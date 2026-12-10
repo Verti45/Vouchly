@@ -888,11 +888,6 @@ export function ApprovedCalendar({
                 );
               })}
             </div>
-            <div
-              className={`mx-auto mt-[14px] mb-[12px] h-[2px] w-[128px] rounded-full ${
-                isLight ? "bg-[#111521]" : "bg-white/30"
-              }`}
-            />
           </div>
 
           {/* Vertically Scrollable Swipeable Post Cards */}
