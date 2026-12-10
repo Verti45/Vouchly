@@ -418,7 +418,9 @@ export function ClientFeedClient() {
       }
       if (e.code === "Space" && videoRef.current) {
         e.preventDefault();
+        e.stopPropagation();
         if (videoRef.current.paused) {
+          setActiveTool(null);
           videoRef.current.play().catch(() => {});
           setIsPaused(false);
         } else {
@@ -427,8 +429,8 @@ export function ClientFeedClient() {
         }
       }
     }
-    window.addEventListener("keydown", handleSpace);
-    return () => window.removeEventListener("keydown", handleSpace);
+    window.addEventListener("keydown", handleSpace, true);
+    return () => window.removeEventListener("keydown", handleSpace, true);
   }, []);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
