@@ -1407,7 +1407,11 @@ export function ClientFeedClient() {
                         ref={videoRef}
                         key={currentItem.media_url}
                         src={currentItem.media_url}
-                        poster={currentItem.poster_url || undefined}
+                        poster={
+                          currentItem.poster_url ||
+                          "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                        }
+                        preload="auto"
                         autoPlay
                         loop
                         muted={isMuted}
