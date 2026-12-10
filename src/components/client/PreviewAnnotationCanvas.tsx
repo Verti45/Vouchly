@@ -114,12 +114,13 @@ export function PreviewAnnotationCanvas({
     ]);
   }
 
-  function handleStageClick(e: KonvaEventObject<MouseEvent | TouchEvent>) {
+  function handleStageClick() {
     if (activeTool !== "text") return;
-    const pos = e.target.getStage()?.getPointerPosition();
-    if (!pos) return;
     onDrawStart?.();
-    setPendingTextPos({ x: pos.x, y: pos.y });
+    setPendingTextPos({
+      x: Math.max(16, Math.round(size.width / 2 - 40)),
+      y: Math.round(size.height * 0.42),
+    });
     setDraftText("");
   }
 
@@ -327,8 +328,9 @@ export function PreviewAnnotationCanvas({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             style={{
-              left: Math.min(pendingTextPos.x, Math.max(12, size.width - 180)),
-              top: Math.min(pendingTextPos.y, Math.max(12, size.height - 40)),
+              left: "50%",
+              top: "42%",
+              transform: "translate(-50%, -50%)",
             }}
             className="absolute z-20"
           >
