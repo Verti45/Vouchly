@@ -466,22 +466,13 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // 7-day Mon–Sun calendar strip containing activeDateKey (zero horizontal clipping)
+  // Horizontally scrollable strip of all days in viewMonth
   const weekDays = useMemo(() => {
-    const active = parseDateKey(activeDateKey);
-    const dayOfWeek = active.getDay(); // 0=Sun..6=Sat
-    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(
-      active.getFullYear(),
-      active.getMonth(),
-      active.getDate() + mondayOffset
-    );
-    return Array.from({ length: 7 }, (_, i) => {
-      const dt = new Date(
-        monday.getFullYear(),
-        monday.getMonth(),
-        monday.getDate() + i
-      );
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    return Array.from({ length: totalDays }, (_, i) => {
+      const dt = new Date(year, month, i + 1);
       const key = toDateKey(dt);
       const pendingOnDay = (byDate.get(key) ?? []).filter(
         (p) => p.status === "pending" || p.status === "resubmitted"
@@ -494,7 +485,19 @@ export function ApprovedCalendar({
         count: pendingOnDay,
       };
     });
-  }, [activeDateKey, todayKey, byDate]);
+  }, [viewMonth, todayKey, byDate]);
+
+  // Keep the active day centered in the horizontal strip
+  useEffect(() => {
+    const btn = dayBtnRefs.current.get(activeDateKey);
+    if (btn) {
+      btn.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }, [activeDateKey, viewMonth, viewMode]);
 
   // All posts in the currently viewed month (for summary counts)
   const monthPosts = useMemo(() => {
@@ -809,11 +812,11 @@ export function ApprovedCalendar({
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
-          {/* 4. 7-Day Calendar Strip (zero horizontal clipping) */}
+          {/* 4. Horizontally Scrollable Day Strip */}
           <div className="shrink-0">
             <div
               ref={dayStripRef}
-              className="grid grid-cols-7 items-center gap-1 px-[22px] text-center"
+              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {weekDays.map((d) => {
                 const isActive = d.dateKey === activeDateKey;
@@ -827,7 +830,7 @@ export function ApprovedCalendar({
                     }}
                     type="button"
                     onClick={() => scrollToDayCard(d.dateKey)}
-                    className="relative flex flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
+                    className="relative flex w-[48px] shrink-0 snap-center flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
                   >
                     {isActive && (
                       <motion.span
