@@ -884,13 +884,13 @@ export function ApprovedCalendar({
                     </span>
                     <span
                       className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
-                        isActive
-                          ? isLight
-                            ? "bg-white"
-                            : "bg-black"
-                          : hasPosts
-                            ? "bg-[#F96A13]"
-                            : "bg-transparent"
+                        hasPosts
+                          ? isActive
+                            ? isLight
+                              ? "bg-white"
+                              : "bg-black"
+                            : "bg-[#F96A13]"
+                          : "bg-transparent"
                       }`}
                     />
                   </button>
