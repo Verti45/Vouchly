@@ -338,6 +338,50 @@ export function ClientFeedClient() {
   const voiceAudioRef = useRef<HTMLAudioElement>(null);
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [voicePlayProgress, setVoicePlayProgress] = useState(0);
+  const [savedVoiceMemos, setSavedVoiceMemos] = useState<
+    Array<{
+      id: string;
+      blob: Blob;
+      url: string;
+      durationSec: number;
+      formattedDuration: string;
+      waveform: number[];
+    }>
+  >([]);
+  const savedMemoAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
+  const [playingSavedMemoId, setPlayingSavedMemoId] = useState<string | null>(null);
+
+  async function handleMicButtonClick() {
+    if (voice.isListening) {
+      voice.toggle();
+      return;
+    }
+    if (voice.isPaused || voice.audioUrl) {
+      const { blob, durationSec } = await voice.stopAndGetBlob();
+      if (blob && blob.size > 0) {
+        const mins = Math.floor(durationSec / 60);
+        const secs = (durationSec % 60).toString().padStart(2, "0");
+        const compactWave = voice.waveformLevels.filter((_, i) => i % 2 === 0).slice(0, 14);
+        setSavedVoiceMemos((prev) => [
+          ...prev,
+          {
+            id: `vm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            blob,
+            url: URL.createObjectURL(blob),
+            durationSec,
+            formattedDuration: `${mins}:${secs}`,
+            waveform: compactWave.length > 0 ? compactWave : [24, 38, 52, 34, 46, 28, 40, 30],
+          },
+        ]);
+      }
+      setIsPlayingVoice(false);
+      setVoicePlayProgress(0);
+      voice.reset();
+      voice.toggle();
+      return;
+    }
+    voice.toggle();
+  }
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -1921,135 +1965,225 @@ export function ClientFeedClient() {
                     </button>
                   )}
 
-                  {/* Top-left glassmorphic voice recording status & playback bar (long-press to Delete) */}
+                  {/* Top-left compact stacked voice memos (saved VMs + active VM below) */}
                   {!captionExpanded &&
-                    (voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                    (savedVoiceMemos.length > 0 ||
+                      voice.isListening ||
+                      voice.isPaused ||
+                      voice.audioUrl ||
+                      voice.error) && (
                       <div
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          if (voice.isListening) return;
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                          }
-                          voiceHoldTimerRef.current = setTimeout(() => {
-                            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-                              navigator.vibrate(15);
-                            }
-                            setShowVoiceDeleteMenu(true);
-                          }, 450);
-                        }}
-                        onPointerUp={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onPointerLeave={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onPointerCancel={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onContextMenu={(e) => {
-                          if (voice.isListening) return;
-                          e.preventDefault();
-                          setShowVoiceDeleteMenu(true);
-                        }}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-20 left-4 z-20 w-[260px] select-none bg-transparent px-2 py-1.5 text-xs text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                        className="absolute top-20 left-4 z-20 flex flex-col gap-1.5 select-none"
                       >
-                        {voice.error ? (
-                          <p className="text-center text-rose-200">{voice.error}</p>
-                        ) : voice.isListening || !voice.audioUrl ? (
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={voice.toggle}
-                              aria-label="Pause recording"
-                              title="Pause recording"
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
+                        {savedVoiceMemos.map((memo) => {
+                          const isPlayingThis = playingSavedMemoId === memo.id;
+                          return (
+                            <div
+                              key={memo.id}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              className="flex w-[176px] items-center gap-2 rounded-full bg-black/45 px-2 py-1 text-[11px] text-white backdrop-blur-md drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
                             >
-                              <span className="flex items-center justify-center gap-1">
-                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                              </span>
-                            </button>
-                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                              {voice.waveformLevels.map((h, idx) => (
-                                <span
-                                  key={idx}
-                                  style={{ height: `${h}%` }}
-                                  className="w-[2.5px] rounded-full bg-white transition-[height] duration-75"
-                                />
-                              ))}
-                            </div>
-                            <span className="shrink-0 font-semibold tabular-nums text-white">
-                              {voice.formattedDuration}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-3">
-                            <audio
-                              ref={voiceAudioRef}
-                              src={voice.audioUrl}
-                              onTimeUpdate={(e) => {
-                                const a = e.currentTarget;
-                                const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
-                                setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
-                              }}
-                              onEnded={() => {
-                                setIsPlayingVoice(false);
-                                setVoicePlayProgress(0);
-                              }}
-                              className="hidden"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const a = voiceAudioRef.current;
-                                if (!a) return;
-                                if (a.paused) {
-                                  a.play().catch(() => {});
-                                  setIsPlayingVoice(true);
-                                } else {
-                                  a.pause();
-                                  setIsPlayingVoice(false);
-                                }
-                              }}
-                              aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
-                            >
-                              {isPlayingVoice ? (
-                                <Pause className="h-5 w-5 fill-current" />
-                              ) : (
-                                <Play className="h-5 w-5 translate-x-[1px] fill-current" />
-                              )}
-                            </button>
-                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                              {voice.waveformLevels.map((h, idx, arr) => {
-                                const pct = ((idx + 1) / arr.length) * 100;
-                                const active =
-                                  voicePlayProgress > 0 && pct <= voicePlayProgress;
-                                return (
+                              <audio
+                                ref={(el) => {
+                                  savedMemoAudioRefs.current[memo.id] = el;
+                                }}
+                                src={memo.url}
+                                onEnded={() => setPlayingSavedMemoId(null)}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const a = savedMemoAudioRefs.current[memo.id];
+                                  if (!a) return;
+                                  if (a.paused) {
+                                    Object.entries(savedMemoAudioRefs.current).forEach(([id, el]) => {
+                                      if (id !== memo.id) el?.pause();
+                                    });
+                                    voiceAudioRef.current?.pause();
+                                    setIsPlayingVoice(false);
+                                    a.play().catch(() => {});
+                                    setPlayingSavedMemoId(memo.id);
+                                  } else {
+                                    a.pause();
+                                    setPlayingSavedMemoId(null);
+                                  }
+                                }}
+                                aria-label={isPlayingThis ? "Pause voice note" : "Play voice note"}
+                                className="flex h-6 w-6 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                              >
+                                {isPlayingThis ? (
+                                  <Pause className="h-3.5 w-3.5 fill-current" />
+                                ) : (
+                                  <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                                )}
+                              </button>
+                              <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                {memo.waveform.map((h, idx) => (
                                   <span
                                     key={idx}
                                     style={{ height: `${h}%` }}
-                                    className={`w-[2.5px] rounded-full transition-colors ${
-                                      active ? "bg-white" : "bg-white/75"
-                                    }`}
+                                    className="w-[2px] rounded-full bg-white/85"
                                   />
-                                );
-                              })}
+                                ))}
+                              </div>
+                              <span className="shrink-0 font-semibold tabular-nums text-white">
+                                {memo.formattedDuration}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  savedMemoAudioRefs.current[memo.id]?.pause();
+                                  if (playingSavedMemoId === memo.id) setPlayingSavedMemoId(null);
+                                  URL.revokeObjectURL(memo.url);
+                                  setSavedVoiceMemos((prev) => prev.filter((m) => m.id !== memo.id));
+                                }}
+                                aria-label="Delete voice note"
+                                className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
+                              >
+                                ×
+                              </button>
                             </div>
-                            <span className="shrink-0 font-semibold tabular-nums text-white">
-                              {voice.formattedDuration}
-                            </span>
+                          );
+                        })}
+
+                        {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                          <div
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              if (voice.isListening) return;
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                              }
+                              voiceHoldTimerRef.current = setTimeout(() => {
+                                if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                                  navigator.vibrate(15);
+                                }
+                                setShowVoiceDeleteMenu(true);
+                              }, 450);
+                            }}
+                            onPointerUp={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onPointerLeave={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onPointerCancel={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onContextMenu={(e) => {
+                              if (voice.isListening) return;
+                              e.preventDefault();
+                              setShowVoiceDeleteMenu(true);
+                            }}
+                            className="w-[176px] rounded-full bg-black/45 px-2 py-1 text-[11px] text-white backdrop-blur-md drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                          >
+                            {voice.error ? (
+                              <p className="text-center text-rose-200">{voice.error}</p>
+                            ) : voice.isListening || !voice.audioUrl ? (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={voice.toggle}
+                                  aria-label="Pause recording"
+                                  title="Pause recording"
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
+                                >
+                                  <span className="flex items-center justify-center gap-0.5">
+                                    <span className="block h-2.5 w-0.5 rounded-full bg-neutral-950" />
+                                    <span className="block h-2.5 w-0.5 rounded-full bg-neutral-950" />
+                                  </span>
+                                </button>
+                                <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                  {voice.waveformLevels
+                                    .filter((_, i) => i % 2 === 0)
+                                    .slice(0, 14)
+                                    .map((h, idx) => (
+                                      <span
+                                        key={idx}
+                                        style={{ height: `${h}%` }}
+                                        className="w-[2px] rounded-full bg-white transition-[height] duration-75"
+                                      />
+                                    ))}
+                                </div>
+                                <span className="shrink-0 font-semibold tabular-nums text-white">
+                                  {voice.formattedDuration}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <audio
+                                  ref={voiceAudioRef}
+                                  src={voice.audioUrl}
+                                  onTimeUpdate={(e) => {
+                                    const a = e.currentTarget;
+                                    const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
+                                    setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
+                                  }}
+                                  onEnded={() => {
+                                    setIsPlayingVoice(false);
+                                    setVoicePlayProgress(0);
+                                  }}
+                                  className="hidden"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const a = voiceAudioRef.current;
+                                    if (!a) return;
+                                    if (a.paused) {
+                                      Object.values(savedMemoAudioRefs.current).forEach((el) => el?.pause());
+                                      setPlayingSavedMemoId(null);
+                                      a.play().catch(() => {});
+                                      setIsPlayingVoice(true);
+                                    } else {
+                                      a.pause();
+                                      setIsPlayingVoice(false);
+                                    }
+                                  }}
+                                  aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                                >
+                                  {isPlayingVoice ? (
+                                    <Pause className="h-3.5 w-3.5 fill-current" />
+                                  ) : (
+                                    <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                                  )}
+                                </button>
+                                <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                  {voice.waveformLevels
+                                    .filter((_, i) => i % 2 === 0)
+                                    .slice(0, 14)
+                                    .map((h, idx, arr) => {
+                                      const pct = ((idx + 1) / arr.length) * 100;
+                                      const active =
+                                        voicePlayProgress > 0 && pct <= voicePlayProgress;
+                                      return (
+                                        <span
+                                          key={idx}
+                                          style={{ height: `${h}%` }}
+                                          className={`w-[2px] rounded-full transition-colors ${
+                                            active ? "bg-white" : "bg-white/75"
+                                          }`}
+                                        />
+                                      );
+                                    })}
+                                </div>
+                                <span className="shrink-0 font-semibold tabular-nums text-white">
+                                  {voice.formattedDuration}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2125,7 +2259,7 @@ export function ClientFeedClient() {
                       <div className="flex items-center gap-3">
                         <motion.button
                           type="button"
-                          onClick={voice.toggle}
+                          onClick={handleMicButtonClick}
                           whileHover={{ scale: 1.06 }}
                           whileTap={{ scale: 0.94 }}
                           transition={{ type: "spring", stiffness: 420, damping: 22 }}
@@ -2165,8 +2299,18 @@ export function ClientFeedClient() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const { blob, durationSec } =
+                            const { blob: activeBlob, durationSec: activeDur } =
                               await voice.stopAndGetBlob();
+                            const fallbackMemo =
+                              savedVoiceMemos[savedVoiceMemos.length - 1] ?? null;
+                            const blob =
+                              activeBlob && activeBlob.size > 0
+                                ? activeBlob
+                                : fallbackMemo?.blob ?? null;
+                            const durationSec =
+                              activeBlob && activeBlob.size > 0
+                                ? activeDur
+                                : fallbackMemo?.durationSec ?? 0;
                             const voiceLabel =
                               blob && blob.size > 0
                                 ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
@@ -2181,6 +2325,9 @@ export function ClientFeedClient() {
                               voiceBlob: blob,
                               voiceDurationSec: durationSec,
                             });
+                            savedVoiceMemos.forEach((m) => URL.revokeObjectURL(m.url));
+                            setSavedVoiceMemos([]);
+                            setPlayingSavedMemoId(null);
                             setTypedComment("");
                             setCommentTimestamp(null);
                             setShowCommentInput(false);
