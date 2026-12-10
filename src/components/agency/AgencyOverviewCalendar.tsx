@@ -568,10 +568,6 @@ export function AgencyOverviewCalendar({
                                 )}
                               </div>
                             )}
-
-                            <span className="absolute top-2 left-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-400/95 text-[10px] font-bold text-zinc-950 shadow-sm">
-                              {getPlatformShort(post.platform)}
-                            </span>
                           </div>
 
                           <div className="p-2.5 space-y-1">
