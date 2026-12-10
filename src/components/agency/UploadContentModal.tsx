@@ -386,11 +386,11 @@ export function UploadContentModal({
                     <Upload className="h-4 w-4" />
                   </div>
                   <p className="text-xs font-medium text-zinc-200">
-                    Drag &amp; drop image or video here, or{" "}
+                    Drag &amp; drop image, video, or audio here, or{" "}
                     <span className="text-amber-400 underline">browse</span>
                   </p>
                   <p className="text-[11px] text-zinc-500">
-                    MP4, MOV, PNG, JPG, WebP
+                    MP4, MOV, MP3, WAV, PNG, JPG, WebP
                   </p>
                 </div>
               )}
