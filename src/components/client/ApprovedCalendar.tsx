@@ -442,6 +442,17 @@ export function ApprovedCalendar({
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
+  const [okapiPeeking, setOkapiPeeking] = useState(false);
+  const okapiPeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function triggerOkapiTapPeek() {
+    setOkapiPeeking(true);
+    if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+    okapiPeekTimerRef.current = setTimeout(() => {
+      setOkapiPeeking(false);
+      okapiPeekTimerRef.current = null;
+    }, 950);
+  }
   const [isMonthCollapsed, setIsMonthCollapsed] = useState(false);
 
   const verticalScrollRef = useRef<HTMLDivElement>(null);
@@ -800,21 +811,37 @@ export function ApprovedCalendar({
             <br />
             needed for approval
           </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <motion.img
             src="/vouchly-mascot.png"
-            alt=""
-            aria-hidden="true"
+            alt="Okapi"
             draggable={false}
+            onMouseEnter={() => {
+              if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+              setOkapiPeeking(true);
+            }}
+            onMouseLeave={() => {
+              setOkapiPeeking(false);
+            }}
+            onClick={triggerOkapiTapPeek}
+            initial={{ x: 0, y: 0, rotate: -48, scale: 1 }}
+            animate={
+              okapiPeeking
+                ? { x: -18, y: -18, rotate: -32, scale: 1.08 }
+                : { x: 0, y: 0, rotate: -48, scale: 1 }
+            }
+            transition={
+              okapiPeeking
+                ? { type: "spring", stiffness: 320, damping: 20 }
+                : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
+            }
             style={{
               position: "absolute",
               right: "-40px",
               bottom: "-40px",
               width: "108px",
               height: "108px",
-              transform: "rotate(-48deg)",
               objectFit: "contain",
-              pointerEvents: "none",
+              cursor: "pointer",
             }}
             className="select-none"
           />
