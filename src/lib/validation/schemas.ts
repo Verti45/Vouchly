@@ -50,10 +50,29 @@ export const annotationShapeSchema = z.object({
   timestamp: z.number().min(0).max(86400).optional(),
 });
 
+export const videoAnnotationStrokeSchema = z.object({
+  id: z.string().max(120),
+  points: z.array(z.object({ x: z.number().finite(), y: z.number().finite() })).max(5000),
+  color: z.string().max(32),
+  strokeWidth: z.number().positive().max(64),
+});
+
+export const videoAnnotationSessionSchema = z.object({
+  id: z.string().max(120),
+  timestamp: z.number().min(0).max(86400),
+  formattedTime: z.string().max(32),
+  strokes: z.array(videoAnnotationStrokeSchema).max(200),
+  comment: z.string().max(2000).optional(),
+  createdAt: z.string().max(64),
+});
+
 export const annotationDataSchema = z.object({
   stageWidth: z.number().positive().max(10000),
   stageHeight: z.number().positive().max(10000),
+  slide_index: z.number().int().min(0).max(100).optional(),
+  timestamp_seconds: z.number().min(0).max(86400).nullable().optional(),
   shapes: z.array(annotationShapeSchema).max(200),
+  video_annotations: z.array(videoAnnotationSessionSchema).max(100).optional(),
 });
 
 export const submitApprovalSchema = z.object({
