@@ -333,6 +333,14 @@ export function ClientFeedClient() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
+  const [previousComments, setPreviousComments] = useState<
+    Array<{
+      id: string;
+      comment: string;
+      created_at: string;
+      profiles?: { full_name?: string | null; email?: string | null } | null;
+    }>
+  >([]);
   const [showVoiceDeleteMenu, setShowVoiceDeleteMenu] = useState(false);
   const voiceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement>(null);
@@ -558,6 +566,34 @@ export function ClientFeedClient() {
     ? items.find((item) => item.id === focusedItemId) ?? null
     : null;
   const currentItem = focusedItem ?? pendingItems[0] ?? null;
+
+  useEffect(() => {
+    if (!showCommentInput || !currentItem?.id) return;
+    let active = true;
+    fetch(`/api/content/${currentItem.id}/feedback`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.feedback) return;
+        const list = (json.feedback as Array<{
+          id: string;
+          comment?: string | null;
+          created_at: string;
+          profiles?: { full_name?: string | null; email?: string | null } | null;
+        }>).filter((f) => Boolean(f.comment?.trim()));
+        setPreviousComments(
+          list.map((f) => ({
+            id: f.id,
+            comment: f.comment!.trim(),
+            created_at: f.created_at,
+            profiles: f.profiles ?? null,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showCommentInput, currentItem?.id]);
 
   useEffect(() => {
     let active = true;
@@ -2442,13 +2478,45 @@ export function ClientFeedClient() {
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowCommentInput(false)}
-                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/45 backdrop-blur-[1px]"
+                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end gap-2.5 bg-black/45 backdrop-blur-[1px]"
                   >
+                    {/* Previous comments box above the comment input */}
+                    {previousComments.length > 0 && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mx-3 max-h-40 overflow-y-auto rounded-2xl bg-black/70 p-3 text-left text-white ring-1 ring-white/15 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        <p className="mb-2 text-[10px] font-semibold tracking-wider text-white/60 uppercase">
+                          Previous comments ({previousComments.length})
+                        </p>
+                        <div className="flex flex-col gap-2">
+                          {previousComments.map((item) => {
+                            const author =
+                              item.profiles?.full_name ||
+                              item.profiles?.email?.split("@")[0] ||
+                              "Client";
+                            return (
+                              <div
+                                key={item.id}
+                                className="rounded-xl bg-white/10 px-2.5 py-1.5 text-xs"
+                              >
+                                <p className="text-[10px] font-semibold text-amber-300">
+                                  {author}
+                                </p>
+                                <p className="mt-0.5 leading-snug text-white/95">
+                                  {item.comment}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-t-3xl bg-white px-5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
+                      className="w-full rounded-t-3xl bg-white px-4 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
                     >
-                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
                       <div className="flex items-center justify-between gap-2">
                         <h3 className="text-sm font-bold text-neutral-950">
                           Add your comment
@@ -2460,18 +2528,18 @@ export function ClientFeedClient() {
                         )}
                       </div>
                       <textarea
-                        rows={3}
+                        rows={2}
                         autoFocus
                         value={typedComment}
                         onChange={(e) => setTypedComment(e.target.value)}
                         placeholder="Add your comment here..."
-                        className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
+                        className="mt-2 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
                       />
-                      <div className="mt-3 flex items-center justify-end gap-2">
+                      <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setShowCommentInput(false)}
-                          className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
+                          className="rounded-full px-4 py-1.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
                         >
                           Done
                         </button>
