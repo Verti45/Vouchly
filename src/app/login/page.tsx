@@ -45,6 +45,20 @@ function LoginForm() {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
+  // If already signed in (e.g. returning APK user), redirect immediately without blocking initial render
+  useEffect(() => {
+    if (urlError) return;
+    let active = true;
+    const supabase = createClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!active || !session) return;
+      window.location.replace(safeNext);
+    });
+    return () => {
+      active = false;
+    };
+  }, [safeNext, urlError]);
+
   async function handleGoogleLogin() {
     setLoading(true);
     setError(null);

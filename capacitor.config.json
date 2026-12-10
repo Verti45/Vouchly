@@ -3,7 +3,7 @@
   "appName": "Vouchly",
   "webDir": "capacitor-web",
   "server": {
-    "url": "https://vouchly-two.vercel.app",
+    "url": "https://vouchly-two.vercel.app/login",
     "cleartext": false,
     "androidScheme": "https",
     "errorPath": "index.html"
