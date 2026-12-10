@@ -557,6 +557,7 @@ export function AgencyDashboardClient() {
     plannedPostDate: string;
     file: File | null;
     files?: File[];
+    musicFile?: File | null;
   }) {
     const uploadFiles =
       payload.files && payload.files.length > 0
@@ -575,6 +576,9 @@ export function AgencyDashboardClient() {
     const uploaded = await Promise.all(
       uploadFiles.map((f) => uploadFileToStorage(payload.clientId, f))
     );
+    if (payload.musicFile) {
+      await uploadFileToStorage(payload.clientId, payload.musicFile);
+    }
     const { media_path, media_type } = uploaded[0];
 
     const plannedIso = payload.plannedPostDate

@@ -510,7 +510,11 @@ export function AgencyOverviewCalendar({
                     </span>
                   </div>
                 ) : (
-                  <div className="flex-1 flex flex-col gap-2.5 overflow-y-auto">
+                  <div
+                    className={`flex-1 flex flex-col gap-2.5 ${
+                      dayPosts.length === 1 ? "justify-center" : "overflow-y-auto"
+                    }`}
+                  >
                     {dayPosts.map((post) => {
                       const isVideo =
                         post.media_type === "video" ||
