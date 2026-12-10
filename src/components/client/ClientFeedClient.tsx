@@ -341,6 +341,7 @@ export function ClientFeedClient() {
       id: string;
       comment: string;
       created_at: string;
+      timestamp_seconds?: number | null;
       profiles?: { full_name?: string | null; email?: string | null } | null;
     }>
   >([]);
@@ -581,6 +582,7 @@ export function ClientFeedClient() {
           id: string;
           comment?: string | null;
           created_at: string;
+          annotation_data?: { timestamp_seconds?: number | null } | null;
           profiles?: { full_name?: string | null; email?: string | null } | null;
         }>)
           .map((f) => {
@@ -600,6 +602,7 @@ export function ClientFeedClient() {
               id: f.id,
               comment: cleaned,
               created_at: f.created_at,
+              timestamp_seconds: f.annotation_data?.timestamp_seconds ?? null,
               profiles: f.profiles ?? null,
             };
           })
@@ -2556,6 +2559,16 @@ export function ClientFeedClient() {
                                 item.profiles?.email?.split("@")[0] ||
                                 "Client";
                               const initials = author.slice(0, 2).toUpperCase();
+                              const ageMs = Math.max(0, Date.now() - new Date(item.created_at).getTime());
+                              const ageMins = Math.floor(ageMs / 60000);
+                              const ageLabel =
+                                ageMins < 1
+                                  ? "now"
+                                  : ageMins < 60
+                                    ? `${ageMins}m`
+                                    : ageMins < 1440
+                                      ? `${Math.floor(ageMins / 60)}h`
+                                      : `${Math.floor(ageMins / 1440)}d`;
                               return (
                                 <div key={item.id} className="flex items-start gap-3">
                                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
@@ -2566,6 +2579,25 @@ export function ClientFeedClient() {
                                       <span className="text-xs font-semibold text-neutral-950">
                                         {author}
                                       </span>
+                                      <span className="text-[11px] text-neutral-400">
+                                        {ageLabel}
+                                      </span>
+                                      {typeof item.timestamp_seconds === "number" && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (videoRef.current) {
+                                              videoRef.current.currentTime = item.timestamp_seconds!;
+                                              videoRef.current.pause();
+                                              setIsPaused(true);
+                                            }
+                                            setShowCommentInput(false);
+                                          }}
+                                          className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 hover:bg-amber-500/25 cursor-pointer"
+                                        >
+                                          {formatTimestamp(item.timestamp_seconds)}
+                                        </button>
+                                      )}
                                     </div>
                                     <p className="mt-0.5 text-[13px] leading-snug text-neutral-800">
                                       {item.comment}
