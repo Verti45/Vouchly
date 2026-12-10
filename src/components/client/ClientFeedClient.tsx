@@ -579,15 +579,29 @@ export function ClientFeedClient() {
           comment?: string | null;
           created_at: string;
           profiles?: { full_name?: string | null; email?: string | null } | null;
-        }>).filter((f) => Boolean(f.comment?.trim()));
-        setPreviousComments(
-          list.map((f) => ({
-            id: f.id,
-            comment: f.comment!.trim(),
-            created_at: f.created_at,
-            profiles: f.profiles ?? null,
-          }))
-        );
+        }>)
+          .map((f) => {
+            const raw = (f.comment ?? "").trim();
+            // Strip auto-generated "Voice note (0:03) · " prefix and skip pure annotation/voice-only entries
+            const cleaned = raw
+              .replace(/^Voice note \(\d+:\d{2}\)\s*·\s*/i, "")
+              .trim();
+            if (
+              !cleaned ||
+              /^Voice note \(\d+:\d{2}\)$/i.test(cleaned) ||
+              /^\d+\s+annotation\(s\)$/i.test(cleaned)
+            ) {
+              return null;
+            }
+            return {
+              id: f.id,
+              comment: cleaned,
+              created_at: f.created_at,
+              profiles: f.profiles ?? null,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        setPreviousComments(list);
       })
       .catch(() => {});
     return () => {

@@ -475,13 +475,14 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Horizontally scrollable strip of all days in viewMonth
+  // Horizontally scrollable strip of all days in viewMonth + 4 days before & after for seamless month switching
   const weekDays = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    return Array.from({ length: totalDays }, (_, i) => {
-      const dt = new Date(year, month, i + 1);
+    const PAD_DAYS = 4;
+    return Array.from({ length: totalDays + PAD_DAYS * 2 }, (_, idx) => {
+      const dt = new Date(year, month, idx + 1 - PAD_DAYS);
       const key = toDateKey(dt);
       const pendingOnDay = (byDate.get(key) ?? []).filter(
         (p) => p.status === "pending" || p.status === "resubmitted"
