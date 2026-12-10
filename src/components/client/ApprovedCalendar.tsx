@@ -368,11 +368,20 @@ function SwipeableCalendarCard({
               isVideo ? (
                 <video
                   src={post.media_url}
-                  poster={post.poster_url || undefined}
+                  poster={
+                    post.poster_url ||
+                    "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                  }
+                  preload="auto"
                   autoPlay
                   loop
                   muted
                   playsInline
+                  onLoadedData={(e) => {
+                    const v = e.currentTarget;
+                    v.muted = true;
+                    v.play().catch(() => {});
+                  }}
                   className="pointer-events-none h-full w-full object-contain"
                 />
               ) : (
