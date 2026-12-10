@@ -2513,124 +2513,172 @@ export function ClientFeedClient() {
                     )}
                 </motion.div>
 
-                {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+                {/* Instagram-style Bottom-Sheet Comments Drawer */}
                 {showCommentInput && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowCommentInput(false)}
-                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end gap-2.5 bg-black/45 backdrop-blur-[1px]"
+                    className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end bg-black/45 backdrop-blur-[1px]"
                   >
-                    {/* Previous & queued draft comments box above the comment input */}
-                    {(previousComments.length > 0 || draftComments.length > 0) && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="mx-3 max-h-40 overflow-y-auto rounded-2xl bg-black/70 p-3 text-left text-white ring-1 ring-white/15 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                      >
-                        <p className="mb-2 text-[10px] font-semibold tracking-wider text-white/60 uppercase">
-                          Comments ({previousComments.length + draftComments.length})
-                        </p>
-                        <div className="flex flex-col gap-2">
-                          {previousComments.map((item) => {
-                            const author =
-                              item.profiles?.full_name ||
-                              item.profiles?.email?.split("@")[0] ||
-                              "Client";
-                            return (
-                              <div
-                                key={item.id}
-                                className="rounded-xl bg-white/10 px-2.5 py-1.5 text-xs"
-                              >
-                                <p className="text-[10px] font-semibold text-amber-300">
-                                  {author}
-                                </p>
-                                <p className="mt-0.5 leading-snug text-white/95">
-                                  {item.comment}
-                                </p>
-                              </div>
-                            );
-                          })}
-                          {draftComments.map((draft) => (
-                            <div
-                              key={draft.id}
-                              className="flex items-start justify-between gap-2 rounded-xl bg-amber-500/15 px-2.5 py-1.5 text-xs ring-1 ring-amber-400/30"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-semibold text-amber-300">
-                                    Draft
-                                  </span>
-                                  {draft.timestamp !== null && (
-                                    <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
-                                      {formatTimestamp(draft.timestamp)}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="mt-0.5 leading-snug text-white">
-                                  {draft.text}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDraftComments((prev) =>
-                                    prev.filter((d) => d.id !== draft.id)
-                                  )
-                                }
-                                aria-label="Remove draft comment"
-                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-t-3xl bg-white px-4 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
+                      className="flex h-[68vh] w-full flex-col rounded-t-3xl bg-white text-left shadow-2xl"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold text-neutral-950">
-                          Add your comment
+                      {/* Centered IG-style Header */}
+                      <div className="relative shrink-0 border-b border-neutral-100 px-4 pt-2.5 pb-3 text-center">
+                        <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-neutral-300" />
+                        <h3 className="text-[14px] font-bold text-neutral-950">
+                          Comments
                         </h3>
                         {commentTimestamp !== null && (
-                          <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                          <span className="absolute right-4 bottom-2.5 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
                             {formatTimestamp(commentTimestamp)}
                           </span>
                         )}
                       </div>
-                      <textarea
-                        rows={2}
-                        autoFocus
-                        value={typedComment}
-                        onChange={(e) => setTypedComment(e.target.value)}
-                        placeholder="Add your comment here..."
-                        className="mt-2 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
-                      />
-                      <div className="mt-2 flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const trimmed = typedComment.trim();
-                            if (trimmed) {
-                              setDraftComments((prev) => [
-                                ...prev,
-                                {
-                                  id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                                  text: trimmed,
-                                  timestamp: commentTimestamp,
-                                },
-                              ]);
-                              setTypedComment("");
-                            }
-                            setShowCommentInput(false);
-                          }}
-                          className="rounded-full px-4 py-1.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
-                        >
-                          Done
-                        </button>
+
+                      {/* Scrollable Comments List */}
+                      <div className="flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {previousComments.length === 0 && draftComments.length === 0 ? (
+                          <div className="flex h-full flex-col items-center justify-center text-center">
+                            <p className="text-sm font-semibold text-neutral-900">
+                              No comments yet
+                            </p>
+                            <p className="mt-1 text-xs text-neutral-400">
+                              Start the conversation below.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-4">
+                            {previousComments.map((item) => {
+                              const author =
+                                item.profiles?.full_name ||
+                                item.profiles?.email?.split("@")[0] ||
+                                "Client";
+                              const initials = author.slice(0, 2).toUpperCase();
+                              return (
+                                <div key={item.id} className="flex items-start gap-3">
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
+                                    {initials}
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-xs font-semibold text-neutral-950">
+                                        {author}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-[13px] leading-snug text-neutral-800">
+                                      {item.comment}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                            {draftComments.map((draft) => (
+                              <div key={draft.id} className="flex items-start gap-3">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">
+                                  YOU
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-neutral-950">
+                                      You
+                                    </span>
+                                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                                      Draft
+                                    </span>
+                                    {draft.timestamp !== null && (
+                                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-600">
+                                        {formatTimestamp(draft.timestamp)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 text-[13px] leading-snug text-neutral-900">
+                                    {draft.text}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraftComments((prev) =>
+                                      prev.filter((d) => d.id !== draft.id)
+                                    )
+                                  }
+                                  aria-label="Remove draft comment"
+                                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Pinned Bottom Emoji Row + Pill Input */}
+                      <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                        <div className="mb-2 flex items-center justify-between px-1 text-xl select-none">
+                          {["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"].map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => setTypedComment((prev) => `${prev}${emoji}`)}
+                              className="transition active:scale-125 cursor-pointer"
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
+                            YOU
+                          </div>
+                          <div className="flex flex-1 items-center rounded-full border border-neutral-200 bg-neutral-50 px-3.5 py-1.5 focus-within:border-neutral-400">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={typedComment}
+                              onChange={(e) => setTypedComment(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && typedComment.trim()) {
+                                  e.preventDefault();
+                                  setDraftComments((prev) => [
+                                    ...prev,
+                                    {
+                                      id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                      text: typedComment.trim(),
+                                      timestamp: commentTimestamp,
+                                    },
+                                  ]);
+                                  setTypedComment("");
+                                }
+                              }}
+                              placeholder={`Add a comment for ${currentItem.brand_name ?? "this post"}...`}
+                              className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                            />
+                            {typedComment.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = typedComment.trim();
+                                  if (!trimmed) return;
+                                  setDraftComments((prev) => [
+                                    ...prev,
+                                    {
+                                      id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                      text: trimmed,
+                                      timestamp: commentTimestamp,
+                                    },
+                                  ]);
+                                  setTypedComment("");
+                                }}
+                                className="ml-2 shrink-0 rounded-full bg-neutral-950 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
+                              >
+                                Add
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
