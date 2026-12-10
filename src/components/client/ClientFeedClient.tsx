@@ -2616,9 +2616,6 @@ export function ClientFeedClient() {
                                     <span className="text-xs font-semibold text-neutral-950">
                                       You
                                     </span>
-                                    <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
-                                      Draft
-                                    </span>
                                     {draft.timestamp !== null && (
                                       <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-600">
                                         {formatTimestamp(draft.timestamp)}
@@ -2647,20 +2644,8 @@ export function ClientFeedClient() {
                         )}
                       </div>
 
-                      {/* Pinned Bottom Emoji Row + Pill Input */}
-                      <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                        <div className="mb-2 flex items-center justify-between px-1 text-xl select-none">
-                          {["❤️", "🙌", "🔥", "👏", "😢", "😍", "😮", "😂"].map((emoji) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              onClick={() => setTypedComment((prev) => `${prev}${emoji}`)}
-                              className="transition active:scale-125 cursor-pointer"
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
+                      {/* Pinned Bottom Pill Input */}
+                      <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-center gap-2.5">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
                             YOU
