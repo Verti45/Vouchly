@@ -4,6 +4,8 @@ import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 import { Sparkles, Loader2, ShieldCheck } from "lucide-react";
 
 function LoginForm() {
@@ -47,6 +49,11 @@ function LoginForm() {
     setLoading(true);
     setError(null);
 
+    const isNative = Capacitor.isNativePlatform();
+    const redirectTo = isNative
+      ? `com.vouchly.app://auth/callback?next=${encodeURIComponent(safeNext)}`
+      : `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+
     const resetTimer = window.setTimeout(() => {
       setLoading(false);
       setError("Google sign-in is taking longer than expected. Please try again.");
@@ -57,7 +64,7 @@ function LoginForm() {
       const { data, error: authError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          redirectTo,
           skipBrowserRedirect: true,
         },
       });
@@ -66,6 +73,16 @@ function LoginForm() {
         window.clearTimeout(resetTimer);
         setError(authError?.message ?? "Unable to start Google sign-in.");
         setLoading(false);
+        return;
+      }
+
+      if (isNative) {
+        window.clearTimeout(resetTimer);
+        const finishedHandle = await Browser.addListener("browserFinished", () => {
+          setLoading(false);
+          void finishedHandle.remove();
+        });
+        await Browser.open({ url: data.url });
         return;
       }
 
