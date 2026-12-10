@@ -333,6 +333,9 @@ export function ClientFeedClient() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
+  const [draftComments, setDraftComments] = useState<
+    Array<{ id: string; text: string; timestamp: number | null }>
+  >([]);
   const [previousComments, setPreviousComments] = useState<
     Array<{
       id: string;
@@ -2378,7 +2381,16 @@ export function ClientFeedClient() {
                               blob && blob.size > 0
                                 ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
                                 : "";
-                            const combined = [voiceLabel, typedComment.trim()]
+                            const draftCommentTexts = draftComments.map((c) =>
+                              c.timestamp !== null
+                                ? `[${formatTimestamp(c.timestamp)}] ${c.text}`
+                                : c.text
+                            );
+                            const combined = [
+                              voiceLabel,
+                              ...draftCommentTexts,
+                              typedComment.trim(),
+                            ]
                               .filter(Boolean)
                               .join(" · ");
                             await handleFeedbackSubmit({
@@ -2391,6 +2403,7 @@ export function ClientFeedClient() {
                             savedVoiceMemos.forEach((m) => URL.revokeObjectURL(m.url));
                             setSavedVoiceMemos([]);
                             setPlayingSavedMemoId(null);
+                            setDraftComments([]);
                             setTypedComment("");
                             setCommentTimestamp(null);
                             setShowCommentInput(false);
@@ -2507,14 +2520,14 @@ export function ClientFeedClient() {
                     onClick={() => setShowCommentInput(false)}
                     className="fixed inset-0 z-50 mx-auto flex max-w-md flex-col justify-end gap-2.5 bg-black/45 backdrop-blur-[1px]"
                   >
-                    {/* Previous comments box above the comment input */}
-                    {previousComments.length > 0 && (
+                    {/* Previous & queued draft comments box above the comment input */}
+                    {(previousComments.length > 0 || draftComments.length > 0) && (
                       <div
                         onClick={(e) => e.stopPropagation()}
                         className="mx-3 max-h-40 overflow-y-auto rounded-2xl bg-black/70 p-3 text-left text-white ring-1 ring-white/15 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         <p className="mb-2 text-[10px] font-semibold tracking-wider text-white/60 uppercase">
-                          Previous comments ({previousComments.length})
+                          Comments ({previousComments.length + draftComments.length})
                         </p>
                         <div className="flex flex-col gap-2">
                           {previousComments.map((item) => {
@@ -2536,6 +2549,40 @@ export function ClientFeedClient() {
                               </div>
                             );
                           })}
+                          {draftComments.map((draft) => (
+                            <div
+                              key={draft.id}
+                              className="flex items-start justify-between gap-2 rounded-xl bg-amber-500/15 px-2.5 py-1.5 text-xs ring-1 ring-amber-400/30"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10px] font-semibold text-amber-300">
+                                    Draft
+                                  </span>
+                                  {draft.timestamp !== null && (
+                                    <span className="rounded bg-amber-400/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
+                                      {formatTimestamp(draft.timestamp)}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-0.5 leading-snug text-white">
+                                  {draft.text}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraftComments((prev) =>
+                                    prev.filter((d) => d.id !== draft.id)
+                                  )
+                                }
+                                aria-label="Remove draft comment"
+                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -2565,7 +2612,21 @@ export function ClientFeedClient() {
                       <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setShowCommentInput(false)}
+                          onClick={() => {
+                            const trimmed = typedComment.trim();
+                            if (trimmed) {
+                              setDraftComments((prev) => [
+                                ...prev,
+                                {
+                                  id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                  text: trimmed,
+                                  timestamp: commentTimestamp,
+                                },
+                              ]);
+                              setTypedComment("");
+                            }
+                            setShowCommentInput(false);
+                          }}
                           className="rounded-full px-4 py-1.5 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
                         >
                           Done
