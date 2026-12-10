@@ -11,22 +11,26 @@ import { Sparkles, Loader2, ShieldCheck } from "lucide-react";
 function LoginForm() {
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next");
+  const isNativeApp = Capacitor.isNativePlatform();
   const initialMode: "client" | "agency" =
-    rawNext === "/agency" ? "agency" : "client";
+    !isNativeApp && rawNext === "/agency" ? "agency" : "client";
   const [loginAs, setLoginAs] = useState<"client" | "agency">(initialMode);
 
   const isCustomNext =
+    !isNativeApp &&
     rawNext &&
     rawNext.startsWith("/") &&
     !rawNext.startsWith("//") &&
     rawNext !== "/agency" &&
     rawNext !== "/client";
 
-  const safeNext = isCustomNext
-    ? rawNext
-    : loginAs === "agency"
-      ? "/agency"
-      : "/client";
+  const safeNext = isNativeApp
+    ? "/client"
+    : isCustomNext
+      ? rawNext
+      : loginAs === "agency"
+        ? "/agency"
+        : "/client";
   const urlError = searchParams.get("error");
 
   const [loading, setLoading] = useState(false);
@@ -123,8 +127,9 @@ function LoginForm() {
             Welcome back
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            Sign in with your Google account to manage client workspaces,
-            upload content, or review approvals.
+            {isNativeApp
+              ? "Sign in with your Google account to review content, leave feedback, and approve posts."
+              : "Sign in with your Google account to manage client workspaces, upload content, or review approvals."}
           </p>
         </div>
 
@@ -134,31 +139,33 @@ function LoginForm() {
           </div>
         )}
 
-        {/* Client / Agency workspace selector */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-950 p-1 ring-1 ring-zinc-800">
-          <button
-            type="button"
-            onClick={() => setLoginAs("client")}
-            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-              loginAs === "client"
-                ? "bg-white text-black shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            Client Review
-          </button>
-          <button
-            type="button"
-            onClick={() => setLoginAs("agency")}
-            className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-              loginAs === "agency"
-                ? "bg-white text-black shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200"
-            }`}
-          >
-            Agency Team
-          </button>
-        </div>
+        {/* Client / Agency workspace selector (web only; APK is client-only) */}
+        {!isNativeApp && (
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-950 p-1 ring-1 ring-zinc-800">
+            <button
+              type="button"
+              onClick={() => setLoginAs("client")}
+              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                loginAs === "client"
+                  ? "bg-white text-black shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Client Review
+            </button>
+            <button
+              type="button"
+              onClick={() => setLoginAs("agency")}
+              className={`rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                loginAs === "agency"
+                  ? "bg-white text-black shadow-sm"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              Agency Team
+            </button>
+          </div>
+        )}
 
         <button
           type="button"
@@ -184,14 +191,16 @@ function LoginForm() {
           <span>Client Workspace Sign-In via Google OAuth</span>
         </div>
 
-        <div className="border-t border-zinc-800/80 pt-4 flex flex-col gap-2.5 text-center">
-          <Link
-            href="/agency"
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
-          >
-            Open Agency Workspace
-          </Link>
-        </div>
+        {!isNativeApp && (
+          <div className="border-t border-zinc-800/80 pt-4 flex flex-col gap-2.5 text-center">
+            <Link
+              href="/agency"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-2.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
+            >
+              Open Agency Workspace
+            </Link>
+          </div>
+        )}
       </div>
     </main>
   );
