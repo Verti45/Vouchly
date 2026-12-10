@@ -418,7 +418,9 @@ export function ClientFeedClient() {
       }
       if (e.code === "Space" && videoRef.current) {
         e.preventDefault();
+        e.stopPropagation();
         if (videoRef.current.paused) {
+          setActiveTool(null);
           videoRef.current.play().catch(() => {});
           setIsPaused(false);
         } else {
@@ -427,8 +429,8 @@ export function ClientFeedClient() {
         }
       }
     }
-    window.addEventListener("keydown", handleSpace);
-    return () => window.removeEventListener("keydown", handleSpace);
+    window.addEventListener("keydown", handleSpace, true);
+    return () => window.removeEventListener("keydown", handleSpace, true);
   }, []);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
@@ -2043,13 +2045,28 @@ export function ClientFeedClient() {
                               }
                             : undefined
                         }
-                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col-reverse gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
-                        {savedVoiceMemos.map((memo) => {
+                        {savedVoiceMemos.map((memo, idx) => {
                           const isPlayingThis = playingSavedMemoId === memo.id;
+                          const hasActive =
+                            voice.isListening || voice.isPaused || Boolean(voice.audioUrl);
+                          const depthFromTop =
+                            savedVoiceMemos.length - 1 - idx + (hasActive ? 1 : 0);
+                          const stackScale = Math.max(0.88, 1 - depthFromTop * 0.04);
+                          const stackOpacity = Math.max(0.55, 1 - depthFromTop * 0.14);
                           return (
-                            <div
+                            <motion.div
                               key={memo.id}
+                              layout
+                              initial={{ opacity: 0, y: -10, scale: 0.96 }}
+                              animate={{
+                                opacity: stackOpacity,
+                                y: 0,
+                                scale: stackScale,
+                              }}
+                              transition={{ type: "spring", stiffness: 420, damping: 28 }}
+                              style={{ transformOrigin: "left center" }}
                               onPointerDown={(e) => e.stopPropagation()}
                               className="flex w-[176px] shrink-0 items-center gap-2 bg-transparent px-1 py-1 text-[11px] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                             >
@@ -2113,7 +2130,7 @@ export function ClientFeedClient() {
                               >
                                 ×
                               </button>
-                            </div>
+                            </motion.div>
                           );
                         })}
 
