@@ -657,8 +657,13 @@ export function ContentReviewModal({
                       {duration > 0 &&
                         timedNotes.map(({ note: n, ts }) => {
                           const pct = Math.max(0, Math.min(100, (ts / duration) * 100));
-                          const hasDoodle =
-                            (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0;
+                          const hasDoodle = (n.lines?.length ?? 0) > 0;
+                          const hasText = (n.texts?.length ?? 0) > 0;
+                          const colorClass = hasText
+                            ? "bg-red-500"
+                            : hasDoodle
+                              ? "bg-amber-500"
+                              : "bg-sky-500";
                           return (
                             <button
                               key={n.id}
@@ -667,11 +672,9 @@ export function ContentReviewModal({
                                 e.stopPropagation();
                                 jumpToTimestamp(ts, n.id);
                               }}
-                              title={`${formatVideoTimestamp(ts)} — ${n.comment || "Client drew here"}`}
+                              title={`${formatVideoTimestamp(ts)} — ${n.comment || (hasText ? "Client added text" : "Client drew here")}`}
                               style={{ left: `${pct}%` }}
-                              className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full hover:scale-y-125 transition cursor-pointer ${
-                                hasDoodle ? "bg-amber-500" : "bg-sky-500"
-                              }`}
+                              className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full hover:scale-y-125 transition cursor-pointer ${colorClass}`}
                             />
                           );
                         })}
