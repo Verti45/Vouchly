@@ -440,7 +440,7 @@ export function ApprovedCalendar({
   onDisapprovePost,
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
-  const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
+  const [viewMode, setViewMode] = useState<"cards" | "grid" | "month">("cards");
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
   const [okapiPeeking, setOkapiPeeking] = useState(false);
   const okapiPeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -752,10 +752,10 @@ export function ApprovedCalendar({
         </button>
       </div>
 
-      {/* 2. Full-Width Card / Month Segmented Control */}
+      {/* 2. Full-Width Card / Grid / Month Segmented Control */}
       <div className="mb-[18px] shrink-0 px-[22px]">
         <div
-          className={`grid grid-cols-2 rounded-[16px] p-1 ${
+          className={`grid grid-cols-3 rounded-[16px] p-1 ${
             isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
           }`}
         >
@@ -773,6 +773,21 @@ export function ApprovedCalendar({
             }`}
           >
             Card
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+              viewMode === "grid"
+                ? isLight
+                  ? "bg-[#111521] text-white"
+                  : "bg-white text-black"
+                : isLight
+                  ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
+                  : "bg-transparent text-neutral-400 hover:text-white"
+            }`}
+          >
+            Grid
           </button>
           <button
             type="button"
@@ -989,6 +1004,93 @@ export function ApprovedCalendar({
             )}
           </div>
         </>
+      )}
+
+      {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
+      {viewMode === "grid" && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(() => {
+            const approvedList = items.filter((p) => p.status === "approved");
+            if (approvedList.length === 0) {
+              return (
+                <div
+                  className={`mt-4 rounded-[24px] border border-dashed p-8 text-center ${
+                    isLight
+                      ? "border-black/[0.1] bg-white"
+                      : "border-white/[0.1] bg-[#121212]"
+                  }`}
+                >
+                  <CalendarIcon
+                    className={`mx-auto h-6 w-6 ${
+                      isLight ? "text-neutral-400" : "text-neutral-500"
+                    }`}
+                  />
+                  <p
+                    className={`mt-2.5 text-sm font-semibold ${
+                      isLight ? "text-[#11131A]" : "text-neutral-200"
+                    }`}
+                  >
+                    No approved posts yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B7280]">
+                    Swipe right on a card to approve it and see it here.
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <div className="grid grid-cols-3 gap-1.5">
+                {approvedList.map((post) => {
+                  const isVid =
+                    post.media_type === "video" ||
+                    /\.(mp4|mov|webm)(\?|$)/i.test(post.media_url ?? "");
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => onSelectPost?.(post)}
+                      className={`group relative aspect-square w-full overflow-hidden rounded-[12px] cursor-pointer ${
+                        isLight ? "bg-neutral-200" : "bg-neutral-900"
+                      }`}
+                    >
+                      {isVid && post.media_url ? (
+                        <video
+                          src={post.media_url}
+                          poster={
+                            post.poster_url ||
+                            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                          }
+                          muted
+                          playsInline
+                          preload="auto"
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (v.currentTime === 0 && v.duration > 0.1) {
+                              v.currentTime = 0.1;
+                            }
+                          }}
+                          className="pointer-events-none h-full w-full object-cover"
+                        />
+                      ) : post.media_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={post.media_url}
+                          alt={post.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center p-2 text-[10px] text-neutral-500">
+                          {post.title}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
       )}
 
       {/* ── COMPACT MONTH GRID VIEW (collapses smoothly to 1 week row on scroll) ── */}
