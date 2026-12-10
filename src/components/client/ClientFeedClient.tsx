@@ -51,6 +51,7 @@ import { ApprovedGridView } from "@/components/client/ApprovedGridView";
 import { VideoDrawingOverlay } from "@/components/client/VideoDrawingOverlay";
 import {
   formatTimestamp,
+  isAnnotationVisibleAtTime,
   type NormalizedStroke,
   type VideoAnnotation,
 } from "@/types/videoAnnotation";
@@ -818,10 +819,16 @@ export function ClientFeedClient() {
       setVideoAnnotationsByPost((prev) => {
         const list = prev[currentItem.id] ?? [];
         const updated = list
-          .map((ann) => ({
-            ...ann,
-            strokes: ann.strokes.filter((s) => !hitsStroke(s)),
-          }))
+          .map((ann) => {
+            const visible =
+              selectedVideoAnnotationId === ann.id ||
+              isAnnotationVisibleAtTime(ann, videoTime);
+            if (!visible) return ann;
+            return {
+              ...ann,
+              strokes: ann.strokes.filter((s) => !hitsStroke(s)),
+            };
+          })
           .filter((ann) => ann.strokes.length > 0 || Boolean(ann.comment));
         return { ...prev, [currentItem.id]: updated };
       });
@@ -831,12 +838,25 @@ export function ClientFeedClient() {
       const px = pt.x * rect.width;
       const py = pt.y * rect.height;
       setTexts((prev) =>
-        prev.filter((t) => Math.hypot(t.x - px, t.y - py) > 32)
+        prev.filter((t) => {
+          const visible =
+            t.timestamp === undefined ||
+            isAnnotationVisibleAtTime(
+              { id: t.id, timestamp: t.timestamp },
+              videoTime
+            );
+          if (!visible) return true;
+          return Math.hypot(t.x - px, t.y - py) > 32;
+        })
       );
     }
   }
 
   function handleUndo() {
+    if (activeTool === "text" && texts.length > 0) {
+      setTexts((prev) => prev.slice(0, -1));
+      return;
+    }
     if (
       currentItem?.media_type === "video" &&
       feedViewMode === "standard"
@@ -851,14 +871,21 @@ export function ClientFeedClient() {
       }
       const saved = videoAnnotationsByPost[currentItem.id] ?? [];
       if (saved.length > 0) {
-        setVideoAnnotationsByPost((prev) => ({
-          ...prev,
-          [currentItem.id]: (prev[currentItem.id] ?? []).slice(0, -1),
-        }));
+        setVideoAnnotationsByPost((prev) => {
+          const list = prev[currentItem.id] ?? [];
+          if (list.length === 0) return prev;
+          const last = list[list.length - 1];
+          const remainingStrokes = last.strokes.slice(0, -1);
+          const nextList =
+            remainingStrokes.length > 0 || Boolean(last.comment)
+              ? [...list.slice(0, -1), { ...last, strokes: remainingStrokes }]
+              : list.slice(0, -1);
+          return { ...prev, [currentItem.id]: nextList };
+        });
         return;
       }
     }
-    if (texts.length > 0 && (lines.length === 0 || activeTool === "text")) {
+    if (texts.length > 0 && lines.length === 0) {
       setTexts((prev) => prev.slice(0, -1));
     } else {
       setLines((prev) => prev.slice(0, -1));
