@@ -1090,11 +1090,16 @@ export function ApprovedCalendar({
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts
-                ? monthPosts
-                : (byDate.get(activeDateKey) ?? []).map((post) => ({
-                    post,
-                    dateKey: activeDateKey,
-                  }));
+                ? pendingMonthPosts
+                : (byDate.get(activeDateKey) ?? [])
+                    .filter(
+                      (p) =>
+                        p.status === "pending" || p.status === "resubmitted"
+                    )
+                    .map((post) => ({
+                      post,
+                      dateKey: activeDateKey,
+                    }));
               if (displayedMonthPosts.length === 0) {
                 return (
                   <div
