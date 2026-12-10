@@ -2024,7 +2024,20 @@ export function ClientFeedClient() {
                       voice.error) && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-20 left-4 z-20 flex flex-col gap-1.5 select-none"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        style={
+                          savedVoiceMemos.length +
+                            (voice.isListening || voice.isPaused || voice.audioUrl ? 1 : 0) >
+                          2
+                            ? {
+                                WebkitMaskImage:
+                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                                maskImage:
+                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                              }
+                            : undefined
+                        }
+                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         {savedVoiceMemos.map((memo) => {
                           const isPlayingThis = playingSavedMemoId === memo.id;
@@ -2032,7 +2045,7 @@ export function ClientFeedClient() {
                             <div
                               key={memo.id}
                               onPointerDown={(e) => e.stopPropagation()}
-                              className="flex w-[176px] items-center gap-2 rounded-full bg-black/45 px-2 py-1 text-[11px] text-white backdrop-blur-md drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                              className="flex w-[176px] shrink-0 items-center gap-2 bg-transparent px-1 py-1 text-[11px] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                             >
                               <audio
                                 ref={(el) => {
@@ -2136,7 +2149,7 @@ export function ClientFeedClient() {
                               e.preventDefault();
                               setShowVoiceDeleteMenu(true);
                             }}
-                            className="w-[176px] rounded-full bg-black/45 px-2 py-1 text-[11px] text-white backdrop-blur-md drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                            className="w-[176px] shrink-0 bg-transparent px-1 py-1 text-[11px] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                           >
                             {voice.error ? (
                               <p className="text-center text-rose-200">{voice.error}</p>
