@@ -78,7 +78,16 @@ export function UploadContentModal({
   }, [lockedClient, clients, clientId]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setTitle("");
+      setCaption("");
+      setPlannedPostDate("");
+      setFile(null);
+      setFiles([]);
+      setErrorMsg(null);
+      setVideoProgress(null);
+      return;
+    }
     if (initialDate) {
       setPlannedPostDate(initialDate);
     }

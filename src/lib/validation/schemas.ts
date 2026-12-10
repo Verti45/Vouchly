@@ -118,6 +118,7 @@ export function isValidWorkspaceMediaPath(
   if (mediaPath.includes("..") || mediaPath.includes("\\")) {
     return false;
   }
+  const normalized = mediaPath.replace(/^(?:r2:\/\/|https?:\/\/[^/]+\/)/i, "");
   const expectedPrefix = `${agencyId}/${clientId}/`;
-  return mediaPath.startsWith(expectedPrefix) && mediaPath.length > expectedPrefix.length;
+  return normalized.startsWith(expectedPrefix) && normalized.length > expectedPrefix.length;
 }
