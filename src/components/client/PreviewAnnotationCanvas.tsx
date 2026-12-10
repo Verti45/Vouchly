@@ -58,6 +58,7 @@ export function PreviewAnnotationCanvas({
     x: number;
     y: number;
   } | null>(null);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
 
   useEffect(() => {
@@ -117,11 +118,19 @@ export function PreviewAnnotationCanvas({
   function handleStageClick() {
     if (activeTool !== "text") return;
     onDrawStart?.();
+    setEditingTextId(null);
     setPendingTextPos({
       x: Math.max(16, Math.round(size.width / 2 - 40)),
       y: Math.round(size.height * 0.42),
     });
     setDraftText("");
+  }
+
+  function startEditingText(item: AnnotationText) {
+    onDrawStart?.();
+    setEditingTextId(item.id);
+    setPendingTextPos({ x: item.x, y: item.y });
+    setDraftText(item.text);
   }
 
   function handlePointerMove(e: KonvaEventObject<MouseEvent | TouchEvent>) {
@@ -143,14 +152,25 @@ export function PreviewAnnotationCanvas({
   }
 
   function commitText() {
-    if (pendingTextPos && draftText.trim()) {
+    const trimmed = draftText.trim();
+    if (editingTextId) {
+      if (trimmed) {
+        onTextsChange((prev) =>
+          prev.map((t) =>
+            t.id === editingTextId ? { ...t, text: trimmed } : t
+          )
+        );
+      } else {
+        onTextsChange((prev) => prev.filter((t) => t.id !== editingTextId));
+      }
+    } else if (pendingTextPos && trimmed) {
       onTextsChange((prev) => [
         ...prev,
         {
           id: `txt-${Date.now()}`,
           x: pendingTextPos.x,
           y: pendingTextPos.y,
-          text: draftText.trim(),
+          text: trimmed,
           color,
           timestamp:
             currentVideoTime !== undefined
@@ -159,6 +179,7 @@ export function PreviewAnnotationCanvas({
         },
       ]);
     }
+    setEditingTextId(null);
     setPendingTextPos(null);
     setDraftText("");
   }
@@ -236,7 +257,18 @@ export function PreviewAnnotationCanvas({
               fill={item.color}
               fontSize={16}
               fontStyle="bold"
+              visible={item.id !== editingTextId}
               draggable={activeTool !== "eraser"}
+              onClick={(e) => {
+                if (activeTool === "eraser") return;
+                e.cancelBubble = true;
+                startEditingText(item);
+              }}
+              onTap={(e) => {
+                if (activeTool === "eraser") return;
+                e.cancelBubble = true;
+                startEditingText(item);
+              }}
               onMouseDown={(e) => {
                 if (activeTool !== "eraser") {
                   e.cancelBubble = true;
@@ -291,10 +323,13 @@ export function PreviewAnnotationCanvas({
                 const startY = e.clientY;
                 const origX = item.x;
                 const origY = item.y;
+                let moved = false;
                 const onMove = (ev: PointerEvent) => {
                   ev.stopPropagation();
                   const dx = (ev.clientX - startX) / sx;
                   const dy = (ev.clientY - startY) / sy;
+                  if (Math.hypot(dx, dy) > 4) moved = true;
+                  if (!moved) return;
                   onTextsChange(
                     texts.map((t) =>
                       t.id === item.id ? { ...t, x: origX + dx, y: origY + dy } : t
@@ -306,6 +341,9 @@ export function PreviewAnnotationCanvas({
                   window.removeEventListener("pointermove", onMove);
                   window.removeEventListener("pointerup", onUp);
                   window.removeEventListener("pointercancel", onUp);
+                  if (!moved) {
+                    startEditingText(item);
+                  }
                 };
                 window.addEventListener("pointermove", onMove);
                 window.addEventListener("pointerup", onUp);
