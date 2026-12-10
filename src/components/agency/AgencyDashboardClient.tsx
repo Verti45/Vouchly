@@ -797,6 +797,10 @@ export function AgencyDashboardClient() {
     }
   }
 
+  if (Capacitor.isNativePlatform()) {
+    return null;
+  }
+
   // 1. Loading state
   if (loading) {
     return (

@@ -273,7 +273,7 @@ export function ContentReviewModal({
     detail.media_type === "video"
       ? notesWithMarks.find((n) => {
           const ts = getNoteTimestamp(n);
-          return ts !== null && currentTime >= ts && currentTime <= ts + 3.0;
+          return ts !== null && currentTime >= ts && currentTime <= ts + 1.0;
         }) ?? (!isPlaying ? notesWithMarks.find((n) => n.id === activeNoteId) : undefined)
       : carouselSlides.length > 1
         ? notesWithMarks.find(
@@ -305,7 +305,7 @@ export function ContentReviewModal({
       ? selectedVideoNoteId
         ? activeVideoAnnotations.find((a) => a.id === selectedVideoNoteId)?.strokes ?? []
         : activeVideoAnnotations
-            .filter((a) => currentTime >= a.timestamp && currentTime <= a.timestamp + 3.0)
+            .filter((a) => currentTime >= a.timestamp && currentTime <= a.timestamp + 1.0)
             .flatMap((a) => a.strokes)
       : [];
 
@@ -522,7 +522,10 @@ export function ContentReviewModal({
                         preload="metadata"
                         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-                        onPlay={() => setIsPlaying(true)}
+                        onPlay={() => {
+                          setIsPlaying(true);
+                          setSelectedVideoNoteId(null);
+                        }}
                         onPause={() => setIsPlaying(false)}
                         onClick={togglePlay}
                         onContextMenu={(e) => {
@@ -669,6 +672,24 @@ export function ContentReviewModal({
                               className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full hover:scale-y-125 transition cursor-pointer ${
                                 hasDoodle ? "bg-amber-500" : "bg-sky-500"
                               }`}
+                            />
+                          );
+                        })}
+                      {duration > 0 &&
+                        activeVideoAnnotations.map((ann) => {
+                          const pct = Math.max(0, Math.min(100, (ann.timestamp / duration) * 100));
+                          return (
+                            <button
+                              key={`vann-${ann.id}`}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                jumpToTimestamp(ann.timestamp);
+                                setSelectedVideoNoteId(ann.id);
+                              }}
+                              title={`${ann.formattedTime} — Pen doodle (${ann.strokes.length} strokes)`}
+                              style={{ left: `${pct}%` }}
+                              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full bg-amber-500 hover:scale-y-125 transition cursor-pointer"
                             />
                           );
                         })}

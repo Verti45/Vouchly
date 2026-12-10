@@ -333,11 +333,67 @@ export function ClientFeedClient() {
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
+  const [draftComments, setDraftComments] = useState<
+    Array<{ id: string; text: string; timestamp: number | null }>
+  >([]);
+  const [previousComments, setPreviousComments] = useState<
+    Array<{
+      id: string;
+      comment: string;
+      created_at: string;
+      timestamp_seconds?: number | null;
+      profiles?: { full_name?: string | null; email?: string | null } | null;
+    }>
+  >([]);
   const [showVoiceDeleteMenu, setShowVoiceDeleteMenu] = useState(false);
   const voiceHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement>(null);
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
   const [voicePlayProgress, setVoicePlayProgress] = useState(0);
+  const [savedVoiceMemos, setSavedVoiceMemos] = useState<
+    Array<{
+      id: string;
+      blob: Blob;
+      url: string;
+      durationSec: number;
+      formattedDuration: string;
+      waveform: number[];
+    }>
+  >([]);
+  const savedMemoAudioRefs = useRef<Record<string, HTMLAudioElement | null>>({});
+  const [playingSavedMemoId, setPlayingSavedMemoId] = useState<string | null>(null);
+
+  async function handleMicButtonClick() {
+    if (voice.isListening) {
+      voice.toggle();
+      return;
+    }
+    if (voice.isPaused || voice.audioUrl) {
+      const { blob, durationSec } = await voice.stopAndGetBlob();
+      if (blob && blob.size > 0) {
+        const mins = Math.floor(durationSec / 60);
+        const secs = (durationSec % 60).toString().padStart(2, "0");
+        const compactWave = voice.waveformLevels.filter((_, i) => i % 2 === 0).slice(0, 14);
+        setSavedVoiceMemos((prev) => [
+          ...prev,
+          {
+            id: `vm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            blob,
+            url: URL.createObjectURL(blob),
+            durationSec,
+            formattedDuration: `${mins}:${secs}`,
+            waveform: compactWave.length > 0 ? compactWave : [24, 38, 52, 34, 46, 28, 40, 30],
+          },
+        ]);
+      }
+      setIsPlayingVoice(false);
+      setVoicePlayProgress(0);
+      voice.reset();
+      voice.toggle();
+      return;
+    }
+    voice.toggle();
+  }
   const [zoomScale, setZoomScale] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
@@ -514,6 +570,50 @@ export function ClientFeedClient() {
     ? items.find((item) => item.id === focusedItemId) ?? null
     : null;
   const currentItem = focusedItem ?? pendingItems[0] ?? null;
+
+  useEffect(() => {
+    if (!showCommentInput || !currentItem?.id) return;
+    let active = true;
+    fetch(`/api/content/${currentItem.id}/feedback`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.feedback) return;
+        const list = (json.feedback as Array<{
+          id: string;
+          comment?: string | null;
+          created_at: string;
+          annotation_data?: { timestamp_seconds?: number | null } | null;
+          profiles?: { full_name?: string | null; email?: string | null } | null;
+        }>)
+          .map((f) => {
+            const raw = (f.comment ?? "").trim();
+            // Strip auto-generated "Voice note (0:03) · " prefix and skip pure annotation/voice-only entries
+            const cleaned = raw
+              .replace(/^Voice note \(\d+:\d{2}\)\s*·\s*/i, "")
+              .trim();
+            if (
+              !cleaned ||
+              /^Voice note \(\d+:\d{2}\)$/i.test(cleaned) ||
+              /^\d+\s+annotation\(s\)$/i.test(cleaned)
+            ) {
+              return null;
+            }
+            return {
+              id: f.id,
+              comment: cleaned,
+              created_at: f.created_at,
+              timestamp_seconds: f.annotation_data?.timestamp_seconds ?? null,
+              profiles: f.profiles ?? null,
+            };
+          })
+          .filter((x): x is NonNullable<typeof x> => x !== null);
+        setPreviousComments(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showCommentInput, currentItem?.id]);
 
   useEffect(() => {
     let active = true;
@@ -1407,7 +1507,11 @@ export function ClientFeedClient() {
                         ref={videoRef}
                         key={currentItem.media_url}
                         src={currentItem.media_url}
-                        poster={currentItem.poster_url || undefined}
+                        poster={
+                          currentItem.poster_url ||
+                          "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                        }
+                        preload="auto"
                         autoPlay
                         loop
                         muted={isMuted}
@@ -1804,8 +1908,8 @@ export function ClientFeedClient() {
                     }}
                   />
 
-                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded) */}
-                  {!captionExpanded && (
+                  {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded or in grid view) */}
+                  {!captionExpanded && feedViewMode !== "grid" && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1917,135 +2021,238 @@ export function ClientFeedClient() {
                     </button>
                   )}
 
-                  {/* Top-left glassmorphic voice recording status & playback bar (long-press to Delete) */}
+                  {/* Top-left compact stacked voice memos (saved VMs + active VM below) */}
                   {!captionExpanded &&
-                    (voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                    (savedVoiceMemos.length > 0 ||
+                      voice.isListening ||
+                      voice.isPaused ||
+                      voice.audioUrl ||
+                      voice.error) && (
                       <div
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          if (voice.isListening) return;
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                          }
-                          voiceHoldTimerRef.current = setTimeout(() => {
-                            if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-                              navigator.vibrate(15);
-                            }
-                            setShowVoiceDeleteMenu(true);
-                          }, 450);
-                        }}
-                        onPointerUp={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onPointerLeave={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onPointerCancel={() => {
-                          if (voiceHoldTimerRef.current) {
-                            clearTimeout(voiceHoldTimerRef.current);
-                            voiceHoldTimerRef.current = null;
-                          }
-                        }}
-                        onContextMenu={(e) => {
-                          if (voice.isListening) return;
-                          e.preventDefault();
-                          setShowVoiceDeleteMenu(true);
-                        }}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-20 left-4 z-20 w-[260px] select-none bg-transparent px-2 py-1.5 text-xs text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        style={
+                          savedVoiceMemos.length +
+                            (voice.isListening || voice.isPaused || voice.audioUrl ? 1 : 0) >
+                          2
+                            ? {
+                                WebkitMaskImage:
+                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                                maskImage:
+                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                              }
+                            : undefined
+                        }
+                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
-                        {voice.error ? (
-                          <p className="text-center text-rose-200">{voice.error}</p>
-                        ) : voice.isListening || !voice.audioUrl ? (
-                          <div className="flex items-center gap-3">
-                            <button
-                              type="button"
-                              onClick={voice.toggle}
-                              aria-label="Pause recording"
-                              title="Pause recording"
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
+                        {savedVoiceMemos.map((memo) => {
+                          const isPlayingThis = playingSavedMemoId === memo.id;
+                          return (
+                            <div
+                              key={memo.id}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              className="flex w-[176px] shrink-0 items-center gap-2 bg-transparent px-1 py-1 text-[11px] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
                             >
-                              <span className="flex items-center justify-center gap-1">
-                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                                <span className="block h-3.5 w-1 rounded-full bg-neutral-950" />
-                              </span>
-                            </button>
-                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                              {voice.waveformLevels.map((h, idx) => (
-                                <span
-                                  key={idx}
-                                  style={{ height: `${h}%` }}
-                                  className="w-[2.5px] rounded-full bg-white transition-[height] duration-75"
-                                />
-                              ))}
-                            </div>
-                            <span className="shrink-0 font-semibold tabular-nums text-white">
-                              {voice.formattedDuration}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-3">
-                            <audio
-                              ref={voiceAudioRef}
-                              src={voice.audioUrl}
-                              onTimeUpdate={(e) => {
-                                const a = e.currentTarget;
-                                const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
-                                setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
-                              }}
-                              onEnded={() => {
-                                setIsPlayingVoice(false);
-                                setVoicePlayProgress(0);
-                              }}
-                              className="hidden"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const a = voiceAudioRef.current;
-                                if (!a) return;
-                                if (a.paused) {
-                                  a.play().catch(() => {});
-                                  setIsPlayingVoice(true);
-                                } else {
-                                  a.pause();
-                                  setIsPlayingVoice(false);
-                                }
-                              }}
-                              aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
-                              className="flex h-7 w-7 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
-                            >
-                              {isPlayingVoice ? (
-                                <Pause className="h-5 w-5 fill-current" />
-                              ) : (
-                                <Play className="h-5 w-5 translate-x-[1px] fill-current" />
-                              )}
-                            </button>
-                            <div className="flex h-6 flex-1 items-center justify-between gap-[3px]">
-                              {voice.waveformLevels.map((h, idx, arr) => {
-                                const pct = ((idx + 1) / arr.length) * 100;
-                                const active =
-                                  voicePlayProgress > 0 && pct <= voicePlayProgress;
-                                return (
+                              <audio
+                                ref={(el) => {
+                                  savedMemoAudioRefs.current[memo.id] = el;
+                                }}
+                                src={memo.url}
+                                onEnded={() => setPlayingSavedMemoId(null)}
+                                className="hidden"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const a = savedMemoAudioRefs.current[memo.id];
+                                  if (!a) return;
+                                  if (a.paused) {
+                                    Object.entries(savedMemoAudioRefs.current).forEach(([id, el]) => {
+                                      if (id !== memo.id) el?.pause();
+                                    });
+                                    voiceAudioRef.current?.pause();
+                                    setIsPlayingVoice(false);
+                                    a.play().catch(() => {});
+                                    setPlayingSavedMemoId(memo.id);
+                                  } else {
+                                    a.pause();
+                                    setPlayingSavedMemoId(null);
+                                  }
+                                }}
+                                aria-label={isPlayingThis ? "Pause voice note" : "Play voice note"}
+                                className="flex h-6 w-6 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                              >
+                                {isPlayingThis ? (
+                                  <Pause className="h-3.5 w-3.5 fill-current" />
+                                ) : (
+                                  <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                                )}
+                              </button>
+                              <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                {memo.waveform.map((h, idx) => (
                                   <span
                                     key={idx}
                                     style={{ height: `${h}%` }}
-                                    className={`w-[2.5px] rounded-full transition-colors ${
-                                      active ? "bg-white" : "bg-white/75"
-                                    }`}
+                                    className="w-[2px] rounded-full bg-white/85"
                                   />
-                                );
-                              })}
+                                ))}
+                              </div>
+                              <span className="shrink-0 font-semibold tabular-nums text-white">
+                                {memo.formattedDuration}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  savedMemoAudioRefs.current[memo.id]?.pause();
+                                  if (playingSavedMemoId === memo.id) setPlayingSavedMemoId(null);
+                                  URL.revokeObjectURL(memo.url);
+                                  setSavedVoiceMemos((prev) => prev.filter((m) => m.id !== memo.id));
+                                }}
+                                aria-label="Delete voice note"
+                                className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
+                              >
+                                ×
+                              </button>
                             </div>
-                            <span className="shrink-0 font-semibold tabular-nums text-white">
-                              {voice.formattedDuration}
-                            </span>
+                          );
+                        })}
+
+                        {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
+                          <div
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              if (voice.isListening) return;
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                              }
+                              voiceHoldTimerRef.current = setTimeout(() => {
+                                if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+                                  navigator.vibrate(15);
+                                }
+                                setShowVoiceDeleteMenu(true);
+                              }, 450);
+                            }}
+                            onPointerUp={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onPointerLeave={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onPointerCancel={() => {
+                              if (voiceHoldTimerRef.current) {
+                                clearTimeout(voiceHoldTimerRef.current);
+                                voiceHoldTimerRef.current = null;
+                              }
+                            }}
+                            onContextMenu={(e) => {
+                              if (voice.isListening) return;
+                              e.preventDefault();
+                              setShowVoiceDeleteMenu(true);
+                            }}
+                            className="w-[176px] shrink-0 bg-transparent px-1 py-1 text-[11px] text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
+                          >
+                            {voice.error ? (
+                              <p className="text-center text-rose-200">{voice.error}</p>
+                            ) : voice.isListening || !voice.audioUrl ? (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={voice.toggle}
+                                  aria-label="Pause recording"
+                                  title="Pause recording"
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-neutral-950 shadow-sm transition hover:scale-105 cursor-pointer"
+                                >
+                                  <span className="flex items-center justify-center gap-0.5">
+                                    <span className="block h-2.5 w-0.5 rounded-full bg-neutral-950" />
+                                    <span className="block h-2.5 w-0.5 rounded-full bg-neutral-950" />
+                                  </span>
+                                </button>
+                                <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                  {voice.waveformLevels
+                                    .filter((_, i) => i % 2 === 0)
+                                    .slice(0, 14)
+                                    .map((h, idx) => (
+                                      <span
+                                        key={idx}
+                                        style={{ height: `${h}%` }}
+                                        className="w-[2px] rounded-full bg-white transition-[height] duration-75"
+                                      />
+                                    ))}
+                                </div>
+                                <span className="shrink-0 font-semibold tabular-nums text-white">
+                                  {voice.formattedDuration}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <audio
+                                  ref={voiceAudioRef}
+                                  src={voice.audioUrl}
+                                  onTimeUpdate={(e) => {
+                                    const a = e.currentTarget;
+                                    const dur = a.duration && Number.isFinite(a.duration) ? a.duration : 0;
+                                    setVoicePlayProgress(dur > 0 ? (a.currentTime / dur) * 100 : 0);
+                                  }}
+                                  onEnded={() => {
+                                    setIsPlayingVoice(false);
+                                    setVoicePlayProgress(0);
+                                  }}
+                                  className="hidden"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const a = voiceAudioRef.current;
+                                    if (!a) return;
+                                    if (a.paused) {
+                                      Object.values(savedMemoAudioRefs.current).forEach((el) => el?.pause());
+                                      setPlayingSavedMemoId(null);
+                                      a.play().catch(() => {});
+                                      setIsPlayingVoice(true);
+                                    } else {
+                                      a.pause();
+                                      setIsPlayingVoice(false);
+                                    }
+                                  }}
+                                  aria-label={isPlayingVoice ? "Pause voice note" : "Play voice note"}
+                                  className="flex h-6 w-6 shrink-0 items-center justify-center text-white transition hover:scale-110 cursor-pointer"
+                                >
+                                  {isPlayingVoice ? (
+                                    <Pause className="h-3.5 w-3.5 fill-current" />
+                                  ) : (
+                                    <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                                  )}
+                                </button>
+                                <div className="flex h-4 flex-1 items-center justify-between gap-[2px]">
+                                  {voice.waveformLevels
+                                    .filter((_, i) => i % 2 === 0)
+                                    .slice(0, 14)
+                                    .map((h, idx, arr) => {
+                                      const pct = ((idx + 1) / arr.length) * 100;
+                                      const active =
+                                        voicePlayProgress > 0 && pct <= voicePlayProgress;
+                                      return (
+                                        <span
+                                          key={idx}
+                                          style={{ height: `${h}%` }}
+                                          className={`w-[2px] rounded-full transition-colors ${
+                                            active ? "bg-white" : "bg-white/75"
+                                          }`}
+                                        />
+                                      );
+                                    })}
+                                </div>
+                                <span className="shrink-0 font-semibold tabular-nums text-white">
+                                  {voice.formattedDuration}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -2080,7 +2287,7 @@ export function ClientFeedClient() {
                   )}
 
                   {/* Bottom overlay: Mic + Send, and for videos: Reels-style overlaid profile, caption & scrubber */}
-                  {!captionExpanded && (
+                  {!captionExpanded && feedViewMode !== "grid" && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => e.stopPropagation()}
@@ -2121,7 +2328,7 @@ export function ClientFeedClient() {
                       <div className="flex items-center gap-3">
                         <motion.button
                           type="button"
-                          onClick={voice.toggle}
+                          onClick={handleMicButtonClick}
                           whileHover={{ scale: 1.06 }}
                           whileTap={{ scale: 0.94 }}
                           transition={{ type: "spring", stiffness: 420, damping: 22 }}
@@ -2161,13 +2368,32 @@ export function ClientFeedClient() {
                         <button
                           type="button"
                           onClick={async () => {
-                            const { blob, durationSec } =
+                            const { blob: activeBlob, durationSec: activeDur } =
                               await voice.stopAndGetBlob();
+                            const fallbackMemo =
+                              savedVoiceMemos[savedVoiceMemos.length - 1] ?? null;
+                            const blob =
+                              activeBlob && activeBlob.size > 0
+                                ? activeBlob
+                                : fallbackMemo?.blob ?? null;
+                            const durationSec =
+                              activeBlob && activeBlob.size > 0
+                                ? activeDur
+                                : fallbackMemo?.durationSec ?? 0;
                             const voiceLabel =
                               blob && blob.size > 0
                                 ? `Voice note (${Math.floor(durationSec / 60)}:${(durationSec % 60).toString().padStart(2, "0")})`
                                 : "";
-                            const combined = [voiceLabel, typedComment.trim()]
+                            const draftCommentTexts = draftComments.map((c) =>
+                              c.timestamp !== null
+                                ? `[${formatTimestamp(c.timestamp)}] ${c.text}`
+                                : c.text
+                            );
+                            const combined = [
+                              voiceLabel,
+                              ...draftCommentTexts,
+                              typedComment.trim(),
+                            ]
                               .filter(Boolean)
                               .join(" · ");
                             await handleFeedbackSubmit({
@@ -2177,6 +2403,10 @@ export function ClientFeedClient() {
                               voiceBlob: blob,
                               voiceDurationSec: durationSec,
                             });
+                            savedVoiceMemos.forEach((m) => URL.revokeObjectURL(m.url));
+                            setSavedVoiceMemos([]);
+                            setPlayingSavedMemoId(null);
+                            setDraftComments([]);
                             setTypedComment("");
                             setCommentTimestamp(null);
                             setShowCommentInput(false);
@@ -2286,7 +2516,7 @@ export function ClientFeedClient() {
                     )}
                 </motion.div>
 
-                {/* Bottom-sheet Comment Drawer with darkened backdrop */}
+                {/* Instagram-style Bottom-Sheet Comments Drawer */}
                 {showCommentInput && (
                   <div
                     onPointerDown={(e) => e.stopPropagation()}
@@ -2295,35 +2525,177 @@ export function ClientFeedClient() {
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-t-3xl bg-white px-5 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-left shadow-2xl"
+                      className="flex h-[68vh] w-full flex-col rounded-t-3xl bg-white text-left shadow-2xl"
                     >
-                      <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold text-neutral-950">
-                          Add your comment
+                      {/* Centered IG-style Header */}
+                      <div className="relative shrink-0 border-b border-neutral-100 px-4 pt-2.5 pb-3 text-center">
+                        <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-neutral-300" />
+                        <h3 className="text-[14px] font-bold text-neutral-950">
+                          Comments
                         </h3>
                         {commentTimestamp !== null && (
-                          <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                          <span className="absolute right-4 bottom-2.5 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
                             {formatTimestamp(commentTimestamp)}
                           </span>
                         )}
                       </div>
-                      <textarea
-                        rows={3}
-                        autoFocus
-                        value={typedComment}
-                        onChange={(e) => setTypedComment(e.target.value)}
-                        placeholder="Add your comment here..."
-                        className="mt-3 w-full resize-none rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-400 focus:outline-none"
-                      />
-                      <div className="mt-3 flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowCommentInput(false)}
-                          className="rounded-full px-4 py-2 text-xs font-semibold text-neutral-600 transition hover:bg-neutral-100 cursor-pointer"
-                        >
-                          Done
-                        </button>
+
+                      {/* Scrollable Comments List */}
+                      <div className="flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        {previousComments.length === 0 && draftComments.length === 0 ? (
+                          <div className="flex h-full flex-col items-center justify-center text-center">
+                            <p className="text-sm font-semibold text-neutral-900">
+                              No comments yet
+                            </p>
+                            <p className="mt-1 text-xs text-neutral-400">
+                              Start the conversation below.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-4">
+                            {previousComments.map((item) => {
+                              const author =
+                                item.profiles?.full_name ||
+                                item.profiles?.email?.split("@")[0] ||
+                                "Client";
+                              const initials = author.slice(0, 2).toUpperCase();
+                              const ageMs = Math.max(0, Date.now() - new Date(item.created_at).getTime());
+                              const ageMins = Math.floor(ageMs / 60000);
+                              const ageLabel =
+                                ageMins < 1
+                                  ? "now"
+                                  : ageMins < 60
+                                    ? `${ageMins}m`
+                                    : ageMins < 1440
+                                      ? `${Math.floor(ageMins / 60)}h`
+                                      : `${Math.floor(ageMins / 1440)}d`;
+                              return (
+                                <div key={item.id} className="flex items-start gap-3">
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
+                                    {initials}
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-xs font-semibold text-neutral-950">
+                                        {author}
+                                      </span>
+                                      <span className="text-[11px] text-neutral-400">
+                                        {ageLabel}
+                                      </span>
+                                      {typeof item.timestamp_seconds === "number" && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (videoRef.current) {
+                                              videoRef.current.currentTime = item.timestamp_seconds!;
+                                              videoRef.current.pause();
+                                              setIsPaused(true);
+                                            }
+                                            setShowCommentInput(false);
+                                          }}
+                                          className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-700 hover:bg-amber-500/25 cursor-pointer"
+                                        >
+                                          {formatTimestamp(item.timestamp_seconds)}
+                                        </button>
+                                      )}
+                                    </div>
+                                    <p className="mt-0.5 text-[13px] leading-snug text-neutral-800">
+                                      {item.comment}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                            {draftComments.map((draft) => (
+                              <div key={draft.id} className="flex items-start gap-3">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">
+                                  YOU
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-neutral-950">
+                                      You
+                                    </span>
+                                    {draft.timestamp !== null && (
+                                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-600">
+                                        {formatTimestamp(draft.timestamp)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="mt-0.5 text-[13px] leading-snug text-neutral-900">
+                                    {draft.text}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraftComments((prev) =>
+                                      prev.filter((d) => d.id !== draft.id)
+                                    )
+                                  }
+                                  aria-label="Remove draft comment"
+                                  className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Pinned Bottom Pill Input */}
+                      <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
+                            YOU
+                          </div>
+                          <div className="flex flex-1 items-center rounded-full border border-neutral-200 bg-neutral-50 px-3.5 py-1.5 focus-within:border-neutral-400">
+                            <input
+                              type="text"
+                              autoFocus
+                              value={typedComment}
+                              onChange={(e) => setTypedComment(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && typedComment.trim()) {
+                                  e.preventDefault();
+                                  setDraftComments((prev) => [
+                                    ...prev,
+                                    {
+                                      id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                      text: typedComment.trim(),
+                                      timestamp: commentTimestamp,
+                                    },
+                                  ]);
+                                  setTypedComment("");
+                                }
+                              }}
+                              placeholder={`Add a comment for ${currentItem.brand_name ?? "this post"}...`}
+                              className="w-full bg-transparent text-[13px] text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+                            />
+                            {typedComment.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const trimmed = typedComment.trim();
+                                  if (!trimmed) return;
+                                  setDraftComments((prev) => [
+                                    ...prev,
+                                    {
+                                      id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                      text: trimmed,
+                                      timestamp: commentTimestamp,
+                                    },
+                                  ]);
+                                  setTypedComment("");
+                                }}
+                                className="ml-2 shrink-0 rounded-full bg-neutral-950 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
+                              >
+                                Add
+                              </button>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2332,7 +2704,7 @@ export function ClientFeedClient() {
                 {/* Single unified caption (hidden when collapsed on video Reels overlay; shown for photos & expanded sheet) */}
                 <AnimatePresence mode="popLayout" initial={false}>
                 {!captionExpanded ? (
-                  feedViewMode === "standard" ? null : (
+                  feedViewMode === "standard" || feedViewMode === "grid" ? null : (
                   <motion.div
                     key="caption-collapsed"
                     initial={{ opacity: 0, y: 10 }}

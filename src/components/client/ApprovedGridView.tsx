@@ -77,10 +77,19 @@ export function ApprovedGridView({
               <>
                 <video
                   src={item.media_url}
-                  poster={item.poster_url || undefined}
+                  poster={
+                    item.poster_url ||
+                    "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                  }
                   muted
                   playsInline
-                  preload="metadata"
+                  preload="auto"
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    if (v.currentTime === 0 && v.duration > 0.1) {
+                      v.currentTime = 0.1;
+                    }
+                  }}
                   className="pointer-events-none h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                 />
                 <span

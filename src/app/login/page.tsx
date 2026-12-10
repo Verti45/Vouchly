@@ -49,9 +49,9 @@ function LoginForm() {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, []);
 
-  // If already signed in (e.g. returning APK user), redirect immediately without blocking initial render
+  // If already signed in inside the native APK, redirect immediately without blocking initial render
   useEffect(() => {
-    if (urlError) return;
+    if (!isNativeApp || urlError) return;
     let active = true;
     const supabase = createClient();
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -61,7 +61,7 @@ function LoginForm() {
     return () => {
       active = false;
     };
-  }, [safeNext, urlError]);
+  }, [isNativeApp, safeNext, urlError]);
 
   async function handleGoogleLogin() {
     setLoading(true);

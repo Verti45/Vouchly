@@ -214,14 +214,16 @@ function SwipeableCalendarCard({
       style={tiltDeg ? { transform: `rotate(${tiltDeg}deg)` } : undefined}
       className="relative mx-[6px]"
     >
-      {/* Orange tape strip centered over top border */}
-      <span
+      {/* Orange tape strip centered over top border (swipes & sways with the card) */}
+      <motion.span
         aria-hidden="true"
         style={{
+          x,
+          rotate,
           position: "absolute",
           top: "-9px",
           left: "50%",
-          transform: `translateX(-50%) rotate(${tiltDeg < 0 ? 2.5 : -2.5}deg)`,
+          marginLeft: "-23px",
           width: "46px",
           height: "18px",
           backgroundColor: "#F96A13",
@@ -440,6 +442,17 @@ export function ApprovedCalendar({
   const todayKey = useMemo(() => toDateKey(new Date()), []);
   const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
+  const [okapiPeeking, setOkapiPeeking] = useState(false);
+  const okapiPeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function triggerOkapiTapPeek() {
+    setOkapiPeeking(true);
+    if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+    okapiPeekTimerRef.current = setTimeout(() => {
+      setOkapiPeeking(false);
+      okapiPeekTimerRef.current = null;
+    }, 950);
+  }
   const [isMonthCollapsed, setIsMonthCollapsed] = useState(false);
 
   const verticalScrollRef = useRef<HTMLDivElement>(null);
@@ -475,13 +488,14 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Horizontally scrollable strip of all days in viewMonth
+  // Horizontally scrollable strip of all days in viewMonth + 4 days before & after for seamless month switching
   const weekDays = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    return Array.from({ length: totalDays }, (_, i) => {
-      const dt = new Date(year, month, i + 1);
+    const PAD_DAYS = 4;
+    return Array.from({ length: totalDays + PAD_DAYS * 2 }, (_, idx) => {
+      const dt = new Date(year, month, idx + 1 - PAD_DAYS);
       const key = toDateKey(dt);
       const pendingOnDay = (byDate.get(key) ?? []).filter(
         (p) => p.status === "pending" || p.status === "resubmitted"
@@ -797,21 +811,37 @@ export function ApprovedCalendar({
             <br />
             needed for approval
           </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <motion.img
             src="/vouchly-mascot.png"
-            alt=""
-            aria-hidden="true"
+            alt="Okapi"
             draggable={false}
+            onMouseEnter={() => {
+              if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+              setOkapiPeeking(true);
+            }}
+            onMouseLeave={() => {
+              setOkapiPeeking(false);
+            }}
+            onClick={triggerOkapiTapPeek}
+            initial={{ x: 0, y: 0, rotate: -48, scale: 1 }}
+            animate={
+              okapiPeeking
+                ? { x: -18, y: -18, rotate: -32, scale: 1.08 }
+                : { x: 0, y: 0, rotate: -48, scale: 1 }
+            }
+            transition={
+              okapiPeeking
+                ? { type: "spring", stiffness: 320, damping: 20 }
+                : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
+            }
             style={{
               position: "absolute",
               right: "-40px",
               bottom: "-40px",
               width: "108px",
               height: "108px",
-              transform: "rotate(-48deg)",
               objectFit: "contain",
-              pointerEvents: "none",
+              cursor: "pointer",
             }}
             className="select-none"
           />
@@ -884,13 +914,13 @@ export function ApprovedCalendar({
                     </span>
                     <span
                       className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
-                        isActive
-                          ? isLight
-                            ? "bg-white"
-                            : "bg-black"
-                          : hasPosts
-                            ? "bg-[#F96A13]"
-                            : "bg-transparent"
+                        hasPosts
+                          ? isActive
+                            ? isLight
+                              ? "bg-white"
+                              : "bg-black"
+                            : "bg-[#F96A13]"
+                          : "bg-transparent"
                       }`}
                     />
                   </button>
@@ -1090,11 +1120,16 @@ export function ApprovedCalendar({
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts
-                ? monthPosts
-                : (byDate.get(activeDateKey) ?? []).map((post) => ({
-                    post,
-                    dateKey: activeDateKey,
-                  }));
+                ? pendingMonthPosts
+                : (byDate.get(activeDateKey) ?? [])
+                    .filter(
+                      (p) =>
+                        p.status === "pending" || p.status === "resubmitted"
+                    )
+                    .map((post) => ({
+                      post,
+                      dateKey: activeDateKey,
+                    }));
               if (displayedMonthPosts.length === 0) {
                 return (
                   <div
