@@ -22,6 +22,7 @@ interface UploadContentModalProps {
     plannedPostDate: string;
     file: File | null;
     files?: File[];
+    musicFile?: File | null;
   }) => Promise<void> | void;
 }
 
@@ -57,6 +58,7 @@ export function UploadContentModal({
   const [plannedPostDate, setPlannedPostDate] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [musicFile, setMusicFile] = useState<File | null>(null);
   const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -84,6 +86,7 @@ export function UploadContentModal({
       setPlannedPostDate("");
       setFile(null);
       setFiles([]);
+      setMusicFile(null);
       setErrorMsg(null);
       setVideoProgress(null);
       return;
@@ -205,12 +208,14 @@ export function UploadContentModal({
         plannedPostDate,
         file: processedFile,
         files: compressedFiles,
+        musicFile,
       });
       setTitle("");
       setCaption("");
       setPlannedPostDate("");
       setFile(null);
       setFiles([]);
+      setMusicFile(null);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to upload content.");
@@ -415,6 +420,66 @@ export function UploadContentModal({
               required
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Music <span className="text-zinc-500">(optional)</span>
+            </label>
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const dropped = Array.from(e.dataTransfer.files || []).find((f) =>
+                  f.type.startsWith("audio/")
+                );
+                if (dropped) {
+                  setMusicFile(dropped);
+                }
+              }}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-zinc-700 bg-zinc-950/70 px-3 py-2.5 text-xs text-zinc-400 transition-colors hover:border-amber-500/60 hover:text-zinc-200"
+            >
+              <span className="truncate">
+                {musicFile ? (
+                  <span className="text-amber-300 font-medium">{musicFile.name}</span>
+                ) : (
+                  <>
+                    Drag &amp; drop a song here, or{" "}
+                    <span className="text-amber-400 underline">browse</span> (MP3, WAV, M4A)
+                  </>
+                )}
+              </span>
+              {musicFile && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMusicFile(null);
+                  }}
+                  className="shrink-0 rounded-md px-1.5 py-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                  title="Remove music"
+                >
+                  ✕
+                </button>
+              )}
+              <input
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  if (picked && picked.type.startsWith("audio/")) {
+                    setMusicFile(picked);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
           </div>
 
           <div>
