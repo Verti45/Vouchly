@@ -1046,6 +1046,22 @@ export function ClientFeedClient() {
           window.localStorage.setItem("vouchly_comment_timestamps_v1", JSON.stringify(map));
         } catch {}
       }
+      const savedVideoAnns = videoAnnotationsByPost[target.id] ?? [];
+      const allVideoAnns: VideoAnnotation[] =
+        videoDraftStrokes.length > 0 && videoSessionTimestamp !== null
+          ? [
+              ...savedVideoAnns,
+              {
+                id: `vann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                timestamp: videoSessionTimestamp,
+                formattedTime: formatTimestamp(videoSessionTimestamp),
+                strokes: videoDraftStrokes,
+                createdAt: new Date().toISOString(),
+              },
+            ]
+          : savedVideoAnns;
+      const hasAnyAnnotation = totalMarks > 0 || allVideoAnns.length > 0;
+
       fetch(`/api/content/${target.id}/approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1056,7 +1072,7 @@ export function ClientFeedClient() {
           voice_note_path: voiceNotePath,
           voice_note_duration_sec: voiceNoteDurationSec,
           annotation_data:
-            totalMarks > 0
+            hasAnyAnnotation
               ? {
                 stageWidth: previewRef.current?.clientWidth || 360,
                 stageHeight: previewRef.current?.clientHeight || 450,
@@ -1080,6 +1096,7 @@ export function ClientFeedClient() {
                     timestamp: t.timestamp,
                   })),
                 ],
+                ...(allVideoAnns.length > 0 ? { video_annotations: allVideoAnns } : {}),
               }
               : ts !== null
                 ? {

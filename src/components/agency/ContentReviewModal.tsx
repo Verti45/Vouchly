@@ -59,6 +59,7 @@ export interface ReviewFeedbackNote {
     timestamp_seconds?: number | null;
     slide_index?: number | null;
     shapes?: Array<{ timestamp?: number | null }>;
+    video_annotations?: TimestampedVideoAnnotation[];
   } | null;
   author_name?: string;
   created_at: string;
@@ -146,17 +147,29 @@ export function ContentReviewModal({
     setTeamCommentInput("");
 
     if (detail?.id && typeof window !== "undefined") {
+      const mergedById = new Map<string, TimestampedVideoAnnotation>();
+      for (const note of notes) {
+        const remoteAnns = note.annotation_data?.video_annotations;
+        if (Array.isArray(remoteAnns)) {
+          for (const ann of remoteAnns) {
+            if (ann?.id) mergedById.set(ann.id, ann);
+          }
+        }
+      }
       try {
         const raw = window.localStorage.getItem("vouchly_video_annotations_v1");
         if (raw) {
           const map = JSON.parse(raw) as Record<string, TimestampedVideoAnnotation[]>;
-          setVideoAnnotations(Array.isArray(map[detail.id]) ? map[detail.id] : []);
-        } else {
-          setVideoAnnotations([]);
+          if (Array.isArray(map[detail.id])) {
+            for (const ann of map[detail.id]) {
+              if (ann?.id && !mergedById.has(ann.id)) mergedById.set(ann.id, ann);
+            }
+          }
         }
       } catch {
-        setVideoAnnotations([]);
+        // ignore localStorage errors
       }
+      setVideoAnnotations(Array.from(mergedById.values()));
       try {
         const rawTeam = window.localStorage.getItem("vouchly_team_comments_v1");
         if (rawTeam) {
@@ -172,7 +185,7 @@ export function ContentReviewModal({
       setVideoAnnotations([]);
       setTeamComments([]);
     }
-  }, [detail?.id]);
+  }, [detail?.id, notes]);
 
   const carouselSlides =
     detail &&

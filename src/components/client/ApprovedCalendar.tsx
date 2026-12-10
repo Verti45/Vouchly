@@ -634,6 +634,13 @@ export function ApprovedCalendar({
 
   function scrollToDayCard(dateKey: string) {
     setActiveDateKey(dateKey);
+    const dt = parseDateKey(dateKey);
+    if (
+      dt.getFullYear() !== viewMonth.getFullYear() ||
+      dt.getMonth() !== viewMonth.getMonth()
+    ) {
+      setViewMonth(new Date(dt.getFullYear(), dt.getMonth(), 1));
+    }
     const targetEl = cardRefs.current.get(dateKey);
     const container = verticalScrollRef.current;
     if (targetEl && container) {

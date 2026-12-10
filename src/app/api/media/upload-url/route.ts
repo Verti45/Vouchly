@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
 import { requireAgencyRole } from "@/lib/security/rbac";
 import { createUploadUrlSchema } from "@/lib/validation/schemas";
+import { createR2PresignedUploadUrl, isR2Configured } from "@/lib/r2";
 
 export async function POST(request: NextRequest) {
   const guard = await guardApiRequest(request, createUploadUrlSchema, {
@@ -25,11 +26,34 @@ export async function POST(request: NextRequest) {
   if (!rbac.ok) return rbac.response;
 
   const safeName = data.filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const mediaPath = `${client.agency_id}/${client.id}/${crypto.randomUUID()}-${safeName}`;
+  const objectKey = `${client.agency_id}/${client.id}/${crypto.randomUUID()}-${safeName}`;
+
+  if (isR2Configured()) {
+    try {
+      const r2 = await createR2PresignedUploadUrl(
+        objectKey,
+        data.content_type || "application/octet-stream"
+      );
+      return NextResponse.json({
+        media_path: r2.mediaPath,
+        signed_url: r2.signedUrl,
+        public_url: r2.publicUrl,
+        provider: "r2",
+      });
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error ? err.message : "Failed to create R2 upload URL",
+        },
+        { status: 500 }
+      );
+    }
+  }
 
   const { data: signed, error } = await supabase.storage
     .from("content-media")
-    .createSignedUploadUrl(mediaPath);
+    .createSignedUploadUrl(objectKey);
 
   if (error || !signed) {
     return NextResponse.json(
@@ -39,8 +63,9 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({
-    media_path: mediaPath,
+    media_path: objectKey,
     signed_url: signed.signedUrl,
     token: signed.token,
+    provider: "supabase",
   });
 }

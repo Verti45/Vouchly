@@ -46,6 +46,7 @@ import type {
 import { createClient } from "@/lib/supabase/client";
 import { StatusBadge } from "@/components/StatusBadge";
 import { UploadContentModal } from "@/components/agency/UploadContentModal";
+import { compressImageToWebp } from "@/lib/imageCompression";
 import {
   type AgencyAccountProfile,
 } from "@/components/agency/AgencyProfilePicker";
@@ -466,7 +467,8 @@ export function AgencyDashboardClient() {
             ? changesItems
             : [];
 
-  async function uploadFileToStorage(clientId: string, file: File) {
+  async function uploadFileToStorage(clientId: string, rawFile: File) {
+    const file = await compressImageToWebp(rawFile);
     const urlRes = await fetch("/api/media/upload-url", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

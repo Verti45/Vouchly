@@ -23,15 +23,64 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right)
+          env(safe-area-inset-bottom) env(safe-area-inset-left);
       }
       .card {
-        width: 100%;
+        width: calc(100% - 32px);
         max-width: 320px;
-        padding: 28px 24px;
+        padding: 32px 24px 28px;
         border-radius: 24px;
         background: #121214;
         border: 1px solid rgba(255, 255, 255, 0.1);
         text-align: center;
+      }
+      .logo-wrap {
+        position: relative;
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .logo-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 2px solid rgba(245, 158, 11, 0.18);
+        border-top-color: #f59e0b;
+        opacity: 0;
+        transition: opacity 200ms ease;
+      }
+      .logo-img {
+        width: 68px;
+        height: 68px;
+        border-radius: 18px;
+        object-fit: cover;
+        display: block;
+        will-change: transform;
+      }
+      .is-retrying .logo-ring {
+        opacity: 1;
+        animation: spin 1.1s linear infinite;
+      }
+      .is-retrying .logo-img {
+        animation: spin 2.2s linear infinite;
+      }
+      @keyframes spin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .is-retrying .logo-ring,
+        .is-retrying .logo-img {
+          animation: none;
+        }
       }
       h1 {
         margin: 0 0 8px;
@@ -40,7 +89,7 @@
         letter-spacing: -0.02em;
       }
       p {
-        margin: 0 0 20px;
+        margin: 0 0 22px;
         font-size: 13px;
         line-height: 1.5;
         color: #a1a1aa;
@@ -53,19 +102,60 @@
         color: #000000;
         font-size: 13px;
         font-weight: 600;
-        padding: 10px 22px;
+        padding: 11px 24px;
         cursor: pointer;
+        transition: opacity 150ms ease, transform 150ms ease;
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
       }
     </style>
   </head>
   <body>
-    <main class="card">
-      <h1>Vouchly</h1>
-      <p>
+    <main class="card" id="status-card">
+      <div class="logo-wrap" aria-hidden="true">
+        <div class="logo-ring"></div>
+        <img class="logo-img" src="./okapi-logo.png" alt="Okapi" />
+      </div>
+      <h1 id="status-title">Vouchly</h1>
+      <p id="status-message">
         Unable to connect to Vouchly right now. Please check your internet
         connection and try again.
       </p>
-      <button type="button" onclick="window.location.reload()">Retry</button>
+      <button type="button" id="retry-btn">Retry</button>
     </main>
+
+    <script>
+      (function () {
+        var APP_URL = "https://vouchly-two.vercel.app";
+        var card = document.getElementById("status-card");
+        var title = document.getElementById("status-title");
+        var message = document.getElementById("status-message");
+        var retryBtn = document.getElementById("retry-btn");
+        var isRetrying = false;
+
+        function reconnect() {
+          if (isRetrying) return;
+          isRetrying = true;
+          card.classList.add("is-retrying");
+          title.textContent = "Connecting…";
+          message.textContent = "Reconnecting to Vouchly. Hang tight.";
+          retryBtn.disabled = true;
+          retryBtn.textContent = "Connecting…";
+
+          // Allow the rotating Okapi loader to paint before navigating.
+          window.setTimeout(function () {
+            window.location.replace(APP_URL);
+          }, 150);
+        }
+
+        retryBtn.addEventListener("click", reconnect);
+        window.addEventListener("online", reconnect);
+      })();
+    </script>
   </body>
 </html>

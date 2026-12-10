@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
 import { createSignedReadUrlSchema } from "@/lib/validation/schemas";
+import { getR2PublicUrl, isR2MediaPath } from "@/lib/r2";
 
 export async function POST(request: NextRequest) {
   const guard = await guardApiRequest(request, createSignedReadUrlSchema);
@@ -18,6 +19,10 @@ export async function POST(request: NextRequest) {
 
   if (versionError || !version) {
     return NextResponse.json({ error: "Media not found" }, { status: 404 });
+  }
+
+  if (isR2MediaPath(data.media_path)) {
+    return NextResponse.json({ signed_url: getR2PublicUrl(data.media_path) });
   }
 
   const { data: signed, error } = await supabase.storage
