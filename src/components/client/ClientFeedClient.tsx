@@ -2576,11 +2576,6 @@ export function ClientFeedClient() {
                         ) : (
                           <div className="flex flex-col gap-4">
                             {previousComments.map((item) => {
-                              const author =
-                                item.profiles?.full_name ||
-                                item.profiles?.email?.split("@")[0] ||
-                                "Client";
-                              const initials = author.slice(0, 2).toUpperCase();
                               const ageMs = Math.max(0, Date.now() - new Date(item.created_at).getTime());
                               const ageMins = Math.floor(ageMs / 60000);
                               const ageLabel =
@@ -2591,15 +2586,22 @@ export function ClientFeedClient() {
                                     : ageMins < 1440
                                       ? `${Math.floor(ageMins / 60)}h`
                                       : `${Math.floor(ageMins / 1440)}d`;
+                              const displayComment =
+                                typeof item.timestamp_seconds === "number"
+                                  ? item.comment.replace(/^\[\d+:\d{2}(?:\.\d)?\]\s*/, "")
+                                  : item.comment;
                               return (
                                 <div key={item.id} className="flex items-start gap-3">
-                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
-                                    {initials}
-                                  </div>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src="/icon.png"
+                                    alt="Okapi"
+                                    className="h-8 w-8 shrink-0 object-contain"
+                                  />
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                       <span className="text-xs font-semibold text-neutral-950">
-                                        {author}
+                                        You
                                       </span>
                                       <span className="text-[11px] text-neutral-400">
                                         {ageLabel}
@@ -2622,7 +2624,7 @@ export function ClientFeedClient() {
                                       )}
                                     </div>
                                     <p className="mt-0.5 text-[13px] leading-snug text-neutral-800">
-                                      {item.comment}
+                                      {displayComment}
                                     </p>
                                   </div>
                                 </div>
@@ -2630,9 +2632,12 @@ export function ClientFeedClient() {
                             })}
                             {draftComments.map((draft) => (
                               <div key={draft.id} className="flex items-start gap-3">
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">
-                                  YOU
-                                </div>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src="/icon.png"
+                                  alt="Okapi"
+                                  className="h-8 w-8 shrink-0 object-contain"
+                                />
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-xs font-semibold text-neutral-950">
@@ -2669,9 +2674,12 @@ export function ClientFeedClient() {
                       {/* Pinned Bottom Pill Input */}
                       <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
-                            YOU
-                          </div>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src="/icon.png"
+                            alt="Okapi"
+                            className="h-8 w-8 shrink-0 object-contain"
+                          />
                           <div className="flex flex-1 items-center rounded-full border border-neutral-200 bg-neutral-50 px-3.5 py-1.5 focus-within:border-neutral-400">
                             <input
                               type="text"
