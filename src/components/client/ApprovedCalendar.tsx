@@ -763,7 +763,7 @@ export function ApprovedCalendar({
       </div>
 
       {/* 2. Full-Width Card / Grid / Month Segmented Control */}
-      <div className="mb-[18px] shrink-0 px-[22px]">
+      <div className="mb-4 shrink-0 px-[22px]">
         <div
           className={`grid grid-cols-3 rounded-[16px] p-1 ${
             isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
@@ -876,8 +876,8 @@ export function ApprovedCalendar({
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
-          {/* 4. Horizontally Scrollable Day Strip */}
-          <div className="shrink-0 pb-1">
+          {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
+          <div className="mx-[22px] mb-3 shrink-0">
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -945,7 +945,7 @@ export function ApprovedCalendar({
                 maskImage:
                   "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
               }}
-              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex items-center gap-1.5 overflow-x-auto px-0.5 text-center touch-pan-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {weekDays.map((d) => {
                 const isActive = d.dateKey === activeDateKey;
@@ -1120,7 +1120,7 @@ export function ApprovedCalendar({
               );
             }
             return (
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-2 pt-1">
                 {approvedList.map((post) => {
                   const isVid =
                     post.media_type === "video" ||
