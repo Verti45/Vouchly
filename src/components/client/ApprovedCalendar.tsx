@@ -879,7 +879,10 @@ export function ApprovedCalendar({
               onWheel={(e) => {
                 if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
                   e.preventDefault();
-                  e.currentTarget.scrollLeft += e.deltaY;
+                  e.currentTarget.scrollBy({
+                    left: e.deltaY * 1.1,
+                    behavior: "smooth",
+                  });
                 }
               }}
               onMouseDown={(e) => {
@@ -907,7 +910,14 @@ export function ApprovedCalendar({
               onMouseLeave={() => {
                 dayStripDragRef.current.isDown = false;
               }}
-              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x snap-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              style={{
+                WebkitOverflowScrolling: "touch",
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
+              }}
+              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {weekDays.map((d) => {
                 const isActive = d.dateKey === activeDateKey;
@@ -927,7 +937,7 @@ export function ApprovedCalendar({
                       }
                       scrollToDayCard(d.dateKey);
                     }}
-                    className="relative flex w-[48px] shrink-0 snap-center flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
+                    className="relative flex w-[48px] shrink-0 flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
                   >
                     {isActive && (
                       <motion.span
