@@ -81,6 +81,7 @@ export function UploadContentModal({
 
   useEffect(() => {
     if (!open) {
+      setClientId(lockedClient?.id ?? clients[0]?.id ?? "");
       setTitle("");
       setCaption("");
       setPlannedPostDate("");
