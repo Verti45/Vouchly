@@ -310,7 +310,12 @@ export function Sidebar({
                     onClick={onOkapiClick}
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] font-medium bg-zinc-100 dark:bg-zinc-800/90 text-zinc-900 dark:text-zinc-50 cursor-pointer"
                   >
-                    <Sparkles className="size-3.5 shrink-0 text-purple-400" />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/okapi-logo.jpg"
+                      alt="Okapi"
+                      className="size-3.5 shrink-0 rounded object-cover"
+                    />
                     <span className="truncate">Okapi</span>
                   </button>
                 </div>
@@ -392,11 +397,12 @@ export function Sidebar({
               : "w-full gap-2.5 px-2.5 py-1.5 text-left"
           }`}
         >
-          <div className="size-4 shrink-0 rounded bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center">
-            <span className="text-[10px] font-bold text-white leading-none">
-              O
-            </span>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/okapi-logo.jpg"
+            alt="Okapi"
+            className="size-4 shrink-0 rounded object-cover"
+          />
           {!collapsed && <span className="text-[13px] truncate">Okapi</span>}
         </button>
 
