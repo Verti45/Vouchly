@@ -572,6 +572,19 @@ export function ClientFeedClient() {
   const currentItem = focusedItem ?? pendingItems[0] ?? null;
 
   useEffect(() => {
+    setSavedVoiceMemos((prev) => {
+      prev.forEach((m) => URL.revokeObjectURL(m.url));
+      return [];
+    });
+    setPlayingSavedMemoId(null);
+    setDraftComments([]);
+    setTypedComment("");
+    setCommentTimestamp(null);
+    voice.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentItem?.id]);
+
+  useEffect(() => {
     if (!showCommentInput || !currentItem?.id) return;
     let active = true;
     fetch(`/api/content/${currentItem.id}/feedback`)
@@ -1266,11 +1279,9 @@ export function ClientFeedClient() {
             }}
             aria-label="Back to Calendar"
             className={`pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
-              activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
-                ? "bg-white/20 text-white ring-1 ring-white/25 hover:bg-white/30"
-                : isLight
-                  ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
-                  : "bg-white/[0.1] text-white hover:bg-white/[0.16]"
+              isLight
+                ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
+                : "bg-white/[0.1] text-white hover:bg-white/[0.16]"
             }`}
           >
             <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
@@ -1290,17 +1301,13 @@ export function ClientFeedClient() {
                 title="Standard View"
                 onClick={() => setFeedViewMode("standard")}
                 className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
-                    ? feedViewMode === "standard"
-                      ? "bg-white/20 text-white backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/15 hover:text-white"
-                    : feedViewMode === "standard"
-                      ? isLight
-                        ? "bg-black/[0.06] text-neutral-950"
-                        : "bg-white/[0.14] text-white"
-                      : isLight
-                        ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
-                        : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                  feedViewMode === "standard"
+                    ? isLight
+                      ? "bg-black/[0.06] text-neutral-950"
+                      : "bg-white/[0.14] text-white"
+                    : isLight
+                      ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
+                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 <GalleryVerticalEnd className="h-5 w-5 stroke-[1.9]" />
@@ -1308,11 +1315,7 @@ export function ClientFeedClient() {
               <span
                 aria-hidden="true"
                 className={`h-5 w-px ${
-                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
-                    ? "bg-white/45"
-                    : isLight
-                      ? "bg-neutral-900/35"
-                      : "bg-white/25"
+                  isLight ? "bg-neutral-900/35" : "bg-white/25"
                 }`}
               />
               <button
@@ -1326,15 +1329,13 @@ export function ClientFeedClient() {
                   setFeedViewMode("grid");
                 }}
                 className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                  activeTab === "feed" && currentItem?.media_type === "video" && feedViewMode === "standard"
-                    ? "text-white/80 hover:bg-white/15 hover:text-white"
-                    : feedViewMode === "grid"
-                      ? isLight
-                        ? "bg-black/[0.06] text-neutral-950"
-                        : "bg-white/[0.14] text-white"
-                      : isLight
-                        ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
-                        : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
+                  feedViewMode === "grid"
+                    ? isLight
+                      ? "bg-black/[0.06] text-neutral-950"
+                      : "bg-white/[0.14] text-white"
+                    : isLight
+                      ? "text-neutral-700 hover:bg-black/[0.04] hover:text-neutral-950"
+                      : "text-neutral-400 hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 <Grip className="h-5 w-5 stroke-[2]" />
@@ -2050,7 +2051,7 @@ export function ClientFeedClient() {
                               }
                             : undefined
                         }
-                        className="absolute top-[calc(5rem+env(safe-area-inset-top))] left-4 z-20 flex max-h-[84px] flex-col-reverse gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="absolute top-[calc(5.75rem+env(safe-area-inset-top))] left-4 z-20 flex max-h-[92px] flex-col-reverse gap-1.5 overflow-y-auto pt-1 select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         {savedVoiceMemos.map((memo, idx) => {
                           const isPlayingThis = playingSavedMemoId === memo.id;
