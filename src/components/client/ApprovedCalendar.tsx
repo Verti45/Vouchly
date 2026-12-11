@@ -495,11 +495,18 @@ export function ApprovedCalendar({
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
   const isProgrammaticStripScroll = useRef(false);
+  const [stripAnchorMonth, setStripAnchorMonth] = useState<Date>(() =>
+    new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)
+  );
 
-  // Continuous ±60-day scrollable strip centered around viewMonth (unlimited months)
+  // Continuous ±90-day scrollable strip anchored to stripAnchorMonth (never rebuilds mid-scroll!)
   const weekDays = useMemo(() => {
-    const anchor = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 15);
-    const RANGE_DAYS = 60;
+    const anchor = new Date(
+      stripAnchorMonth.getFullYear(),
+      stripAnchorMonth.getMonth(),
+      15
+    );
+    const RANGE_DAYS = 90;
     return Array.from({ length: RANGE_DAYS * 2 + 1 }, (_, idx) => {
       const dt = new Date(
         anchor.getFullYear(),
@@ -518,9 +525,9 @@ export function ApprovedCalendar({
         count: pendingOnDay,
       };
     });
-  }, [viewMonth, todayKey, byDate]);
+  }, [stripAnchorMonth, todayKey, byDate]);
 
-  // Keep the active day centered in the horizontal strip without triggering onScroll month bounce
+  // Keep the active day centered only when activeDateKey or viewMode changes (never fights manual scroll)
   useEffect(() => {
     const strip = dayStripRef.current;
     const btn = dayBtnRefs.current.get(activeDateKey);
@@ -533,7 +540,7 @@ export function ApprovedCalendar({
       isProgrammaticStripScroll.current = false;
     }, 500);
     return () => clearTimeout(timer);
-  }, [activeDateKey, viewMonth, viewMode]);
+  }, [activeDateKey, viewMode]);
 
   // All posts in the currently viewed month (for summary counts)
   const monthPosts = useMemo(() => {
@@ -700,6 +707,7 @@ export function ApprovedCalendar({
       1
     );
     setViewMonth(nextMonth);
+    setStripAnchorMonth(nextMonth);
     setActiveDateKey(toDateKey(nextMonth));
     if (verticalScrollRef.current) {
       verticalScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
@@ -837,7 +845,7 @@ export function ApprovedCalendar({
             needed for approval
           </p>
           <motion.img
-            src="/vouchly-mascot.png"
+            src="/icon.png"
             alt="Okapi"
             draggable={false}
             onMouseEnter={() => {
