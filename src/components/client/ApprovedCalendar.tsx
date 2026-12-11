@@ -827,7 +827,7 @@ export function ApprovedCalendar({
           >
             You have{" "}
             <span className="font-bold text-[#F96A13]">
-              {pendingCount} pending{pendingCount === 1 ? "" : "s"}
+              {pendingCount} creative{pendingCount === 1 ? "" : "s"}
             </span>
             <br />
             needed for approval
