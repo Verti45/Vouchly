@@ -33,6 +33,9 @@ export function formatVideoTimestamp(seconds: number): string {
 
 export const formatTimestamp = formatVideoTimestamp;
 
+export const VIDEO_ANNOTATION_WINDOW_SECONDS = 3.0;
+export const VIDEO_ANNOTATION_SEEK_TOLERANCE = 0.08;
+
 export function isAnnotationVisibleAtTime(
   annotation: { id: string; timestamp: number },
   currentTime: number,
@@ -41,8 +44,17 @@ export function isAnnotationVisibleAtTime(
 ): boolean {
   if (typeof windowOrDrawing === "boolean") {
     if (windowOrDrawing && selectedId === annotation.id) return true;
-    return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + 1.0;
+    return (
+      currentTime >= annotation.timestamp - VIDEO_ANNOTATION_SEEK_TOLERANCE &&
+      currentTime <= annotation.timestamp + VIDEO_ANNOTATION_WINDOW_SECONDS
+    );
   }
-  const windowSeconds = typeof windowOrDrawing === "number" ? windowOrDrawing : 1.0;
-  return currentTime >= annotation.timestamp && currentTime <= annotation.timestamp + windowSeconds;
+  const windowSeconds =
+    typeof windowOrDrawing === "number"
+      ? windowOrDrawing
+      : VIDEO_ANNOTATION_WINDOW_SECONDS;
+  return (
+    currentTime >= annotation.timestamp - VIDEO_ANNOTATION_SEEK_TOLERANCE &&
+    currentTime <= annotation.timestamp + windowSeconds
+  );
 }

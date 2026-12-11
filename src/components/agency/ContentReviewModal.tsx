@@ -27,6 +27,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { VideoDoodleOverlay } from "@/components/agency/VideoDoodleOverlay";
 import {
   formatVideoTimestamp,
+  isAnnotationVisibleAtTime,
+  VIDEO_ANNOTATION_SEEK_TOLERANCE,
+  VIDEO_ANNOTATION_WINDOW_SECONDS,
   type NormalizedStroke,
   type TimestampedVideoAnnotation,
 } from "@/types/videoAnnotation";
@@ -91,6 +94,7 @@ function getNoteTimestamp(note: ReviewFeedbackNote): number | null {
     note.timestamp_seconds ??
     note.annotation_data?.timestamp_seconds ??
     note.lines?.find((l) => typeof l.timestamp === "number")?.timestamp ??
+    note.texts?.find((t) => typeof t.timestamp === "number")?.timestamp ??
     note.annotation_data?.shapes?.find((s) => typeof s.timestamp === "number")?.timestamp;
   return typeof ts === "number" && Number.isFinite(ts) && ts >= 0 ? ts : null;
 }
@@ -269,19 +273,28 @@ export function ContentReviewModal({
   const notesWithMarks = activeNotes.filter(
     (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
   );
-  const syncedNote =
+  const syncedNotes =
     detail.media_type === "video"
-      ? notesWithMarks.find((n) => {
+      ? notesWithMarks.filter((n) => {
           const ts = getNoteTimestamp(n);
-          return ts !== null && currentTime >= ts && currentTime <= ts + 1.0;
-        }) ?? (!isPlaying ? notesWithMarks.find((n) => n.id === activeNoteId) : undefined)
+          if (ts !== null) {
+            return (
+              currentTime >= ts - VIDEO_ANNOTATION_SEEK_TOLERANCE &&
+              currentTime <= ts + VIDEO_ANNOTATION_WINDOW_SECONDS
+            );
+          }
+          return !isPlaying && n.id === activeNoteId;
+        })
       : carouselSlides.length > 1
-        ? notesWithMarks.find(
+        ? notesWithMarks.filter(
             (n) => (n.annotation_data?.slide_index ?? 0) === slideIndex
           )
-        : notesWithMarks.find((n) => n.id === activeNoteId) ?? notesWithMarks[0];
-  const detailLines = syncedNote?.lines ?? [];
-  const detailTexts = syncedNote?.texts ?? [];
+        : notesWithMarks.filter((n) => n.id === activeNoteId).length > 0
+          ? notesWithMarks.filter((n) => n.id === activeNoteId)
+          : notesWithMarks.slice(0, 1);
+  const syncedNote = syncedNotes[0];
+  const detailLines = syncedNotes.flatMap((n) => n.lines ?? []);
+  const detailTexts = syncedNotes.flatMap((n) => n.texts ?? []);
   const hasMarks = notesWithMarks.length > 0 || activeVideoAnnotations.length > 0;
   const timedNotes = activeNotes
     .map((n) => {
@@ -305,7 +318,7 @@ export function ContentReviewModal({
       ? selectedVideoNoteId
         ? activeVideoAnnotations.find((a) => a.id === selectedVideoNoteId)?.strokes ?? []
         : activeVideoAnnotations
-            .filter((a) => currentTime >= a.timestamp && currentTime <= a.timestamp + 1.0)
+            .filter((a) => isAnnotationVisibleAtTime(a, currentTime))
             .flatMap((a) => a.strokes)
       : [];
 
@@ -500,7 +513,7 @@ export function ContentReviewModal({
                     setIsPanning(false);
                     panStartRef.current = null;
                   }}
-                  className={`relative flex h-[320px] sm:h-[360px] items-center justify-center overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 select-none ${
+                  className={`relative flex min-h-[320px] max-h-[460px] items-center justify-center overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 select-none ${
                     zoom > 1 ? (isPanning ? "cursor-grabbing" : "cursor-grab") : ""
                   }`}
                 >
@@ -532,7 +545,7 @@ export function ContentReviewModal({
                           e.preventDefault();
                           togglePlay();
                         }}
-                        className="max-h-[380px] w-auto object-contain block cursor-pointer"
+                        className="max-h-[440px] w-auto object-contain block cursor-pointer"
                       />
                     ) : (detail.media_type as string) === "audio" ? (
                       <div className="flex w-full min-w-[280px] max-w-md flex-col items-center gap-3 p-6 text-zinc-200">
@@ -549,7 +562,7 @@ export function ContentReviewModal({
                         src={activeSlideUrl}
                         alt={detail.title}
                         style={{ filter: "none" }}
-                        className="max-h-[380px] w-auto object-contain block"
+                        className="max-h-[440px] w-auto object-contain block"
                       />
                     )}
 
@@ -655,28 +668,66 @@ export function ContentReviewModal({
                         className="h-full rounded-full bg-zinc-900 dark:bg-zinc-100 transition-[width] duration-75"
                       />
                       {duration > 0 &&
-                        timedNotes.map(({ note: n, ts }) => {
-                          const pct = Math.max(0, Math.min(100, (ts / duration) * 100));
-                          const hasDoodle = (n.lines?.length ?? 0) > 0;
-                          const hasText = (n.texts?.length ?? 0) > 0;
-                          const colorClass = hasText
-                            ? "bg-red-500"
-                            : hasDoodle
-                              ? "bg-amber-500"
-                              : "bg-sky-500";
-                          return (
-                            <button
-                              key={n.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                jumpToTimestamp(ts, n.id);
-                              }}
-                              title={`${formatVideoTimestamp(ts)} — ${n.comment || (hasText ? "Client added text" : "Client drew here")}`}
-                              style={{ left: `${pct}%` }}
-                              className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full hover:scale-y-125 transition cursor-pointer ${colorClass}`}
-                            />
-                          );
+                        activeNotes.flatMap((n) => {
+                          const markers: Array<{
+                            key: string;
+                            ts: number;
+                            color: string;
+                            title: string;
+                          }> = [];
+
+                          const lineTs = n.lines?.find((l) => typeof l.timestamp === "number")?.timestamp;
+                          if (typeof lineTs === "number") {
+                            markers.push({
+                              key: `${n.id}-doodle`,
+                              ts: lineTs,
+                              color: "bg-amber-500",
+                              title: `${formatVideoTimestamp(lineTs)} — Doodle`,
+                            });
+                          }
+
+                          n.texts?.forEach((t, idx) => {
+                            if (typeof t.timestamp === "number") {
+                              markers.push({
+                                key: `${n.id}-text-${t.id ?? idx}`,
+                                ts: t.timestamp,
+                                color: "bg-red-500",
+                                title: `${formatVideoTimestamp(t.timestamp)} — Text: ${t.text}`,
+                              });
+                            }
+                          });
+
+                          const commentTs =
+                            n.timestamp_seconds ??
+                            n.annotation_data?.timestamp_seconds ??
+                            null;
+                          const rawComment = n.comment?.trim() ?? "";
+                          const isAutoSummary = /^\d+\s+annotation\(s\)$/i.test(rawComment);
+                          if (typeof commentTs === "number" && rawComment && !isAutoSummary) {
+                            markers.push({
+                              key: `${n.id}-comment`,
+                              ts: commentTs,
+                              color: "bg-sky-500",
+                              title: `${formatVideoTimestamp(commentTs)} — Comment: ${rawComment}`,
+                            });
+                          }
+
+                          return markers.map((m) => {
+                            const pct = Math.max(0, Math.min(100, (m.ts / duration) * 100));
+                            return (
+                              <button
+                                key={m.key}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  jumpToTimestamp(m.ts, n.id);
+                                }}
+                                title={m.title}
+                                style={{ left: `${pct}%` }}
+                                className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 h-3 w-[3px] rounded-full hover:scale-y-125 transition cursor-pointer ${m.color}`}
+                              />
+                            );
+                          });
                         })}
                       {duration > 0 &&
                         activeVideoAnnotations.map((ann) => {
@@ -793,6 +844,7 @@ export function ContentReviewModal({
                 ...activeVideoAnnotations.map((ann) => ({
                   id: ann.id,
                   kind: "video" as const,
+                  markKind: "doodle" as const,
                   timestamp: ann.timestamp,
                   author: ann.authorName ?? clientName,
                   createdAt: ann.createdAt,
@@ -803,17 +855,15 @@ export function ContentReviewModal({
                 })),
                 ...activeNotes
                   .filter((note) => {
-                    const ts = getNoteTimestamp(note);
-                    const hasSlide =
-                      carouselSlides.length > 1 &&
-                      typeof note.annotation_data?.slide_index === "number";
                     const hasMarksOnNote =
                       (note.lines?.length ?? 0) > 0 || (note.texts?.length ?? 0) > 0;
-                    // Only keep doodle or slide-specific notes on the left
-                    return hasSlide || hasMarksOnNote;
+                    // Only keep doodle or text mark notes on the left; comment-only notes belong in Comments on the right
+                    return hasMarksOnNote;
                   })
                   .map((note) => {
                   const ts = getNoteTimestamp(note);
+                  const hasDoodle = (note.lines?.length ?? 0) > 0;
+                  const markKind: "doodle" | "text" = hasDoodle ? "doodle" : "text";
                   const rawComment = note.comment?.trim() ?? "";
                   const friendlyComment =
                     /^\d+\s+annotation\(s\)$/i.test(rawComment)
@@ -822,6 +872,7 @@ export function ContentReviewModal({
                   return {
                     id: note.id,
                     kind: "note" as const,
+                    markKind,
                     timestamp: ts,
                     author: note.author_name ?? clientName,
                     createdAt: note.created_at,
@@ -855,11 +906,12 @@ export function ContentReviewModal({
                   ) : (
                     <div className="space-y-2">
                       {unifiedFeedback.map((item) => {
-                        const isSelected =
-                          item.kind === "video"
-                            ? selectedVideoNoteId === item.id
-                            : activeNoteId === item.id ||
-                              (!selectedVideoNoteId && syncedNote?.id === item.id);
+                        const isSelected = selectedVideoNoteId
+                          ? item.kind === "video" && selectedVideoNoteId === item.id
+                          : item.kind === "note" &&
+                            (activeNoteId
+                              ? activeNoteId === item.id
+                              : syncedNote?.id === item.id);
                         return (
                           <div
                             key={item.id}
@@ -895,7 +947,13 @@ export function ContentReviewModal({
                             <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                               <div className="flex items-center gap-2 min-w-0">
                                 {item.timestamp !== null && (
-                                  <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                                  <span
+                                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-semibold ${
+                                      item.markKind === "text"
+                                        ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                    }`}
+                                  >
                                     {formatVideoTimestamp(item.timestamp)}
                                   </span>
                                 )}
@@ -952,12 +1010,9 @@ export function ContentReviewModal({
           {(() => {
             const clientComments = activeNotes
               .filter((note) => {
-                const hasSlide =
-                  carouselSlides.length > 1 &&
-                  typeof note.annotation_data?.slide_index === "number";
-                const hasMarksOnNote =
-                  (note.lines?.length ?? 0) > 0 || (note.texts?.length ?? 0) > 0;
-                return !hasSlide && !hasMarksOnNote && (note.comment?.trim() || note.voice_note_url);
+                const rawComment = note.comment?.trim() ?? "";
+                const isAutoMarkSummary = /^\d+\s+annotation\(s\)$/i.test(rawComment);
+                return (Boolean(rawComment) && !isAutoMarkSummary) || Boolean(note.voice_note_url);
               })
               .map((note) => {
                 let fallbackTs = getNoteTimestamp(note);

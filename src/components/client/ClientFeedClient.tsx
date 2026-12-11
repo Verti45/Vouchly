@@ -863,6 +863,13 @@ export function ClientFeedClient() {
   }
 
   function toggleTool(tool: Exclude<AnnotationTool, null>) {
+    if (
+      activeTool === "draw" &&
+      videoSessionTimestamp !== null &&
+      videoDraftStrokes.length > 0
+    ) {
+      handleSaveVideoAnnotationSession();
+    }
     setActiveTool((prev) => {
       const next = prev === tool ? null : tool;
       if (
@@ -1522,7 +1529,7 @@ export function ClientFeedClient() {
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
-                        className="pointer-events-none h-full w-full object-cover"
+                        className="pointer-events-none h-full w-full object-contain"
                       />
                       {/* Reels-style center Speaker (above) + Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
                       {!captionExpanded && !activeTool && (
@@ -3022,6 +3029,7 @@ export function ClientFeedClient() {
             </div>
           </section>
         ) : (
+
           <ApprovedCalendar
             items={items}
             isLight={isLight}
@@ -3055,7 +3063,7 @@ export function ClientFeedClient() {
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <div className="flex items-center gap-3">
               {userProfile.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                
                 <img
                   src={userProfile.avatarUrl}
                   alt={userProfile.name}

@@ -191,8 +191,8 @@ export function PreviewAnnotationCanvas({
       : lines.filter(
           (l) =>
             l.timestamp === undefined ||
-            (currentVideoTime >= l.timestamp - 0.05 &&
-              currentVideoTime <= l.timestamp + 1.0)
+            (currentVideoTime >= l.timestamp - 0.08 &&
+              currentVideoTime <= l.timestamp + 3.0)
         );
   const visibleTexts =
     currentVideoTime === undefined
@@ -200,9 +200,16 @@ export function PreviewAnnotationCanvas({
       : texts.filter(
           (t) =>
             t.timestamp === undefined ||
-            (currentVideoTime >= t.timestamp - 0.05 &&
-              currentVideoTime <= t.timestamp + 1.0)
+            (currentVideoTime >= t.timestamp - 0.08 &&
+              currentVideoTime <= t.timestamp + 3.0)
         );
+
+  const uniformScale =
+    sourceWidth && sourceWidth > 0 && sourceHeight && sourceHeight > 0
+      ? Math.min(size.width / sourceWidth, size.height / sourceHeight)
+      : sourceWidth && sourceWidth > 0
+      ? size.width / sourceWidth
+      : 1;
 
   return (
     <div
@@ -231,8 +238,8 @@ export function PreviewAnnotationCanvas({
         }
       >
         <Layer
-          scaleX={sourceWidth && sourceWidth > 0 ? size.width / sourceWidth : 1}
-          scaleY={sourceHeight && sourceHeight > 0 ? size.height / sourceHeight : 1}
+          scaleX={uniformScale}
+          scaleY={uniformScale}
         >
           {visibleLines.map((line, idx) => (
             <Line
