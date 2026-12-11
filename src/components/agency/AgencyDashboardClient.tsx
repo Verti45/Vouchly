@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { Header } from "@/components/ui/Header";
+import { Sidebar } from "@/components/ui/Sidebar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkle,
@@ -890,7 +891,14 @@ export function AgencyDashboardClient() {
         </div>
       </main>
 
-      <div className="hidden md:flex min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex-col transition-colors">
+      <div className="hidden md:flex min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 transition-colors">
+      <Sidebar
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSignOut={() => setConfirmSignOut(true)}
+        onOkapiClick={() => setActiveTab("overview")}
+      />
+      <div className="flex-1 flex flex-col min-w-0">
       {/* ── Sticky Responsive Top Navbar ── */}
       <Header
         brandName="Okapi"
@@ -1336,6 +1344,7 @@ export function AgencyDashboardClient() {
           </motion.section>
         )}
       </main>
+      </div>
 
       <UploadContentModal
         open={uploadOpen}
