@@ -454,7 +454,7 @@ export function AgencyDashboardClient() {
       await supabase.auth.signOut();
     } catch {}
     if (typeof window !== "undefined") {
-      window.location.replace("/login");
+      window.location.replace("/login/agency");
     }
   }
 

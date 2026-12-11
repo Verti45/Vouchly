@@ -825,7 +825,7 @@ export function ClientFeedClient() {
   async function handleSignOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/login");
+    router.push("/login/client");
   }
 
   function simulateAgencyResubmit(itemId: string) {

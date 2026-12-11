@@ -9,7 +9,7 @@ export default async function ClientFeedPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?next=/client");
+    redirect("/login/client");
   }
 
   return <ClientFeedClient />;

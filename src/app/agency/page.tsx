@@ -9,7 +9,7 @@ export default async function AgencyDashboardPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?next=/agency");
+    redirect("/login/agency");
   }
 
   const [agencyRes, clientRes] = await Promise.all([

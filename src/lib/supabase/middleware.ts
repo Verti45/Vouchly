@@ -7,7 +7,7 @@ export async function updateSession(request: NextRequest) {
 
   // Skip extra Supabase Auth round-trip on login and OAuth callback routes
   if (
-    pathname === "/login" ||
+    pathname.startsWith("/login") ||
     pathname.startsWith("/auth/callback") ||
     pathname.startsWith("/api/auth/callback")
   ) {
