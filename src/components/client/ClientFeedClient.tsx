@@ -2550,20 +2550,19 @@ export function ClientFeedClient() {
                       className="flex h-[68vh] w-full flex-col rounded-t-3xl bg-white text-left shadow-2xl"
                     >
                       {/* Centered IG-style Header */}
-                      <div className="relative shrink-0 border-b border-neutral-100 px-4 pt-2.5 pb-3 text-center">
-                        <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-neutral-300" />
+                      <div className="relative shrink-0 border-b border-neutral-100 px-5 py-3.5 text-center">
                         <h3 className="text-[14px] font-bold text-neutral-950">
                           Comments
                         </h3>
                         {commentTimestamp !== null && (
-                          <span className="absolute right-4 bottom-2.5 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
+                          <span className="absolute top-1/2 right-5 -translate-y-1/2 rounded-md bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-700">
                             {formatTimestamp(commentTimestamp)}
                           </span>
                         )}
                       </div>
 
                       {/* Scrollable Comments List */}
-                      <div className="flex-1 overflow-y-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      <div className="flex-1 overflow-y-auto px-5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {previousComments.length === 0 && draftComments.length === 0 ? (
                           <div className="flex h-full flex-col items-center justify-center text-center">
                             <p className="text-sm font-semibold text-neutral-900">
@@ -2672,7 +2671,7 @@ export function ClientFeedClient() {
                       </div>
 
                       {/* Pinned Bottom Pill Input */}
-                      <div className="shrink-0 border-t border-neutral-100 bg-white px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                      <div className="shrink-0 border-t border-neutral-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-center gap-2.5">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
