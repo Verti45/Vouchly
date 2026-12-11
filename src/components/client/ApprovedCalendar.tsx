@@ -495,6 +495,7 @@ export function ApprovedCalendar({
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
   const isProgrammaticStripScroll = useRef(false);
+  const hasPositionedStrip = useRef(false);
   const [stripAnchorMonth, setStripAnchorMonth] = useState<Date>(() =>
     new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 1)
   );
@@ -527,18 +528,32 @@ export function ApprovedCalendar({
     });
   }, [stripAnchorMonth, todayKey, byDate]);
 
-  // Keep the active day centered only when activeDateKey or viewMode changes (never fights manual scroll)
+  // Keep the active day centered: instant on mount/tab-switch (no flying across 90 days), smooth on day tap
   useEffect(() => {
+    if (viewMode !== "cards") {
+      hasPositionedStrip.current = false;
+      return;
+    }
     const strip = dayStripRef.current;
     const btn = dayBtnRefs.current.get(activeDateKey);
     if (!strip || !btn) return;
     isProgrammaticStripScroll.current = true;
-    const targetLeft =
-      btn.offsetLeft - strip.clientWidth / 2 + btn.offsetWidth / 2;
-    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+    const targetLeft = Math.max(
+      0,
+      btn.offsetLeft - strip.clientWidth / 2 + btn.offsetWidth / 2
+    );
+    if (!hasPositionedStrip.current) {
+      strip.scrollLeft = targetLeft;
+      hasPositionedStrip.current = true;
+      const timer = setTimeout(() => {
+        isProgrammaticStripScroll.current = false;
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+    strip.scrollTo({ left: targetLeft, behavior: "smooth" });
     const timer = setTimeout(() => {
       isProgrammaticStripScroll.current = false;
-    }, 500);
+    }, 550);
     return () => clearTimeout(timer);
   }, [activeDateKey, viewMode]);
 
