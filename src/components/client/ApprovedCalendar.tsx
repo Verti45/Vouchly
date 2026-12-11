@@ -458,6 +458,12 @@ export function ApprovedCalendar({
   const verticalScrollRef = useRef<HTMLDivElement>(null);
   const monthScrollRef = useRef<HTMLDivElement>(null);
   const dayStripRef = useRef<HTMLDivElement>(null);
+  const dayStripDragRef = useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    moved: false,
+  });
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const monthCardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const dayBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -488,14 +494,13 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Horizontally scrollable strip of all days in viewMonth + 4 days before & after for seamless month switching
+  // Horizontally scrollable strip of all days in viewMonth, starting at day 1
   const weekDays = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const totalDays = new Date(year, month + 1, 0).getDate();
-    const PAD_DAYS = 4;
-    return Array.from({ length: totalDays + PAD_DAYS * 2 }, (_, idx) => {
-      const dt = new Date(year, month, idx + 1 - PAD_DAYS);
+    return Array.from({ length: totalDays }, (_, idx) => {
+      const dt = new Date(year, month, idx + 1);
       const key = toDateKey(dt);
       const pendingOnDay = (byDate.get(key) ?? []).filter(
         (p) => p.status === "pending" || p.status === "resubmitted"
@@ -510,13 +515,17 @@ export function ApprovedCalendar({
     });
   }, [viewMonth, todayKey, byDate]);
 
-  // Keep the active day centered in the horizontal strip (align 1st of month to start so 1-7 fit)
+  // Keep the active day visible in the horizontal strip (pin 1st of month to left so 1-7 show)
   useEffect(() => {
+    if (activeDateKey.endsWith("-01")) {
+      dayStripRef.current?.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
     const btn = dayBtnRefs.current.get(activeDateKey);
     if (btn) {
       btn.scrollIntoView({
         behavior: "smooth",
-        inline: activeDateKey.endsWith("-01") ? "start" : "center",
+        inline: "center",
         block: "nearest",
       });
     }
@@ -703,7 +712,7 @@ export function ApprovedCalendar({
 
   return (
     <section
-      className={`mx-auto flex min-h-0 w-full max-w-[412px] flex-1 flex-col overflow-hidden rounded-t-[32px] pt-[20px] ${
+      className={`mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden rounded-t-[32px] pt-[20px] ${
         isLight ? "bg-white" : "bg-[#121316]"
       }`}
     >
@@ -864,10 +873,41 @@ export function ApprovedCalendar({
       {viewMode === "cards" && (
         <>
           {/* 4. Horizontally Scrollable Day Strip */}
-          <div className="shrink-0">
+          <div className="shrink-0 pb-1">
             <div
               ref={dayStripRef}
-              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              onWheel={(e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  e.preventDefault();
+                  e.currentTarget.scrollLeft += e.deltaY;
+                }
+              }}
+              onMouseDown={(e) => {
+                dayStripDragRef.current = {
+                  isDown: true,
+                  startX: e.pageX - e.currentTarget.offsetLeft,
+                  scrollLeft: e.currentTarget.scrollLeft,
+                  moved: false,
+                };
+              }}
+              onMouseMove={(e) => {
+                if (!dayStripDragRef.current.isDown) return;
+                const x = e.pageX - e.currentTarget.offsetLeft;
+                const walk = x - dayStripDragRef.current.startX;
+                if (Math.abs(walk) > 4) {
+                  dayStripDragRef.current.moved = true;
+                  e.preventDefault();
+                  e.currentTarget.scrollLeft =
+                    dayStripDragRef.current.scrollLeft - walk;
+                }
+              }}
+              onMouseUp={() => {
+                dayStripDragRef.current.isDown = false;
+              }}
+              onMouseLeave={() => {
+                dayStripDragRef.current.isDown = false;
+              }}
+              className="flex items-center gap-1.5 overflow-x-auto px-[22px] text-center touch-pan-x snap-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {weekDays.map((d) => {
                 const isActive = d.dateKey === activeDateKey;
@@ -880,7 +920,13 @@ export function ApprovedCalendar({
                       else dayBtnRefs.current.delete(d.dateKey);
                     }}
                     type="button"
-                    onClick={() => scrollToDayCard(d.dateKey)}
+                    onClick={() => {
+                      if (dayStripDragRef.current.moved) {
+                        dayStripDragRef.current.moved = false;
+                        return;
+                      }
+                      scrollToDayCard(d.dateKey);
+                    }}
                     className="relative flex w-[48px] shrink-0 snap-center flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
                   >
                     {isActive && (
@@ -945,7 +991,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div
@@ -1005,7 +1051,7 @@ export function ApprovedCalendar({
 
       {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
       {viewMode === "grid" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(() => {
             const approvedList = items.filter((p) => p.status === "approved");
             if (approvedList.length === 0) {
@@ -1215,7 +1261,7 @@ export function ApprovedCalendar({
           <div
             ref={monthScrollRef}
             onScroll={handleMonthScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts

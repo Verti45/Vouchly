@@ -33,15 +33,15 @@ function LoginPortalChooser() {
 
   if (isNativeApp || nextParam === "/client" || nextParam === "/agency") {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400 text-xs">
+      <main className="flex min-h-[100dvh] items-center justify-center bg-zinc-950 px-5 text-zinc-400 text-xs">
         Redirecting to sign-in...
       </main>
     );
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-zinc-950 px-4 py-12">
-      <div className="w-full max-w-md space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-7 sm:p-8 shadow-2xl">
+    <main className="flex min-h-[100dvh] flex-col items-center justify-center bg-zinc-950 px-5 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))] pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1rem))]">
+      <div className="w-full max-w-md space-y-6 rounded-2xl border border-zinc-800 bg-zinc-900/75 p-6 sm:p-8 shadow-2xl">
         <div className="space-y-2.5 text-center">
           <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs font-medium text-amber-400">
             <Sparkles className="h-3.5 w-3.5" />
@@ -105,7 +105,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400 text-xs">
+        <main className="flex min-h-[100dvh] items-center justify-center bg-zinc-950 px-5 text-zinc-400 text-xs">
           Loading sign-in...
         </main>
       }

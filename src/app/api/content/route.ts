@@ -18,10 +18,11 @@ export async function GET(request: NextRequest) {
   const guard = await guardApiRequest(request);
   if (!guard.ok) return guard.response;
 
-  const { supabase } = guard;
+  const { supabase, user } = guard;
   const { searchParams } = new URL(request.url);
   const clientId = searchParams.get("client_id");
   const status = searchParams.get("status");
+  const scope = searchParams.get("scope");
 
   let query = supabase
     .from("content")
@@ -29,6 +30,26 @@ export async function GET(request: NextRequest) {
       "*, current_version:content_versions!content_current_version_fkey(*)"
     )
     .order("created_at", { ascending: false });
+
+  if (scope === "client") {
+    const { data: memberships, error: membershipError } = await supabase
+      .from("client_members")
+      .select("client_id")
+      .eq("user_id", user.id);
+
+    if (membershipError) {
+      return NextResponse.json(
+        { error: membershipError.message },
+        { status: 500 }
+      );
+    }
+
+    const clientIds = (memberships ?? []).map((m) => m.client_id);
+    if (clientIds.length === 0) {
+      return NextResponse.json({ content: [] });
+    }
+    query = query.in("client_id", clientIds);
+  }
 
   if (clientId) {
     if (!uuidSchema.safeParse(clientId).success) {

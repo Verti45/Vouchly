@@ -61,7 +61,7 @@ export function ApprovedGridView({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="grid grid-cols-3 gap-0.5">
         {approvedItems.map((item) => (
           <button

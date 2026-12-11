@@ -620,7 +620,7 @@ export function ClientFeedClient() {
 
     async function hydrateFeed() {
       try {
-        const res = await fetch("/api/content", { cache: "no-store" });
+        const res = await fetch("/api/content?scope=client", { cache: "no-store" });
         if (res.ok) {
           const json = (await res.json()) as {
             content?: Array<
@@ -1243,8 +1243,8 @@ export function ClientFeedClient() {
         activeTab === "feed"
           ? "px-0 pt-0 pb-0"
           : activeTab === "approved"
-            ? "px-0 pt-3 pb-4"
-            : "px-4 pt-3 pb-4"
+            ? "px-0 pt-[max(0.75rem,env(safe-area-inset-top))] pb-0"
+            : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -1254,7 +1254,7 @@ export function ClientFeedClient() {
         <header
           className={`flex shrink-0 items-center justify-between ${
             activeTab === "feed"
-              ? "pointer-events-none absolute top-5 right-0 left-0 z-30 px-4"
+              ? "pointer-events-none absolute top-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] right-0 left-0 z-30 px-4"
               : "pb-3"
           }`}
         >
@@ -1484,7 +1484,7 @@ export function ClientFeedClient() {
                       onPointerDown={(e) => {
                         if (!activeTool) e.stopPropagation();
                       }}
-                      className={`flex h-full w-full flex-col pt-20 ${
+                      className={`flex h-full w-full flex-col pt-[calc(5rem+env(safe-area-inset-top))] ${
                         isLight ? "bg-neutral-50" : "bg-black"
                       }`}
                     >
@@ -1920,7 +1920,7 @@ export function ClientFeedClient() {
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`absolute top-24 right-3 z-20 flex flex-col items-center gap-2 transition-opacity duration-200 ${
+                    className={`absolute top-[calc(5.75rem+env(safe-area-inset-top))] right-3 z-20 flex flex-col items-center gap-2 transition-opacity duration-200 ${
                       activeTool || voice.isListening
                         ? "opacity-100"
                         : "opacity-70 hover:opacity-100"
@@ -2050,7 +2050,7 @@ export function ClientFeedClient() {
                               }
                             : undefined
                         }
-                        className="absolute top-20 left-4 z-20 flex max-h-[84px] flex-col-reverse gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="absolute top-[calc(5rem+env(safe-area-inset-top))] left-4 z-20 flex max-h-[84px] flex-col-reverse gap-1 overflow-y-auto select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         {savedVoiceMemos.map((memo, idx) => {
                           const isPlayingThis = playingSavedMemoId === memo.id;
@@ -2289,7 +2289,7 @@ export function ClientFeedClient() {
                     >
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute top-36 left-4 w-44 overflow-hidden rounded-2xl bg-white py-1 shadow-2xl ring-1 ring-black/10"
+                        className="absolute top-[calc(9rem+env(safe-area-inset-top))] left-4 w-44 overflow-hidden rounded-2xl bg-white py-1 shadow-2xl ring-1 ring-black/10"
                       >
                         <button
                           type="button"
@@ -2315,8 +2315,8 @@ export function ClientFeedClient() {
                     onClick={(e) => e.stopPropagation()}
                     className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-4 ${
                       feedViewMode === "standard"
-                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-4"
-                        : "pb-4"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
+                        : "pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
                     }`}
                   >
                       {/* Horizontal color palette above Record + Send when Draw or Text is active */}
@@ -2502,7 +2502,7 @@ export function ClientFeedClient() {
                       <div
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => e.stopPropagation()}
-                        className="absolute right-0 bottom-0 left-0 z-30 flex h-4 items-end"
+                        className="absolute right-0 bottom-[env(safe-area-inset-bottom)] left-0 z-30 flex h-4 items-end"
                       >
                         <div className="h-[3px] w-full overflow-hidden bg-white/25">
                           <div
@@ -2817,7 +2817,7 @@ export function ClientFeedClient() {
                     exit={{ opacity: 0, y: 36 }}
                     transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-5 text-left ${
+                    className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] text-left ${
                       isLight
                         ? "border-black/[0.08] bg-white text-neutral-900"
                         : "border-white/[0.1] bg-[#161618] text-neutral-100"
@@ -2899,7 +2899,7 @@ export function ClientFeedClient() {
                 }}
               />
             ) : platformFilter !== "all" && allPendingItems.length > 0 ? (
-              <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
+              <div className="mx-4 my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                 <p className="mt-3 text-base font-semibold text-zinc-200">
                   No pending{" "}
@@ -2924,7 +2924,7 @@ export function ClientFeedClient() {
                 </button>
               </div>
             ) : (
-              <div className="my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
+              <div className="mx-4 my-auto flex flex-col items-center justify-center rounded-3xl border border-zinc-800 bg-zinc-900/60 p-8 text-center">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                 <p className="mt-3 text-base font-semibold text-zinc-200">
                   You&apos;re all caught up!
@@ -3058,7 +3058,7 @@ export function ClientFeedClient() {
         ))}
 
       {activeTab === "profile" && (
-        <section className="my-4 flex-1 space-y-4 overflow-y-auto pr-0.5">
+        <section className="mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Account & Role Card */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <div className="flex items-center gap-3">
@@ -3267,7 +3267,7 @@ export function ClientFeedClient() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className={`flex h-full w-64 flex-col justify-between p-5 ring-1 shadow-2xl ${
+            className={`flex h-full w-64 flex-col justify-between px-5 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] ring-1 shadow-2xl ${
               isLight
                 ? "bg-white text-neutral-900 ring-black/[0.08]"
                 : "bg-[#111111] text-white ring-white/[0.08]"
@@ -3365,7 +3365,7 @@ export function ClientFeedClient() {
 
       {/* Forgiving 5-second Undo toast after swiping */}
       {undoToast && (
-        <div className="fixed right-4 bottom-6 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+        <div className="fixed right-4 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
           <span className="truncate text-zinc-200">{undoToast.message}</span>
           <button
             type="button"

@@ -191,7 +191,7 @@ export function ImageAnnotatorModal({
           type="button"
           onClick={onClose}
           aria-label="Back"
-          className="absolute top-4 left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.07] text-neutral-900 backdrop-blur-md transition hover:bg-black/[0.12] cursor-pointer"
+          className="absolute top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] left-4 z-30 flex h-10 w-10 items-center justify-center rounded-full bg-black/[0.07] text-neutral-900 backdrop-blur-md transition hover:bg-black/[0.12] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -201,7 +201,7 @@ export function ImageAnnotatorModal({
           <button
             type="button"
             onClick={() => setActiveTool(null)}
-            className="absolute top-4 right-4 z-30 rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
+            className="absolute top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] right-4 z-30 rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 cursor-pointer"
           >
             Done
           </button>
@@ -265,7 +265,7 @@ export function ImageAnnotatorModal({
 
         {/* Messenger-style floating icon buttons on the right (icon backgrounds only) */}
         <div
-          className={`absolute top-16 right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
+          className={`absolute top-[calc(4rem+env(safe-area-inset-top))] right-4 z-30 flex flex-col items-center gap-2.5 transition-opacity duration-200 ${
             activeTool ? "opacity-100" : "opacity-40 hover:opacity-80"
           }`}
         >
@@ -334,7 +334,7 @@ export function ImageAnnotatorModal({
         </div>
 
         {/* Bottom-center floating Mic + Send buttons */}
-        <div className="absolute bottom-10 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+        <div className="absolute bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
           {(voice.isListening || voice.isPaused || voice.audioUrl) && (
             <div className="w-[260px] rounded-2xl bg-black/80 px-3.5 py-2 text-center text-xs text-white ring-1 ring-white/15 backdrop-blur-md">
               <p className="flex items-center justify-center gap-2 font-medium tabular-nums">
@@ -365,7 +365,7 @@ export function ImageAnnotatorModal({
           )}
           {/* Floating video timeline & transport controls */}
           {mediaUrl && mediaType === "video" && (
-            <div className="mb-1 w-[310px] rounded-2xl bg-black/75 px-3.5 py-2.5 text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
+            <div className="mb-1 w-[min(310px,calc(100vw-2rem))] rounded-2xl bg-black/75 px-3.5 py-2.5 text-white shadow-xl ring-1 ring-white/15 backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <span className="w-8 text-right font-mono text-[10px] text-zinc-300">
                   {formatTime(currentTime)}
@@ -493,7 +493,7 @@ export function ImageAnnotatorModal({
 
       {/* Caption bar at bottom (matches Feed view) */}
       {(brandName || caption) && (
-        <div className="mx-auto w-full max-w-md shrink-0 border-t border-black/[0.06] bg-white px-4 py-3 text-left">
+        <div className="mx-auto w-full max-w-md shrink-0 border-t border-black/[0.06] bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-left">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-[11px] font-bold text-white">
               {(brandName ?? "GL").slice(0, 2).toUpperCase()}
@@ -520,7 +520,7 @@ export function ImageAnnotatorModal({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="mx-auto w-full max-w-md rounded-t-3xl bg-white p-5 pb-6 text-left shadow-2xl"
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-white p-5 pb-[max(1.5rem,calc(env(safe-area-inset-bottom)+0.75rem))] text-left shadow-2xl"
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-neutral-300" />
             <h3 className="text-sm font-bold text-neutral-950">
