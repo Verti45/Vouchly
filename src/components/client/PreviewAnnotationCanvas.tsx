@@ -192,7 +192,7 @@ export function PreviewAnnotationCanvas({
           (l) =>
             l.timestamp === undefined ||
             (currentVideoTime >= l.timestamp - 0.08 &&
-              currentVideoTime <= l.timestamp + 3.0)
+              currentVideoTime <= l.timestamp + 1.0)
         );
   const visibleTexts =
     currentVideoTime === undefined
@@ -201,7 +201,7 @@ export function PreviewAnnotationCanvas({
           (t) =>
             t.timestamp === undefined ||
             (currentVideoTime >= t.timestamp - 0.08 &&
-              currentVideoTime <= t.timestamp + 3.0)
+              currentVideoTime <= t.timestamp + 1.0)
         );
 
   const uniformScale =
