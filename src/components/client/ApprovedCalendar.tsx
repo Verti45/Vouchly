@@ -716,7 +716,7 @@ export function ApprovedCalendar({
 
   return (
     <section
-      className={`mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden rounded-t-[32px] pt-[20px] ${
+      className={`mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden pt-[20px] ${
         isLight ? "bg-white" : "bg-[#121316]"
       }`}
     >
