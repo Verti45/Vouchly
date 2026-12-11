@@ -85,6 +85,8 @@ type DashboardTab =
   | "changes_requested"
   | "clients";
 
+import type { TimestampedVideoAnnotation } from "@/types/videoAnnotation";
+
 interface FeedbackNote {
   id: string;
   comment: string;
@@ -93,6 +95,15 @@ interface FeedbackNote {
   texts?: AnnotationText[];
   stage_width?: number;
   stage_height?: number;
+  voice_note_url?: string | null;
+  voice_note_duration_sec?: number | null;
+  timestamp_seconds?: number | null;
+  annotation_data?: {
+    timestamp_seconds?: number | null;
+    slide_index?: number;
+    shapes?: Array<{ timestamp?: number | null }>;
+    video_annotations?: TimestampedVideoAnnotation[];
+  } | null;
   author_name?: string;
   created_at: string;
 }
@@ -671,6 +682,9 @@ export function AgencyDashboardClient() {
         annotation_data?: {
           stageWidth?: number;
           stageHeight?: number;
+          slide_index?: number;
+          timestamp_seconds?: number | null;
+          video_annotations?: TimestampedVideoAnnotation[];
           shapes?: Array<{
             id?: string;
             type?: string;
@@ -717,7 +731,12 @@ export function AgencyDashboardClient() {
           texts,
           stage_width: row.annotation_data?.stageWidth,
           stage_height: row.annotation_data?.stageHeight,
-          annotation_count: lines.length + texts.length,
+          timestamp_seconds: row.annotation_data?.timestamp_seconds ?? null,
+          annotation_data: row.annotation_data ?? null,
+          annotation_count:
+            lines.length +
+            texts.length +
+            (row.annotation_data?.video_annotations?.length ?? 0),
         };
       });
       setFeedbackByContentId((prev) => ({

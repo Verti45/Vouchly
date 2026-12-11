@@ -863,6 +863,13 @@ export function ClientFeedClient() {
   }
 
   function toggleTool(tool: Exclude<AnnotationTool, null>) {
+    if (
+      activeTool === "draw" &&
+      videoSessionTimestamp !== null &&
+      videoDraftStrokes.length > 0
+    ) {
+      handleSaveVideoAnnotationSession();
+    }
     setActiveTool((prev) => {
       const next = prev === tool ? null : tool;
       if (
@@ -1522,7 +1529,7 @@ export function ClientFeedClient() {
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
-                        className="pointer-events-none h-full w-full object-cover"
+                        className="pointer-events-none h-full w-full object-contain"
                       />
                       {/* Reels-style center Speaker (above) + Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
                       {!captionExpanded && !activeTool && (

@@ -18,8 +18,12 @@ function clamp01(val: number): number {
 
 function toSvgPath(points: NormalizedPoint[]): string {
   if (points.length === 0) return "";
+  if (points.length === 1) {
+    const p = points[0];
+    return `M ${p.x.toFixed(4)} ${p.y.toFixed(4)} L ${(p.x + 0.0001).toFixed(4)} ${(p.y + 0.0001).toFixed(4)}`;
+  }
   return points
-    .map((p, idx) => `${idx === 0 ? "M" : "L"} ${(p.x * 1000).toFixed(2)} ${(p.y * 1000).toFixed(2)}`)
+    .map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(4)} ${p.y.toFixed(4)}`)
     .join(" ");
 }
 
@@ -95,7 +99,7 @@ export function VideoDoodleOverlay({
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 1000 1000"
+      viewBox="0 0 1 1"
       preserveAspectRatio="none"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -111,9 +115,10 @@ export function VideoDoodleOverlay({
           d={toSvgPath(stroke.points)}
           fill="none"
           stroke={stroke.color}
-          strokeWidth={(stroke.width ?? 3) * 2.2}
+          strokeWidth={stroke.strokeWidth ?? stroke.width ?? 3.5}
           strokeLinecap="round"
           strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
         />
       ))}
       {livePoints && livePoints.length > 0 && (
@@ -121,9 +126,10 @@ export function VideoDoodleOverlay({
           d={toSvgPath(livePoints)}
           fill="none"
           stroke={activeColor}
-          strokeWidth={activeWidth * 2.2}
+          strokeWidth={activeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
         />
       )}
     </svg>
