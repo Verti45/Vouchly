@@ -554,10 +554,7 @@ export function ApprovedCalendar({
     }
   }, [firstPendingDateKey, viewMode]);
 
-  const pendingCount = useMemo(
-    () => monthPosts.filter((p) => p.post.status !== "approved").length,
-    [monthPosts]
-  );
+  const pendingCount = pendingMonthPosts.length;
   const approvedCount = useMemo(
     () => monthPosts.filter((p) => p.post.status === "approved").length,
     [monthPosts]
