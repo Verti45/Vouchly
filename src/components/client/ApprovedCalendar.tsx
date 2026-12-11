@@ -494,10 +494,12 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Continuous ±180-day scrollable strip across months (never hits a hard 4-day stop)
+  const isProgrammaticStripScroll = useRef(false);
+
+  // Continuous ±60-day scrollable strip centered around viewMonth (unlimited months)
   const weekDays = useMemo(() => {
-    const anchor = parseDateKey(todayKey);
-    const RANGE_DAYS = 180;
+    const anchor = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 15);
+    const RANGE_DAYS = 60;
     return Array.from({ length: RANGE_DAYS * 2 + 1 }, (_, idx) => {
       const dt = new Date(
         anchor.getFullYear(),
@@ -516,22 +518,21 @@ export function ApprovedCalendar({
         count: pendingOnDay,
       };
     });
-  }, [todayKey, byDate]);
+  }, [viewMonth, todayKey, byDate]);
 
-  // Keep the active day visible in the horizontal strip (pin 1st of month to left so 1-7 show)
+  // Keep the active day centered in the horizontal strip without triggering onScroll month bounce
   useEffect(() => {
-    if (activeDateKey.endsWith("-01")) {
-      dayStripRef.current?.scrollTo({ left: 0, behavior: "smooth" });
-      return;
-    }
+    const strip = dayStripRef.current;
     const btn = dayBtnRefs.current.get(activeDateKey);
-    if (btn) {
-      btn.scrollIntoView({
-        behavior: "smooth",
-        inline: "center",
-        block: "nearest",
-      });
-    }
+    if (!strip || !btn) return;
+    isProgrammaticStripScroll.current = true;
+    const targetLeft =
+      btn.offsetLeft - strip.clientWidth / 2 + btn.offsetWidth / 2;
+    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+    const timer = setTimeout(() => {
+      isProgrammaticStripScroll.current = false;
+    }, 500);
+    return () => clearTimeout(timer);
   }, [activeDateKey, viewMonth, viewMode]);
 
   // All posts in the currently viewed month (for summary counts)
@@ -880,6 +881,7 @@ export function ApprovedCalendar({
             <div
               ref={dayStripRef}
               onScroll={(e) => {
+                if (isProgrammaticStripScroll.current) return;
                 const strip = e.currentTarget;
                 const centerX = strip.scrollLeft + strip.clientWidth / 2;
                 let closestKey: string | null = null;
