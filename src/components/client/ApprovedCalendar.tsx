@@ -494,14 +494,16 @@ export function ApprovedCalendar({
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
 
-  // Horizontally scrollable strip of all days in viewMonth + 4 adjacent days before & after
+  // Continuous ±180-day scrollable strip across months (never hits a hard 4-day stop)
   const weekDays = useMemo(() => {
-    const year = viewMonth.getFullYear();
-    const month = viewMonth.getMonth();
-    const totalDays = new Date(year, month + 1, 0).getDate();
-    const PAD_DAYS = 4;
-    return Array.from({ length: totalDays + PAD_DAYS * 2 }, (_, idx) => {
-      const dt = new Date(year, month, idx + 1 - PAD_DAYS);
+    const anchor = parseDateKey(todayKey);
+    const RANGE_DAYS = 180;
+    return Array.from({ length: RANGE_DAYS * 2 + 1 }, (_, idx) => {
+      const dt = new Date(
+        anchor.getFullYear(),
+        anchor.getMonth(),
+        anchor.getDate() + (idx - RANGE_DAYS)
+      );
       const key = toDateKey(dt);
       const pendingOnDay = (byDate.get(key) ?? []).filter(
         (p) => p.status === "pending" || p.status === "resubmitted"
@@ -514,7 +516,7 @@ export function ApprovedCalendar({
         count: pendingOnDay,
       };
     });
-  }, [viewMonth, todayKey, byDate]);
+  }, [todayKey, byDate]);
 
   // Keep the active day visible in the horizontal strip (pin 1st of month to left so 1-7 show)
   useEffect(() => {
@@ -877,6 +879,29 @@ export function ApprovedCalendar({
           <div className="shrink-0 pb-1">
             <div
               ref={dayStripRef}
+              onScroll={(e) => {
+                const strip = e.currentTarget;
+                const centerX = strip.scrollLeft + strip.clientWidth / 2;
+                let closestKey: string | null = null;
+                let minDist = Infinity;
+                for (const [key, btn] of dayBtnRefs.current.entries()) {
+                  const btnCenter = btn.offsetLeft + btn.offsetWidth / 2;
+                  const dist = Math.abs(btnCenter - centerX);
+                  if (dist < minDist) {
+                    minDist = dist;
+                    closestKey = key;
+                  }
+                }
+                if (closestKey) {
+                  const dt = parseDateKey(closestKey);
+                  if (
+                    dt.getFullYear() !== viewMonth.getFullYear() ||
+                    dt.getMonth() !== viewMonth.getMonth()
+                  ) {
+                    setViewMonth(new Date(dt.getFullYear(), dt.getMonth(), 1));
+                  }
+                }
+              }}
               onWheel={(e) => {
                 if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
                   e.preventDefault();
