@@ -1530,7 +1530,7 @@ export function ClientFeedClient() {
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
-                        className="pointer-events-none h-full w-full object-contain"
+                        className="pointer-events-none h-full w-full object-cover"
                       />
                       {/* Reels-style center Speaker (above) + Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
                       {!captionExpanded && !activeTool && (
