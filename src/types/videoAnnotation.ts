@@ -33,7 +33,7 @@ export function formatVideoTimestamp(seconds: number): string {
 
 export const formatTimestamp = formatVideoTimestamp;
 
-export const VIDEO_ANNOTATION_WINDOW_SECONDS = 3.0;
+export const VIDEO_ANNOTATION_WINDOW_SECONDS = 1.0;
 export const VIDEO_ANNOTATION_SEEK_TOLERANCE = 0.08;
 
 export function isAnnotationVisibleAtTime(
