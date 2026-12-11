@@ -484,6 +484,14 @@ export function ApprovedCalendar({
   }, [items, todayKey]);
 
   const initialDateKey = useMemo(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = window.sessionStorage.getItem("vouchly_calendar_active_date_v1");
+        if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) {
+          return saved;
+        }
+      } catch {}
+    }
     const upcoming = sortedDates.find((d) => d >= todayKey);
     return upcoming ?? sortedDates[0] ?? todayKey;
   }, [sortedDates, todayKey]);
@@ -493,6 +501,13 @@ export function ApprovedCalendar({
     return new Date(dt.getFullYear(), dt.getMonth(), 1);
   });
   const [activeDateKey, setActiveDateKey] = useState<string>(initialDateKey);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem("vouchly_calendar_active_date_v1", activeDateKey);
+    } catch {}
+  }, [activeDateKey]);
 
   const isProgrammaticStripScroll = useRef(false);
   const hasPositionedStrip = useRef(false);
