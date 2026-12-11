@@ -5,6 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "motion/react";
+import { Header } from "@/components/ui/Header";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sparkle,
@@ -37,7 +38,6 @@ import {
   ArrowLeftRight,
   Link2,
   Share2,
-  Eye,
 } from "lucide-react";
 import type {
   ClientWorkspace,
@@ -892,206 +892,50 @@ export function AgencyDashboardClient() {
 
       <div className="hidden md:flex min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 flex-col transition-colors">
       {/* ── Sticky Responsive Top Navbar ── */}
-      <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800/90 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex h-14 items-center justify-between gap-3">
-            {/* Left: Brand (click to return to Overview) + Client Filter */}
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setActiveTab("overview")}
-                title="Back to Overview"
-                className="flex items-center gap-2 shrink-0 rounded-xl pr-1.5 py-0.5 hover:opacity-80 transition cursor-pointer"
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800">
-                  <Sparkle weight="duotone" className="h-4 w-4" />
-                </div>
-                <span className="text-sm font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-                  Okapi
-                </span>
-              </button>
-
-              <div className="hidden sm:flex items-center gap-1.5 min-w-0">
-                <span className="text-zinc-300 dark:text-zinc-700">/</span>
-                <div
-                  title={`Active client calendar: ${activeClient.name}`}
-                  className="inline-flex items-center gap-1.5 max-w-[200px] rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-900 dark:text-zinc-100"
-                >
-                  <Calendar className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
-                  <span className="truncate">{activeClient.name}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Theme Toggle + Share Link + Upload CTA + Profile Switcher */}
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={
-                  theme === "dark"
-                    ? "Switch to light mode"
-                    : "Switch to dark mode"
-                }
-                title={
-                  theme === "dark"
-                    ? "Switch to light mode"
-                    : "Switch to dark mode"
-                }
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                {theme === "dark" ? (
-                  <Sun className="h-3.5 w-3.5" />
-                ) : (
-                  <Moon className="h-3.5 w-3.5" />
-                )}
-              </button>
-
-              <a
-                href={`/client?client=${activeClient.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Preview as Client"
-                aria-label="Preview as Client"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                <Eye className="h-3.5 w-3.5" />
-              </a>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const url =
-                    typeof window !== "undefined"
-                      ? `${window.location.origin}/client?client=${activeClient.id}`
-                      : `/client?client=${activeClient.id}`;
-                  void navigator.clipboard.writeText(url);
-                  setCopyToast(true);
-                  window.setTimeout(() => setCopyToast(false), 2200);
-                }}
-                title="Copy client link"
-                aria-label="Copy client link"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                {copyToast ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShareError(null);
-                  setShareGeneratedUrl(
-                    typeof window !== "undefined"
-                      ? `${window.location.origin}/client?client=${activeClient.id}`
-                      : `/client?client=${activeClient.id}`
-                  );
-                  setShareLinkOpen(true);
-                }}
-                title="Share client link"
-                aria-label="Share client link"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setUploadInitialDate(null);
-                  setUploadInitialFile(null);
-                  setUploadOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-3.5 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 transition hover:bg-zinc-700 dark:hover:bg-zinc-200 cursor-pointer"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                <span>Upload</span>
-              </button>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-                >
-                  <span className="flex h-5 w-5 items-center justify-center overflow-hidden rounded-md bg-amber-500/20 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                    {activeProfile?.avatar_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={activeProfile.avatar_url}
-                        alt={activeDisplayName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      activeDisplayName.slice(0, 2).toUpperCase()
-                    )}
-                  </span>
-                  <span className="hidden sm:inline max-w-[96px] truncate">
-                    {activeDisplayName}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
-                </button>
-
-                {profileMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-1.5 shadow-2xl text-xs z-50">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setEditingProfile(activeProfile);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      <Pencil className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
-                      <span>Edit Profile</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setActiveClient(null);
-                        if (typeof window !== "undefined") {
-                          window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
-                        }
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      <ArrowLeftRight className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
-                      <span>Switch Client</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        void refetchDashboard();
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5 text-zinc-400" />
-                      <span>Refresh Data</span>
-                    </button>
-                    <div className="my-1 border-t border-zinc-200 dark:border-zinc-800" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setConfirmSignOut(true);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-red-600 dark:text-red-300 hover:bg-red-500/10 cursor-pointer"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      <span>Sign Out</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header
+        brandName="Okapi"
+        onBrandClick={() => setActiveTab("overview")}
+        activeClientName={activeClient.name}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        copyToast={copyToast}
+        onCopyClientLink={() => {
+          const url =
+            typeof window !== "undefined"
+              ? `${window.location.origin}/client?client=${activeClient.id}`
+              : `/client?client=${activeClient.id}`;
+          void navigator.clipboard.writeText(url);
+          setCopyToast(true);
+          window.setTimeout(() => setCopyToast(false), 2200);
+        }}
+        onShareClientLink={() => {
+          setShareError(null);
+          setShareGeneratedUrl(
+            typeof window !== "undefined"
+              ? `${window.location.origin}/client?client=${activeClient.id}`
+              : `/client?client=${activeClient.id}`
+          );
+          setShareLinkOpen(true);
+        }}
+        onUploadClick={() => {
+          setUploadInitialDate(null);
+          setUploadInitialFile(null);
+          setUploadOpen(true);
+        }}
+        displayName={activeDisplayName}
+        avatarUrl={activeProfile?.avatar_url}
+        onEditProfile={() => setEditingProfile(activeProfile)}
+        onSwitchClient={() => {
+          setActiveClient(null);
+          if (typeof window !== "undefined") {
+            window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
+          }
+        }}
+        onRefreshData={() => {
+          void refetchDashboard();
+        }}
+        onSignOut={() => setConfirmSignOut(true)}
+      />
 
       {/* ── Main Content ── */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 pt-4 pb-20 sm:py-6 sm:pb-10 space-y-4 sm:space-y-6">
