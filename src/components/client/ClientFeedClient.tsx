@@ -3022,6 +3022,7 @@ export function ClientFeedClient() {
             </div>
           </section>
         ) : (
+
           <ApprovedCalendar
             items={items}
             isLight={isLight}
@@ -3055,7 +3056,7 @@ export function ClientFeedClient() {
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <div className="flex items-center gap-3">
               {userProfile.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                
                 <img
                   src={userProfile.avatarUrl}
                   alt={userProfile.name}

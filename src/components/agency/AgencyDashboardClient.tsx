@@ -1672,10 +1672,11 @@ export function AgencyDashboardClient() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Client Email (optional for Share)
+                  Client Email
                 </label>
                 <input
                   type="email"
+                  required
                   value={shareEmail}
                   onChange={(e) => setShareEmail(e.target.value)}
                   placeholder="client@company.com"

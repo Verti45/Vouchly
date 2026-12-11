@@ -112,6 +112,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+#variable_conflict use_column
 DECLARE
   v_invite public.client_invitations%ROWTYPE;
   v_user_id uuid;

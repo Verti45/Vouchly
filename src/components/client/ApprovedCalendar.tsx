@@ -510,13 +510,13 @@ export function ApprovedCalendar({
     });
   }, [viewMonth, todayKey, byDate]);
 
-  // Keep the active day centered in the horizontal strip
+  // Keep the active day centered in the horizontal strip (align 1st of month to start so 1-7 fit)
   useEffect(() => {
     const btn = dayBtnRefs.current.get(activeDateKey);
     if (btn) {
       btn.scrollIntoView({
         behavior: "smooth",
-        inline: "center",
+        inline: activeDateKey.endsWith("-01") ? "start" : "center",
         block: "nearest",
       });
     }
