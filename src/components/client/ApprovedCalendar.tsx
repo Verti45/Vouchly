@@ -1064,7 +1064,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div
@@ -1124,7 +1124,7 @@ export function ApprovedCalendar({
 
       {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
       {viewMode === "grid" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(() => {
             const approvedList = items.filter((p) => p.status === "approved");
             if (approvedList.length === 0) {
@@ -1334,7 +1334,7 @@ export function ApprovedCalendar({
           <div
             ref={monthScrollRef}
             onScroll={handleMonthScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts

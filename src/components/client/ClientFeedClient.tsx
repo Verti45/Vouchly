@@ -1309,7 +1309,7 @@ export function ClientFeedClient() {
 
   return (
     <main
-      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 ${
+      className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 [--nav-clearance:max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] ${
         activeTab === "feed" || activeTab === "approved" || activeTab === "approved_posts"
           ? "px-0 pt-0 pb-0"
           : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
@@ -3336,7 +3336,7 @@ export function ClientFeedClient() {
         ))}
 
       {activeTab === "profile" && (
-        <section className="mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section className="mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Account & Role Card */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
             <div className="flex items-center gap-3">
@@ -3617,17 +3617,19 @@ export function ClientFeedClient() {
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Instagram-style Adaptive Bottom Navigation Bar (hidden in full-screen feed, comments, or active tool) */}
+      {/* Instagram-style floating pill navigation (hidden in full-screen feed, comments, or active tool) */}
       {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
-          className={`fixed right-0 bottom-0 left-0 z-40 mx-auto w-full max-w-md border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
-            isLight
-              ? "border-neutral-200/80 bg-white/95 backdrop-blur-md"
-              : "border-white/[0.08] bg-[#0B0C0E]/95 backdrop-blur-md"
-          }`}
+          className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4"
         >
-          <div className="flex h-[58px] w-full items-center justify-around px-3">
+          <div
+            className={`pointer-events-auto flex h-[60px] w-full items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl transition-colors ${
+              isLight
+                ? "border-neutral-200/80 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                : "border-white/[0.08] bg-[#16161A]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+            }`}
+          >
             {[
               { id: "approved" as const, label: "Home" },
               { id: "search" as const, label: "Search" },
@@ -3644,7 +3646,7 @@ export function ClientFeedClient() {
                     setFocusedItemId(null);
                     setActiveTab(tab.id);
                   }}
-                  className={`relative flex h-11 w-16 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
+                  className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active
                       ? isLight
                         ? "bg-[#F2F3F5]"
@@ -3688,7 +3690,7 @@ export function ClientFeedClient() {
                       {allPendingItems.length > 0 && (
                         <span
                           className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#F96A13] ring-2 ${
-                            isLight ? "ring-white" : "ring-[#0B0C0E]"
+                            isLight ? "ring-white" : "ring-[#16161A]"
                           }`}
                         />
                       )}

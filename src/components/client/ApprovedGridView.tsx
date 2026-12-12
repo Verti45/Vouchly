@@ -32,7 +32,7 @@ export function ApprovedGridView({
       <div
         aria-busy="true"
         aria-label="Loading approved content gallery"
-        className="grid min-h-0 flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="grid min-h-0 flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {Array.from({ length: 9 }).map((_, idx) => (
           <div
@@ -61,7 +61,7 @@ export function ApprovedGridView({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="min-h-0 flex-1 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="grid grid-cols-3 gap-0.5">
         {approvedItems.map((item) => (
           <button
