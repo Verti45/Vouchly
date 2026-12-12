@@ -2045,16 +2045,16 @@ export function ClientFeedClient() {
                         style={
                           savedVoiceMemos.length +
                             (voice.isListening || voice.isPaused || voice.audioUrl ? 1 : 0) >
-                          2
+                          4
                             ? {
                                 WebkitMaskImage:
-                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                                  "linear-gradient(to bottom, black 78%, transparent 100%)",
                                 maskImage:
-                                  "linear-gradient(to bottom, black 70%, transparent 100%)",
+                                  "linear-gradient(to bottom, black 78%, transparent 100%)",
                               }
                             : undefined
                         }
-                        className="absolute top-[calc(5.75rem+env(safe-area-inset-top))] left-4 z-20 flex max-h-[92px] flex-col gap-1.5 overflow-y-auto pt-1 select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                        className="absolute top-[calc(5.75rem+env(safe-area-inset-top))] left-4 z-20 flex max-h-[164px] flex-col gap-1.5 overflow-y-auto pt-1 select-none touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                       >
                         {(voice.isListening || voice.isPaused || voice.audioUrl || voice.error) && (
                           <div
@@ -3197,140 +3197,6 @@ export function ClientFeedClient() {
             </div>
           </div>
 
-          {/* Waiting on Agency (Disapproved -> Resubmit tracker) */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
-                <Clock className="h-3.5 w-3.5 text-red-400" />
-                <span>Waiting on Agency</span>
-              </h2>
-              <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
-                {waitingOnAgencyItems.length}
-              </span>
-            </div>
-            {waitingOnAgencyItems.length === 0 ? (
-              <p className="mt-2.5 text-xs text-zinc-500">
-                No posts waiting for fixes right now.
-              </p>
-            ) : (
-              <div className="mt-3 space-y-2.5">
-                {waitingOnAgencyItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3.5"
-                  >
-                    <div className="flex shrink-0 items-center justify-between gap-2">
-                      <p className="truncate text-xs font-medium text-zinc-100">
-                        {item.title}
-                      </p>
-                      <StatusBadge status={item.status} />
-                    </div>
-                    {item.last_feedback && (
-                      <p className="mt-1.5 line-clamp-2 text-[11px] text-zinc-400">
-                        {item.last_feedback}
-                      </p>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => simulateAgencyResubmit(item.id)}
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-3 py-1.5 text-[11px] font-medium text-sky-300 transition hover:bg-sky-500/25"
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      <span>Simulate Fix (v{item.version_number + 1})</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Review Preferences (clean single-line rows) */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Preferences
-            </h2>
-
-            <div className="mt-3 divide-y divide-zinc-800/80">
-              <div className="flex items-center justify-between py-3 first:pt-1">
-                <span className="text-sm font-medium text-zinc-100">
-                  Appearance
-                </span>
-                <div className="inline-flex rounded-full border border-zinc-700 bg-zinc-950 p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => toggleTheme("dark")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
-                      themeMode === "dark"
-                        ? "bg-white text-black"
-                        : "text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    <Moon className="h-3 w-3" />
-                    <span>Dark</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleTheme("light")}
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium transition cursor-pointer ${
-                      themeMode === "light"
-                        ? "bg-white text-black"
-                        : "text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    <Sun className="h-3 w-3" />
-                    <span>Light</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between py-3">
-                <span className="text-sm font-medium text-zinc-100">
-                  Video Sound
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsMuted((m) => !m)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-950 px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-zinc-800"
-                >
-                  {isMuted ? (
-                    <>
-                      <VolumeX className="h-3.5 w-3.5 text-zinc-400" />
-                      <span>Muted</span>
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="h-3.5 w-3.5 text-amber-400" />
-                      <span>Unmuted</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between py-3 last:pb-0">
-                <span className="text-sm font-medium text-zinc-100">
-                  Ink Color
-                </span>
-                <div className="flex items-center gap-2.5">
-                  {INK_COLOR_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setInkColor(opt.value)}
-                      aria-label={`Ink color ${opt.label}`}
-                      title={opt.label}
-                      style={{ backgroundColor: opt.value }}
-                      className={`h-7 w-7 rounded-full transition ${
-                        inkColor === opt.value
-                          ? "ring-2 ring-white ring-offset-2 ring-offset-zinc-900"
-                          : "opacity-65 hover:opacity-100"
-                      }`}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
           {/* Sign Out */}
           <button
             type="button"
@@ -3557,12 +3423,11 @@ export function ClientFeedClient() {
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar */}
-      {activeTab !== "feed" && (
-        <nav
-          aria-label="Primary navigation"
-          className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
-        >
+      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar (always visible) */}
+      <nav
+        aria-label="Primary navigation"
+        className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
+      >
           <div className="pointer-events-auto flex h-[62px] w-full items-center justify-around rounded-full border border-white/[0.08] bg-[#16161A]/90 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
             {[
               { id: "feed" as const, label: "Home" },
@@ -3635,7 +3500,6 @@ export function ClientFeedClient() {
             })}
           </div>
         </nav>
-      )}
     </main>
   );
 }
