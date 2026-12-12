@@ -89,21 +89,27 @@ export function LoginCard({ role }: LoginCardProps) {
         provider: "google",
         options: {
           redirectTo,
-          skipBrowserRedirect: true,
+          skipBrowserRedirect: isNative,
           queryParams: {
             prompt: "select_account",
           },
         },
       });
 
-      if (authError || !data?.url) {
+      if (authError) {
         window.clearTimeout(resetTimer);
-        setError(authError?.message ?? "Unable to start Google sign-in.");
+        setError(authError.message ?? "Unable to start Google sign-in.");
         setLoading(false);
         return;
       }
 
       if (isNative) {
+        if (!data?.url) {
+          window.clearTimeout(resetTimer);
+          setError("Unable to start Google sign-in.");
+          setLoading(false);
+          return;
+        }
         window.clearTimeout(resetTimer);
         const finishedHandle = await Browser.addListener("browserFinished", () => {
           setLoading(false);
@@ -112,8 +118,6 @@ export function LoginCard({ role }: LoginCardProps) {
         await Browser.open({ url: data.url });
         return;
       }
-
-      window.location.assign(data.url);
     } catch {
       window.clearTimeout(resetTimer);
       setError("Unable to start Google sign-in. Please try again.");
