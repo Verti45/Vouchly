@@ -1385,7 +1385,7 @@ export function ClientFeedClient() {
       className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 [--nav-clearance:max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] ${
         activeTab === "feed" || activeTab === "approved" || activeTab === "approved_posts"
           ? "px-0 pt-0 pb-0"
-          : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+          : `px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] ${activeTab === "search" ? "pb-0" : "pb-[max(1rem,env(safe-area-inset-bottom))]"}`
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -3188,8 +3188,8 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))]">
-          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-0.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
                 const q = searchQuery.trim().toLowerCase();
@@ -3702,8 +3702,8 @@ export function ClientFeedClient() {
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
                 className={`mx-auto flex h-[48px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
                   isLight
-                    ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                    : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                    ? "border-white/70 bg-white/45 backdrop-saturate-150 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                    : "border-white/[0.14] bg-[#16161A]/45 backdrop-saturate-150 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
                 }`}
               >
                 <Search className="h-5 w-5 shrink-0 text-neutral-400" />
@@ -3741,8 +3741,8 @@ export function ClientFeedClient() {
           <div
             className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1 backdrop-blur-xl transition-colors ${
               isLight
-                ? "border-neutral-200/80 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                : "border-white/[0.08] bg-[#16161A]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                ? "border-white/70 bg-white/45 backdrop-saturate-150 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                : "border-white/[0.14] bg-[#16161A]/45 backdrop-saturate-150 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
             }`}
           >
             {[
