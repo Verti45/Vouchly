@@ -3702,8 +3702,8 @@ export function ClientFeedClient() {
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
                 className={`mx-auto flex h-[48px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
                   isLight
-                    ? "border-white/70 bg-white/45 backdrop-saturate-150 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                    : "border-white/[0.14] bg-[#16161A]/45 backdrop-saturate-150 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                    ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                    : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
                 }`}
               >
                 <Search className="h-5 w-5 shrink-0 text-neutral-400" />
@@ -3739,9 +3739,9 @@ export function ClientFeedClient() {
             </div>
           ) : (
           <div
-            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1 backdrop-blur-xl transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1 backdrop-blur-lg backdrop-saturate-200 transition-colors ${
               isLight
-                ? "border-white/70 bg-white/45 backdrop-saturate-150 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                ? "border-white/60 bg-gradient-to-b from-white/50 to-neutral-300/25 ring-1 ring-black/[0.07] shadow-[0_8px_28px_rgba(0,0,0,0.16),inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_2px_rgba(0,0,0,0.08)]"
                 : "border-white/[0.14] bg-[#16161A]/45 backdrop-saturate-150 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
             }`}
           >
@@ -3769,7 +3769,7 @@ export function ClientFeedClient() {
                   className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active
                       ? isLight
-                        ? "bg-[#F2F3F5]"
+                        ? "bg-black/[0.07] shadow-[inset_0_1px_1px_rgba(255,255,255,0.7)]"
                         : "bg-white/[0.14]"
                       : isLight
                         ? "hover:bg-black/[0.04]"
