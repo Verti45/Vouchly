@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
+import { updateProfileSchema } from "@/lib/validation/schemas";
 
 export async function GET(request: NextRequest) {
   const guard = await guardApiRequest(request);
@@ -58,4 +59,25 @@ export async function GET(request: NextRequest) {
     client_memberships: clientRes.data ?? [],
     agency_profiles: agencyProfiles,
   });
+}
+
+export async function PATCH(request: NextRequest) {
+  const guard = await guardApiRequest(request, updateProfileSchema);
+  if (!guard.ok) return guard.response;
+
+  const { supabase, user, data } = guard;
+  const { data: rows, error } = await supabase
+    .from("profiles")
+    .update({ full_name: data.full_name, avatar_url: data.avatar_url })
+    .eq("id", user.id)
+    .select("id");
+
+  if (error || !rows?.length) {
+    return NextResponse.json(
+      { error: error?.message ?? "Profile not found" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ ok: true });
 }

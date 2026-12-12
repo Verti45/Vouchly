@@ -631,11 +631,12 @@ export function UploadContentModal({
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Planned Post Time (optional)
+              Planned Post Time (Philippine time)
             </label>
             <input
               type="time"
               value={plannedPostTime}
+              required={Boolean(plannedPostDate)}
               onChange={(e) => setPlannedPostTime(e.target.value)}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
             />

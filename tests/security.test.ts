@@ -204,3 +204,18 @@ describe("Team comments stay internal", () => {
     assert.doesNotMatch(sql, /is_client_member|is_client_approver/);
   });
 });
+
+describe("Signed media URL input", () => {
+  const ok = (media_path: string) =>
+    createSignedReadUrlSchema.safeParse({ media_path }).success;
+
+  it("accepts upload paths", () => {
+    assert.equal(ok(`${AGENCY_ID}/${CLIENT_ID}/a-b_c.webp`), true);
+    assert.equal(ok(`r2:${AGENCY_ID}/${CLIENT_ID}/reel.mp4`), true);
+  });
+
+  it("rejects filter syntax", () => {
+    assert.equal(ok('x",id.not.is.null,media_path.eq."'), false);
+    assert.equal(ok("a/b,c}"), false);
+  });
+});

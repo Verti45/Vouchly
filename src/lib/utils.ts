@@ -20,3 +20,6 @@ export function formatPostDateTime(value: string) {
   const time = d.toLocaleString("en-US", { hour: "numeric", minute: "2-digit" });
   return `${month}, ${d.getDate()} / ${time}`;
 }
+
+// The agency works in Philippine time (no daylight saving)
+export const AGENCY_UTC_OFFSET = "+08:00";

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatPostDateTime } from "@/lib/utils";
+import { AGENCY_UTC_OFFSET, formatPostDateTime } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
@@ -218,18 +218,28 @@ export function AgencyDashboardClient() {
     }
   }
 
-  function handleSaveEditedProfile(updated: AgencyAccountProfile) {
-    const next = profiles.map((p) =>
-      p.user_id === updated.user_id ? updated : p
-    );
-    setProfiles(next);
-    if (activeProfile?.user_id === updated.user_id) {
-      setActiveProfile(updated);
-    }
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(LOCAL_PROFILES_KEY, JSON.stringify(next));
-      } catch {}
+  async function handleSaveEditedProfile(updated: AgencyAccountProfile) {
+    try {
+      if (updated.user_id !== currentUserId) {
+        throw new Error("You can only edit your own profile.");
+      }
+      const res = await fetch("/api/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: updated.full_name,
+          avatar_url: updated.avatar_url ?? null,
+        }),
+      });
+      if (!res.ok) throw new Error("Profile not saved. Please try again.");
+      setProfiles((prev) =>
+        prev.map((p) => (p.user_id === updated.user_id ? updated : p))
+      );
+      if (activeProfile?.user_id === updated.user_id) {
+        setActiveProfile(updated);
+      }
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "Profile not saved.");
     }
   }
 
@@ -259,6 +269,12 @@ export function AgencyDashboardClient() {
       } catch {}
 
       const meRes = hasSession ? await fetch("/api/me") : null;
+      if (meRes && !meRes.ok && meRes.status !== 401) {
+        // Temporary failure: keep what is on screen, the next refresh retries
+        setErrorMsg("Couldn't refresh agency data. Retrying shortly.");
+        setLoading(false);
+        return;
+      }
       if (!meRes || !meRes.ok) {
         setProfiles(localProfiles);
         setClients([]);
@@ -586,7 +602,7 @@ export function AgencyDashboardClient() {
 
     const plannedIso = payload.plannedPostDate
       ? new Date(
-          `${payload.plannedPostDate}T${payload.plannedPostTime || "12:00"}`,
+          `${payload.plannedPostDate}T${payload.plannedPostTime || "12:00"}${AGENCY_UTC_OFFSET}`,
         ).toISOString()
       : null;
 
@@ -1359,23 +1375,37 @@ export function AgencyDashboardClient() {
                             <MessageSquare className="h-3 w-3" />
                             <span>View Details</span>
                           </button>
-                          <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-900 dark:bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-50 dark:text-zinc-200 hover:bg-zinc-800 dark:hover:bg-zinc-700 transition cursor-pointer">
-                            {reuploadingId === item.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <Upload className="h-3 w-3" />
-                            )}
-                            <span>Upload Revision</span>
-                            <input
-                              type="file"
-                              accept="image/*,video/*"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) void handleReuploadRevision(item, f);
+                          {((item as SharedContentItem & { media_urls?: string[] }).media_urls?.length ?? 0) > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedContentDetail(item);
+                                if (agencyId) void handleLoadFeedback(item.id);
                               }}
-                            />
-                          </label>
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-900 dark:bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-50 dark:text-zinc-200 hover:bg-zinc-800 dark:hover:bg-zinc-700 transition cursor-pointer"
+                            >
+                              <Upload className="h-3 w-3" />
+                              <span>Replace a Slide</span>
+                            </button>
+                          ) : (
+                            <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-900 dark:bg-zinc-800 px-3 py-1.5 text-[11px] font-medium text-zinc-50 dark:text-zinc-200 hover:bg-zinc-800 dark:hover:bg-zinc-700 transition cursor-pointer">
+                              {reuploadingId === item.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Upload className="h-3 w-3" />
+                              )}
+                              <span>Upload Revision</span>
+                              <input
+                                type="file"
+                                accept="image/*,video/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) void handleReuploadRevision(item, f);
+                                }}
+                              />
+                            </label>
+                          )}
                         </div>
                       </div>
                     )}

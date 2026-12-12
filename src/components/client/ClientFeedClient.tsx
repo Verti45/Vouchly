@@ -800,6 +800,13 @@ export function ClientFeedClient() {
     setVideoSessionTimestamp(null);
     setVideoDraftStrokes([]);
     setSelectedVideoAnnotationId(null);
+    // Unsent marks and the slide position belong to the post being left
+    setActiveTool(null);
+    setLines([]);
+    setTexts([]);
+    slideAnnotationsRef.current = {};
+    prevSlideIdxRef.current = 0;
+    setCarouselSlideIdx(0);
     dragX.set(0);
   }, [currentItem?.id, dragX]);
 

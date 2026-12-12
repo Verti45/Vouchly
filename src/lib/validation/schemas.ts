@@ -111,6 +111,15 @@ export const createTeamCommentSchema = z.object({
   author_name: z.string().trim().min(1).max(120),
 });
 
+export const updateProfileSchema = z.object({
+  full_name: z.string().trim().min(1).max(120),
+  avatar_url: z
+    .string()
+    .max(200_000)
+    .regex(/^(https:\/\/|data:image\/(jpeg|png|webp);base64,)/)
+    .nullable(),
+});
+
 export const createUploadUrlSchema = z.object({
   client_id: uuidSchema,
   filename: z.string().trim().min(1).max(255),
@@ -121,7 +130,8 @@ export const createUploadUrlSchema = z.object({
 });
 
 export const createSignedReadUrlSchema = z.object({
-  media_path: z.string().trim().min(1).max(500),
+  // Interpolated into a PostgREST filter: allow only what upload paths contain
+  media_path: z.string().trim().min(1).max(500).regex(/^(r2:)?[A-Za-z0-9._\/-]+$/),
   expires_in: z.number().int().min(60).max(3600).default(900),
 });
 

@@ -11,14 +11,6 @@ interface EditAgencyProfileModalProps {
   onSave: (updated: AgencyAccountProfile) => void;
 }
 
-const ROLES = [
-  { value: "owner", label: "Owner" },
-  { value: "admin", label: "Admin" },
-  { value: "producer", label: "Producer" },
-  { value: "designer", label: "Designer" },
-  { value: "member", label: "Member" },
-];
-
 async function resizeImageToDataUrl(file: File, maxSize = 256): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -54,25 +46,19 @@ export function EditAgencyProfileModal({
   onSave,
 }: EditAgencyProfileModalProps) {
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState("member");
-  const [email, setEmail] = useState("");
-  const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!profile) return;
     setFullName(profile.full_name ?? "");
-    setRole(profile.role || "member");
-    setEmail(profile.email ?? "");
-    setBio(profile.bio ?? "");
     setAvatarUrl(profile.avatar_url ?? null);
     setErrorMsg(null);
   }, [profile, open]);
 
   if (!open || !profile) return null;
 
-  const initials = (fullName || email || "A").trim().slice(0, 2).toUpperCase();
+  const initials = (fullName || profile.email || "A").trim().slice(0, 2).toUpperCase();
 
   async function handlePhotoUpload(file: File | null) {
     if (!file) return;
@@ -100,9 +86,6 @@ export function EditAgencyProfileModal({
     onSave({
       ...profile,
       full_name: trimmedName,
-      role,
-      email: email.trim() || profile.email,
-      bio: bio.trim() || undefined,
       avatar_url: avatarUrl,
     });
     onClose();
@@ -123,7 +106,7 @@ export function EditAgencyProfileModal({
               Edit Profile
             </h2>
             <p className="text-xs text-zinc-400">
-              Update your name, role, bio, and profile photo.
+              Update your name and profile photo.
             </p>
           </div>
           <button
@@ -197,51 +180,6 @@ export function EditAgencyProfileModal({
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g. Alex Rivera"
               required
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Role
-              </label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
-              >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@vouchly.local"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Specialty / Bio (optional)
-            </label>
-            <input
-              type="text"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="e.g. Creative Director · Reels & Paid Ads"
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500 focus:outline-none"
             />
           </div>
