@@ -305,7 +305,7 @@ export function ClientFeedClient() {
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchStatus, setSearchStatus] = useState<"approved" | "pending">(
-    "approved",
+    "pending",
   );
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Height of the on-screen keyboard, so the search bar can sit above it
@@ -3198,7 +3198,7 @@ export function ClientFeedClient() {
                 isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
               }`}
             >
-              {(["approved", "pending"] as const).map((status) => (
+              {(["pending", "approved"] as const).map((status) => (
                 <button
                   key={status}
                   type="button"
