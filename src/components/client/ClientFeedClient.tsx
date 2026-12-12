@@ -304,6 +304,9 @@ export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchStatus, setSearchStatus] = useState<"approved" | "pending">(
+    "approved",
+  );
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Height of the on-screen keyboard, so the search bar can sit above it
   const [keyboardInset, setKeyboardInset] = useState(0);
@@ -3189,9 +3192,41 @@ export function ClientFeedClient() {
 
       {activeTab === "search" && (
         <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
+          <div className="mb-3 shrink-0 px-[22px]">
+            <div
+              className={`grid grid-cols-2 rounded-[16px] p-1 ${
+                isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
+              }`}
+            >
+              {(["approved", "pending"] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={searchStatus === status}
+                  onClick={() => setSearchStatus(status)}
+                  className={`rounded-[12px] py-[10px] text-[14px] font-medium capitalize transition cursor-pointer ${
+                    searchStatus === status
+                      ? isLight
+                        ? "bg-[#111521] text-white"
+                        : "bg-white text-black"
+                      : isLight
+                        ? "text-[#4B5563] hover:text-[#11131A]"
+                        : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
+                const matchesStatus =
+                  searchStatus === "approved"
+                    ? it.status === "approved"
+                    : it.status === "pending" || it.status === "resubmitted";
+                if (!matchesStatus) return false;
                 const q = searchQuery.trim().toLowerCase();
                 if (!q) return true;
                 return (
