@@ -1350,7 +1350,11 @@ export function ClientFeedClient() {
                 isLight ? "text-neutral-950" : "text-white"
               }`}
             >
-              {activeTab === "search" ? "Search" : "Profile"}
+              {activeTab === "search"
+                ? "Search"
+                : activeTab === "approved_posts"
+                  ? "Approved"
+                  : "Profile"}
             </span>
           )}
 
