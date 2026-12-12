@@ -3192,7 +3192,7 @@ export function ClientFeedClient() {
 
       {activeTab === "search" && (
         <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2">
-          <div className="mb-3 shrink-0 px-[22px]">
+          <div className="mb-4 shrink-0 px-4">
             <div
               className={`grid grid-cols-2 rounded-[16px] p-1 ${
                 isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
