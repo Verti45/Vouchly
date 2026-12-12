@@ -2322,7 +2322,7 @@ export function ClientFeedClient() {
                     onClick={(e) => e.stopPropagation()}
                     className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-4 ${
                       feedViewMode === "standard"
-                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
                         : "pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
                     }`}
                   >
@@ -3441,11 +3441,12 @@ export function ClientFeedClient() {
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar (always visible) */}
-      <nav
-        aria-label="Primary navigation"
-        className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
-      >
+      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar (hidden in full-screen feed, comments, or active tool) */}
+      {activeTab !== "feed" && !showCommentInput && !captionExpanded && !activeTool && (
+        <nav
+          aria-label="Primary navigation"
+          className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
+        >
           <div className="pointer-events-auto flex h-[62px] w-full items-center justify-around rounded-full border border-white/[0.08] bg-[#16161A]/90 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
             {[
               { id: "approved" as const, label: "Home" },
@@ -3453,9 +3454,7 @@ export function ClientFeedClient() {
               { id: "approved_posts" as const, label: "Approve" },
               { id: "profile" as const, label: "Profile" },
             ].map((tab) => {
-              const active =
-                activeTab === tab.id ||
-                (tab.id === "approved" && activeTab === "feed");
+              const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
@@ -3520,6 +3519,7 @@ export function ClientFeedClient() {
             })}
           </div>
         </nav>
+      )}
     </main>
   );
 }
