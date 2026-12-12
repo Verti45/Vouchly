@@ -1350,7 +1350,7 @@ export function ClientFeedClient() {
                 isLight ? "text-neutral-950" : "text-white"
               }`}
             >
-              Profile
+              {activeTab === "search" ? "Search" : "Profile"}
             </span>
           )}
 
@@ -2949,33 +2949,8 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3 pb-28">
-          <div
-            className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${
-              isLight
-                ? "border-black/10 bg-neutral-100 text-neutral-900"
-                : "border-white/10 bg-zinc-900 text-white"
-            }`}
-          >
-            <Search className="h-4 w-4 shrink-0 text-neutral-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search creatives, captions, platforms..."
-              className="w-full bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          <div className="mt-3 grid flex-1 grid-cols-3 content-start gap-1.5 overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]">
+          <div className="grid flex-1 grid-cols-3 content-start gap-1.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
                 const q = searchQuery.trim().toLowerCase();
@@ -3018,6 +2993,32 @@ export function ClientFeedClient() {
                   </span>
                 </button>
               ))}
+          </div>
+
+          <div
+            className={`mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${
+              isLight
+                ? "border-black/10 bg-neutral-100 text-neutral-900"
+                : "border-white/10 bg-zinc-900 text-white"
+            }`}
+          >
+            <Search className="h-4 w-4 shrink-0 text-neutral-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search creatives, captions, platforms..."
+              className="w-full bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
       )}
