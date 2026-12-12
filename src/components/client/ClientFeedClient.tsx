@@ -785,7 +785,7 @@ export function ClientFeedClient() {
     const refresh = () => {
       if (document.visibilityState === "visible") void hydrateFeed(true);
     };
-    const interval = window.setInterval(refresh, 30_000);
+    const interval = window.setInterval(refresh, 120_000);
     document.addEventListener("visibilitychange", refresh);
 
     return () => {
