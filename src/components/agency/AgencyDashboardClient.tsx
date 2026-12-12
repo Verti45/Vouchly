@@ -351,20 +351,18 @@ export function AgencyDashboardClient() {
                     : [];
 
             const signedUrls = await Promise.all(
-              allPaths.map(async (p, idx) => {
+              allPaths.map(async (p) => {
                 try {
-                  if (idx === 0) {
-                    const urlRes = await fetch("/api/media/signed-url", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ media_path: p }),
-                    });
-                    if (urlRes.ok) {
-                      const urlJson = (await urlRes.json()) as {
-                        signed_url?: string;
-                      };
-                      if (urlJson.signed_url) return urlJson.signed_url;
-                    }
+                  const urlRes = await fetch("/api/media/signed-url", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ media_path: p }),
+                  });
+                  if (urlRes.ok) {
+                    const urlJson = (await urlRes.json()) as {
+                      signed_url?: string;
+                    };
+                    if (urlJson.signed_url) return urlJson.signed_url;
                   }
                   const { data: signedData } = await createClient().storage
                     .from("content-media")
