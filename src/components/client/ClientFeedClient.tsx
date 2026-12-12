@@ -304,16 +304,23 @@ export function ClientFeedClient() {
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // The navbar is a search bar only while the user is typing
+  const [searchTyping, setSearchTyping] = useState(false);
   // Height of the on-screen keyboard, so the search bar can sit above it
   const [keyboardInset, setKeyboardInset] = useState(0);
 
   useEffect(() => {
     const viewport = window.visualViewport;
     if (activeTab !== "search" || !viewport) return;
-    const update = () =>
+    let lastHeight = viewport.height;
+    const update = () => {
+      // Android's back button hides the keyboard without blurring the input
+      if (viewport.height - lastHeight > 120) searchInputRef.current?.blur();
+      lastHeight = viewport.height;
       setKeyboardInset(
         Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
       );
+    };
     update();
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -3620,13 +3627,15 @@ export function ClientFeedClient() {
           className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
           style={{ transform: `translateY(-${keyboardInset}px)` }}
         >
-          {activeTab === "search" ? (
+          {activeTab === "search" && searchTyping ? (
             <div className="pointer-events-auto flex h-[60px] w-full items-center gap-2">
               <motion.button
                 type="button"
                 aria-label="Close search"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setSearchQuery("");
+                  setSearchTyping(false);
                   setActiveTab("approved");
                 }}
                 initial={{ opacity: 0, scale: 0.6 }}
@@ -3659,6 +3668,7 @@ export function ClientFeedClient() {
                   aria-label="Search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onBlur={() => setSearchTyping(false)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
@@ -3669,6 +3679,7 @@ export function ClientFeedClient() {
                   <button
                     type="button"
                     aria-label="Clear search"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       setSearchQuery("");
                       searchInputRef.current?.focus();
@@ -3704,7 +3715,10 @@ export function ClientFeedClient() {
                     setFocusedItemId(null);
                     if (tab.id === "search") {
                       // Phones only open the keyboard if focus happens inside the tap
-                      flushSync(() => setActiveTab(tab.id));
+                      flushSync(() => {
+                        setActiveTab(tab.id);
+                        setSearchTyping(true);
+                      });
                       searchInputRef.current?.focus();
                       return;
                     }
