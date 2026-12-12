@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   Search,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import type { ClientWorkspace } from "@/types/database";
 import type { SharedContentItem } from "@/lib/vouchlySync";
@@ -18,6 +19,8 @@ interface AgencyClientPickerProps {
   content: SharedContentItem[];
   onSelectClient: (client: ClientWorkspace) => void;
   onCreateClient?: (name: string) => Promise<ClientWorkspace | null>;
+  /** Resolves to an error message, or null on success. */
+  onSync?: () => Promise<string | null>;
 }
 
 const AVATAR_TONES = [
@@ -39,7 +42,10 @@ export function AgencyClientPicker({
   content,
   onSelectClient,
   onCreateClient,
+  onSync,
 }: AgencyClientPickerProps) {
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
@@ -109,6 +115,29 @@ export function AgencyClientPicker({
             Which client are you working on?
           </h1>
         </div>
+
+        {onSync && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={async () => {
+                setSyncing(true);
+                setSyncError(await onSync());
+                setSyncing(false);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+              <span>Sync clients</span>
+            </button>
+            {syncError && (
+              <p role="alert" className="text-xs text-red-700 dark:text-red-300">
+                {syncError}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Search Bar */}
         <div className="mx-auto w-full max-w-md">
@@ -196,6 +225,15 @@ export function AgencyClientPicker({
                       >
                         {initials}
                       </div>
+                      {client.image_url?.startsWith("https://") && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={client.image_url}
+                          alt=""
+                          className="absolute inset-0 h-full w-full object-cover"
+                          onError={(e) => (e.currentTarget.style.display = "none")}
+                        />
+                      )}
                     </div>
 
                     <div className="space-y-1 text-center min-w-0 w-full">

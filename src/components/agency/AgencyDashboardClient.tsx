@@ -322,13 +322,18 @@ export function AgencyDashboardClient() {
         setActiveProfile(matched ?? loadedProfiles[0]);
       }
 
+      const hiddenClientIds = new Set<string>();
       if (clientsRes.ok) {
         const clientsJson = await clientsRes.json();
         const loadedClients = (clientsJson.clients ?? []).map((c: ClientWorkspace) => ({
           ...c,
           slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
         }));
-        setClients(loadedClients);
+        // Clients deactivated in the client map are hidden; their posts are kept
+        for (const c of loadedClients as ClientWorkspace[]) {
+          if (c.is_active === false) hiddenClientIds.add(c.id);
+        }
+        setClients(loadedClients.filter((c: ClientWorkspace) => !hiddenClientIds.has(c.id)));
       }
 
       if (contentRes.ok) {
@@ -384,7 +389,7 @@ export function AgencyDashboardClient() {
             } as SharedContentItem;
           })
         );
-        setContent(hydrated);
+        setContent(hydrated.filter((row) => !hiddenClientIds.has(row.client_id)));
       }
       if (!firstAgency) {
         setErrorMsg(
@@ -407,6 +412,23 @@ export function AgencyDashboardClient() {
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+
+  const syncClients = useCallback(async (): Promise<string | null> => {
+    try {
+      const res = await fetch("/api/clients/sync", { method: "POST" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) return json?.error ?? "Client sync failed.";
+      await queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+      return null;
+    } catch {
+      return "Client sync failed.";
+    }
+  }, [queryClient]);
+
+  // Refresh the client list once per visit; the picker button reports errors
+  useEffect(() => {
+    if (agencyId) void syncClients();
+  }, [agencyId, syncClients]);
 
   useEffect(() => {
     return subscribeSharedSync(() => {
@@ -933,6 +955,7 @@ export function AgencyDashboardClient() {
             }
           }}
           onCreateClient={createClientWorkspace}
+          onSync={syncClients}
         />
         <EditAgencyProfileModal
           open={Boolean(editingProfile)}

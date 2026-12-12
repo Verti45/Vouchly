@@ -40,6 +40,9 @@ export interface ClientWorkspace {
   name: string;
   slug: string;
   created_at: string;
+  is_active?: boolean;
+  timezone?: string | null;
+  image_url?: string | null;
 }
 
 export interface Client {
