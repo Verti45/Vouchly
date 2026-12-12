@@ -3168,9 +3168,16 @@ export function ClientFeedClient() {
                   {it.media_type === "video" && it.media_url ? (
                     <video
                       src={it.media_url}
+                      // Transparent poster replaces Android's gray play placeholder
+                      poster={
+                        it.poster_url ||
+                        "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                      }
+                      autoPlay
+                      loop
                       muted
                       playsInline
-                      preload="metadata"
+                      preload="auto"
                       className="h-full w-full object-cover"
                     />
                   ) : it.media_url ? (
