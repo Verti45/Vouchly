@@ -440,7 +440,7 @@ export function ApprovedCalendar({
   onDisapprovePost,
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
-  const [viewMode, setViewMode] = useState<"cards" | "month">("cards");
+  const [viewMode, setViewMode] = useState<"cards" | "grid" | "month">("cards");
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
   const [okapiPeeking, setOkapiPeeking] = useState(false);
   const okapiPeekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -587,21 +587,24 @@ export function ApprovedCalendar({
     return list;
   }, [viewMonth, sortedDates, byDate]);
 
-  // Approved posts in the viewed month
-  const approvedMonthPosts = useMemo(
-    () => monthPosts.filter((p) => p.post.status === "approved"),
+  // Only pending/resubmitted posts appear in the active Cards review queue
+  const pendingMonthPosts = useMemo(
+    () =>
+      monthPosts.filter(
+        (p) => p.post.status === "pending" || p.post.status === "resubmitted"
+      ),
     [monthPosts]
   );
 
   // When the first pending card changes (e.g. after approve/feedback), smoothly jump the day strip to the new first card
-  const firstApprovedDateKey = approvedMonthPosts[0]?.dateKey ?? null;
+  const firstPendingDateKey = pendingMonthPosts[0]?.dateKey ?? null;
   useEffect(() => {
-    if (viewMode === "cards" && firstApprovedDateKey) {
-      setActiveDateKey(firstApprovedDateKey);
+    if (viewMode === "cards" && firstPendingDateKey) {
+      setActiveDateKey(firstPendingDateKey);
     }
-  }, [firstApprovedDateKey, viewMode]);
+  }, [firstPendingDateKey, viewMode]);
 
-  const pendingCount = approvedMonthPosts.length;
+  const pendingCount = pendingMonthPosts.length;
   const approvedCount = useMemo(
     () => monthPosts.filter((p) => p.post.status === "approved").length,
     [monthPosts]
@@ -797,10 +800,10 @@ export function ApprovedCalendar({
         </button>
       </div>
 
-      {/* 2. Full-Width Card / Month Segmented Control */}
+      {/* 2. Full-Width Card / Grid / Month Segmented Control */}
       <div className="mb-4 shrink-0 px-[22px]">
         <div
-          className={`grid grid-cols-2 rounded-[16px] p-1 ${
+          className={`grid grid-cols-3 rounded-[16px] p-1 ${
             isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
           }`}
         >
@@ -821,6 +824,21 @@ export function ApprovedCalendar({
           </button>
           <button
             type="button"
+            onClick={() => setViewMode("grid")}
+            className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+              viewMode === "grid"
+                ? isLight
+                  ? "bg-[#111521] text-white"
+                  : "bg-white text-black"
+                : isLight
+                  ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
+                  : "bg-transparent text-neutral-400 hover:text-white"
+            }`}
+          >
+            Grid
+          </button>
+          <button
+            type="button"
             onClick={() => setViewMode("month")}
             className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
               viewMode === "month"
@@ -838,10 +856,212 @@ export function ApprovedCalendar({
       </div>
 
       {/* 3. Hero Approval Count Banner */}
+      <div className="mb-[20px] shrink-0 px-[22px]">
+        <div
+          className={`relative overflow-hidden rounded-[24px] px-6 py-[26px] text-center ${
+            isLight ? "bg-[#F4F4F5]" : "bg-white/[0.06]"
+          }`}
+        >
+          <p
+            className={`relative z-10 text-[22px] leading-[1.3] font-medium tracking-tight ${
+              isLight ? "text-[#11131A]" : "text-white"
+            }`}
+          >
+            You have{" "}
+            <span className="font-bold text-[#F96A13]">
+              {pendingCount} creative{pendingCount === 1 ? "" : "s"}
+            </span>
+            <br />
+            needed for approval
+          </p>
+          <motion.img
+            src="/icon.png"
+            alt="Okapi"
+            draggable={false}
+            onMouseEnter={() => {
+              if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+              setOkapiPeeking(true);
+            }}
+            onMouseLeave={() => {
+              setOkapiPeeking(false);
+            }}
+            onClick={triggerOkapiTapPeek}
+            initial={{ x: 0, y: 0, rotate: -48, scale: 1 }}
+            animate={
+              okapiPeeking
+                ? { x: -18, y: -18, rotate: -32, scale: 1.08 }
+                : { x: 0, y: 0, rotate: -48, scale: 1 }
+            }
+            transition={
+              okapiPeeking
+                ? { type: "spring", stiffness: 320, damping: 20 }
+                : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
+            }
+            style={{
+              position: "absolute",
+              right: "-40px",
+              bottom: "-40px",
+              width: "108px",
+              height: "108px",
+              objectFit: "contain",
+              cursor: "pointer",
+            }}
+            className="select-none"
+          />
+        </div>
+      </div>
 
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
+          {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
+          <div className="mx-[22px] mb-3 shrink-0">
+            <div
+              ref={dayStripRef}
+              onScroll={(e) => {
+                if (isProgrammaticStripScroll.current) return;
+                const strip = e.currentTarget;
+                const centerX = strip.scrollLeft + strip.clientWidth / 2;
+                let closestKey: string | null = null;
+                let minDist = Infinity;
+                for (const [key, btn] of dayBtnRefs.current.entries()) {
+                  const btnCenter = btn.offsetLeft + btn.offsetWidth / 2;
+                  const dist = Math.abs(btnCenter - centerX);
+                  if (dist < minDist) {
+                    minDist = dist;
+                    closestKey = key;
+                  }
+                }
+                if (closestKey) {
+                  const dt = parseDateKey(closestKey);
+                  if (
+                    dt.getFullYear() !== viewMonth.getFullYear() ||
+                    dt.getMonth() !== viewMonth.getMonth()
+                  ) {
+                    setViewMonth(new Date(dt.getFullYear(), dt.getMonth(), 1));
+                  }
+                }
+              }}
+              onWheel={(e) => {
+                if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                  e.preventDefault();
+                  e.currentTarget.scrollBy({
+                    left: e.deltaY * 1.1,
+                    behavior: "smooth",
+                  });
+                }
+              }}
+              onMouseDown={(e) => {
+                dayStripDragRef.current = {
+                  isDown: true,
+                  startX: e.pageX - e.currentTarget.offsetLeft,
+                  scrollLeft: e.currentTarget.scrollLeft,
+                  moved: false,
+                };
+              }}
+              onMouseMove={(e) => {
+                if (!dayStripDragRef.current.isDown) return;
+                const x = e.pageX - e.currentTarget.offsetLeft;
+                const walk = x - dayStripDragRef.current.startX;
+                if (Math.abs(walk) > 4) {
+                  dayStripDragRef.current.moved = true;
+                  e.preventDefault();
+                  e.currentTarget.scrollLeft =
+                    dayStripDragRef.current.scrollLeft - walk;
+                }
+              }}
+              onMouseUp={() => {
+                dayStripDragRef.current.isDown = false;
+              }}
+              onMouseLeave={() => {
+                dayStripDragRef.current.isDown = false;
+              }}
+              style={{
+                WebkitOverflowScrolling: "touch",
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
+              }}
+              className="flex items-center gap-1.5 overflow-x-auto px-0.5 text-center touch-pan-x select-none cursor-grab active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {weekDays.map((d) => {
+                const isActive = d.dateKey === activeDateKey;
+                const hasPosts = d.count > 0;
+                return (
+                  <button
+                    key={d.dateKey}
+                    ref={(el) => {
+                      if (el) dayBtnRefs.current.set(d.dateKey, el);
+                      else dayBtnRefs.current.delete(d.dateKey);
+                    }}
+                    type="button"
+                    onClick={() => {
+                      if (dayStripDragRef.current.moved) {
+                        dayStripDragRef.current.moved = false;
+                        return;
+                      }
+                      scrollToDayCard(d.dateKey);
+                    }}
+                    className="relative flex w-[48px] shrink-0 flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="active-calendar-day-pill"
+                        transition={{
+                          type: "spring",
+                          stiffness: 420,
+                          damping: 32,
+                        }}
+                        className={`absolute inset-0 rounded-[16px] ${
+                          isLight ? "bg-[#111521]" : "bg-white"
+                        }`}
+                      />
+                    )}
+                    <span
+                      className={`relative z-10 text-[11px] font-medium ${
+                        isActive
+                          ? isLight
+                            ? "text-white"
+                            : "text-black"
+                          : hasPosts
+                            ? "text-[#F96A13]"
+                            : "text-[#6B7280]"
+                      }`}
+                    >
+                      {d.shortWeekday}
+                    </span>
+                    <span
+                      className={`relative z-10 mt-0.5 text-[16px] tabular-nums ${
+                        isActive
+                          ? isLight
+                            ? "font-semibold text-white"
+                            : "font-semibold text-black"
+                          : hasPosts
+                            ? "font-semibold text-[#F96A13]"
+                            : isLight
+                              ? "font-medium text-[#11131A]"
+                              : "font-medium text-neutral-200"
+                      }`}
+                    >
+                      {d.dayNum}
+                    </span>
+                    <span
+                      className={`relative z-10 mt-1 h-1 w-1 rounded-full ${
+                        hasPosts
+                          ? isActive
+                            ? isLight
+                              ? "bg-white"
+                              : "bg-black"
+                            : "bg-[#F96A13]"
+                          : "bg-transparent"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Vertically Scrollable Swipeable Post Cards */}
           <div
@@ -849,7 +1069,7 @@ export function ApprovedCalendar({
             onScroll={handleVerticalScroll}
             className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {approvedMonthPosts.length === 0 ? (
+            {pendingMonthPosts.length === 0 ? (
               <div
                 className={`my-auto flex flex-col items-center justify-center rounded-[26px] border border-dashed p-10 text-center ${
                   isLight
@@ -871,7 +1091,7 @@ export function ApprovedCalendar({
               </div>
             ) : (
               <AnimatePresence mode="popLayout">
-                {approvedMonthPosts.map(({ post, dateKey }, idx) => (
+                {pendingMonthPosts.map(({ post, dateKey }, idx) => (
                   <motion.div
                     key={post.id}
                     layout
@@ -905,6 +1125,92 @@ export function ApprovedCalendar({
         </>
       )}
 
+      {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
+      {viewMode === "grid" && (
+        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(() => {
+            const approvedList = items.filter((p) => p.status === "approved");
+            if (approvedList.length === 0) {
+              return (
+                <div
+                  className={`mt-4 rounded-[24px] border border-dashed p-8 text-center ${
+                    isLight
+                      ? "border-black/[0.1] bg-white"
+                      : "border-white/[0.1] bg-[#121212]"
+                  }`}
+                >
+                  <CalendarIcon
+                    className={`mx-auto h-6 w-6 ${
+                      isLight ? "text-neutral-400" : "text-neutral-500"
+                    }`}
+                  />
+                  <p
+                    className={`mt-2.5 text-sm font-semibold ${
+                      isLight ? "text-[#11131A]" : "text-neutral-200"
+                    }`}
+                  >
+                    No approved posts yet
+                  </p>
+                  <p className="mt-1 text-xs text-[#6B7280]">
+                    Swipe right on a card to approve it and see it here.
+                  </p>
+                </div>
+              );
+            }
+            return (
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                {approvedList.map((post) => {
+                  const isVid =
+                    post.media_type === "video" ||
+                    /\.(mp4|mov|webm)(\?|$)/i.test(post.media_url ?? "");
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => onSelectPost?.(post)}
+                      className={`group relative aspect-square w-full overflow-hidden rounded-[12px] cursor-pointer ${
+                        isLight ? "bg-neutral-200" : "bg-neutral-900"
+                      }`}
+                    >
+                      {isVid && post.media_url ? (
+                        <video
+                          src={post.media_url}
+                          poster={
+                            post.poster_url ||
+                            "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                          }
+                          muted
+                          playsInline
+                          preload="auto"
+                          onLoadedMetadata={(e) => {
+                            const v = e.currentTarget;
+                            if (v.currentTime === 0 && v.duration > 0.1) {
+                              v.currentTime = 0.1;
+                            }
+                          }}
+                          className="pointer-events-none h-full w-full object-cover"
+                        />
+                      ) : post.media_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={post.media_url}
+                          alt={post.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center p-2 text-[10px] text-neutral-500">
+                          {post.title}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* ── COMPACT MONTH GRID VIEW (collapses smoothly to 1 week row on scroll) ── */}
       {viewMode === "month" && (
@@ -1035,9 +1341,12 @@ export function ApprovedCalendar({
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts
-                ? approvedMonthPosts
+                ? pendingMonthPosts
                 : (byDate.get(activeDateKey) ?? [])
-                    .filter((p) => p.status === "approved")
+                    .filter(
+                      (p) =>
+                        p.status === "pending" || p.status === "resubmitted"
+                    )
                     .map((post) => ({
                       post,
                       dateKey: activeDateKey,
