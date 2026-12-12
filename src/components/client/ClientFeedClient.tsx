@@ -91,7 +91,7 @@ const PreviewAnnotationCanvas = dynamic(
   { ssr: false }
 );
 
-type ClientTab = "feed" | "search" | "approved" | "profile";
+type ClientTab = "feed" | "search" | "approved" | "approved_posts" | "profile";
 type PlatformFilter = "all" | SocialPlatform;
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -3023,6 +3023,19 @@ export function ClientFeedClient() {
         </div>
       )}
 
+      {activeTab === "approved_posts" && (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2 pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ApprovedGridView
+            items={approvedItems}
+            isLight={isLight}
+            onSelectItem={(item) => {
+              setFocusedItemId(item.id);
+              setActiveTab("feed");
+            }}
+          />
+        </div>
+      )}
+
       {activeTab === "approved" &&
         (isLoadingFeed ? (
           <section
@@ -3431,26 +3444,28 @@ export function ClientFeedClient() {
       >
           <div className="pointer-events-auto flex h-[62px] w-full items-center justify-around rounded-full border border-white/[0.08] bg-[#16161A]/90 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
             {[
-              { id: "feed" as const, label: "Home" },
+              { id: "approved" as const, label: "Home" },
               { id: "search" as const, label: "Search" },
-              { id: "approved" as const, label: "Approve" },
+              { id: "approved_posts" as const, label: "Approve" },
               { id: "profile" as const, label: "Profile" },
             ].map((tab) => {
-              const active = activeTab === tab.id;
+              const active =
+                activeTab === tab.id ||
+                (tab.id === "approved" && activeTab === "feed");
               return (
                 <button
                   key={tab.id}
                   type="button"
                   aria-label={tab.label}
                   onClick={() => {
-                    if (tab.id !== "feed") setFocusedItemId(null);
+                    setFocusedItemId(null);
                     setActiveTab(tab.id);
                   }}
                   className={`relative flex h-12 flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active ? "bg-white/[0.14]" : "hover:bg-white/[0.06]"
                   }`}
                 >
-                  {tab.id === "feed" && (
+                  {tab.id === "approved" && (
                     <Home
                       className={`h-6 w-6 ${
                         active ? "text-white" : "text-zinc-300"
@@ -3464,7 +3479,7 @@ export function ClientFeedClient() {
                       }`}
                     />
                   )}
-                  {tab.id === "approved" && (
+                  {tab.id === "approved_posts" && (
                     <span className="relative">
                       <CheckCircle2
                         className={`h-6 w-6 ${
