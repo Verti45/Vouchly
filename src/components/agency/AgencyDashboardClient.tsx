@@ -1,5 +1,6 @@
 "use client";
 
+import { toLocalDateKey } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
@@ -555,6 +556,7 @@ export function AgencyDashboardClient() {
     caption: string;
     platform: SocialPlatform;
     plannedPostDate: string;
+    plannedPostTime: string;
     file: File | null;
     files?: File[];
     musicFile?: File | null;
@@ -583,7 +585,9 @@ export function AgencyDashboardClient() {
     const { media_path, media_type } = uploaded[0];
 
     const plannedIso = payload.plannedPostDate
-      ? `${payload.plannedPostDate}T12:00:00.000Z`
+      ? new Date(
+          `${payload.plannedPostDate}T${payload.plannedPostTime || "12:00"}`,
+        ).toISOString()
       : null;
 
     const res = await fetch("/api/content", {
@@ -1382,7 +1386,7 @@ export function AgencyDashboardClient() {
                     {item.planned_post_date && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {item.planned_post_date.slice(0, 10)}
+                        {toLocalDateKey(item.planned_post_date)}
                       </span>
                     )}
                   </div>

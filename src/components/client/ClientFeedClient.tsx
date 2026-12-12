@@ -3244,8 +3244,9 @@ export function ClientFeedClient() {
                     setFocusedItemId(it.id);
                     setActiveTab("feed");
                   }}
-                  className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900 cursor-pointer"
+                  className="relative w-full cursor-pointer"
                 >
+                  <div className="aspect-[3/4] w-full overflow-hidden bg-neutral-900">
                   {it.media_type === "video" && it.media_url ? (
                     <video
                       src={it.media_url}
@@ -3269,6 +3270,21 @@ export function ClientFeedClient() {
                       className="h-full w-full object-cover"
                     />
                   ) : null}
+                  </div>
+                  {it.planned_post_date && (
+                    <p
+                      className={`py-1.5 text-center text-[11px] font-medium ${
+                        isLight ? "text-neutral-600" : "text-neutral-400"
+                      }`}
+                    >
+                      {new Date(it.planned_post_date).toLocaleString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
                   {it.media_type === "video" && (
                     <span
                       aria-hidden="true"

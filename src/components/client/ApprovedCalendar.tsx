@@ -1,5 +1,6 @@
 "use client";
 
+import { toLocalDateKey } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AnimatePresence,
@@ -480,7 +481,9 @@ export function ApprovedCalendar({
   const { byDate, sortedDates } = useMemo(() => {
     const map = new Map<string, CalendarPost[]>();
     for (const item of items) {
-      const key = item.planned_post_date?.slice(0, 10) || todayKey;
+      const key = item.planned_post_date
+        ? toLocalDateKey(item.planned_post_date)
+        : todayKey;
       const list = map.get(key) ?? [];
       list.push(item);
       map.set(key, list);

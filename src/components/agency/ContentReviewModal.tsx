@@ -1,5 +1,6 @@
 "use client";
 
+import { toLocalDateKey } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -1236,7 +1237,7 @@ export function ContentReviewModal({
             <div className="flex items-center justify-between gap-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-5 py-3 shrink-0">
               <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                 <Calendar className="h-3.5 w-3.5" />
-                <span>Planned: {detail.planned_post_date?.slice(0, 10) ?? "Unscheduled"}</span>
+                <span>Planned: {detail.planned_post_date ? toLocalDateKey(detail.planned_post_date) : "Unscheduled"}</span>
               </span>
               <label className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-700 dark:hover:bg-zinc-200 cursor-pointer transition">
                 {reuploadingId === detail.id ? (

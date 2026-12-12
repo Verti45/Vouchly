@@ -1,5 +1,6 @@
 "use client";
 
+import { toLocalDateKey } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -140,7 +141,7 @@ export function AgencyOverviewCalendar({
     const map = new Map<string, SharedContentItem[]>();
     const noDate: SharedContentItem[] = [];
     for (const item of filteredItems) {
-      const key = item.planned_post_date?.slice(0, 10);
+      const key = item.planned_post_date && toLocalDateKey(item.planned_post_date);
       if (key && /^\d{4}-\d{2}-\d{2}$/.test(key)) {
         const list = map.get(key) ?? [];
         list.push(item);

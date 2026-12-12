@@ -20,6 +20,7 @@ interface UploadContentModalProps {
     caption: string;
     platform: SocialPlatform;
     plannedPostDate: string;
+    plannedPostTime: string;
     file: File | null;
     files?: File[];
     musicFile?: File | null;
@@ -64,6 +65,7 @@ export function UploadContentModal({
   const [caption, setCaption] = useState("");
   const [platform, setPlatform] = useState<SocialPlatform>("instagram");
   const [plannedPostDate, setPlannedPostDate] = useState("");
+  const [plannedPostTime, setPlannedPostTime] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [musicFile, setMusicFile] = useState<File | null>(null);
@@ -97,6 +99,7 @@ export function UploadContentModal({
       setTitle("");
       setCaption("");
       setPlannedPostDate("");
+      setPlannedPostTime("");
       setFile(null);
       setFiles([]);
       setMusicFile(null);
@@ -227,6 +230,7 @@ export function UploadContentModal({
         caption: caption.trim(),
         platform,
         plannedPostDate,
+        plannedPostTime,
         file: processedFile,
         files: compressedFiles,
         musicFile,
@@ -235,6 +239,7 @@ export function UploadContentModal({
       setTitle("");
       setCaption("");
       setPlannedPostDate("");
+      setPlannedPostTime("");
       setFile(null);
       setFiles([]);
       setMusicFile(null);
@@ -620,6 +625,18 @@ export function UploadContentModal({
               type="date"
               value={plannedPostDate}
               onChange={(e) => setPlannedPostDate(e.target.value)}
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+              Planned Post Time (optional)
+            </label>
+            <input
+              type="time"
+              value={plannedPostTime}
+              onChange={(e) => setPlannedPostTime(e.target.value)}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 focus:border-amber-500 focus:outline-none"
             />
           </div>
