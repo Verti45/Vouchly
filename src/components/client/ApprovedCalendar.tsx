@@ -800,10 +800,10 @@ export function ApprovedCalendar({
         </button>
       </div>
 
-      {/* 2. Full-Width Card / Grid / Month Segmented Control */}
+      {/* 2. Full-Width Card / Month Segmented Control */}
       <div className="mb-4 shrink-0 px-[22px]">
         <div
-          className={`grid grid-cols-3 rounded-[16px] p-1 ${
+          className={`grid grid-cols-2 rounded-[16px] p-1 ${
             isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
           }`}
         >
@@ -821,21 +821,6 @@ export function ApprovedCalendar({
             }`}
           >
             Card
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("grid")}
-            className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
-              viewMode === "grid"
-                ? isLight
-                  ? "bg-[#111521] text-white"
-                  : "bg-white text-black"
-                : isLight
-                  ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
-                  : "bg-transparent text-neutral-400 hover:text-white"
-            }`}
-          >
-            Grid
           </button>
           <button
             type="button"

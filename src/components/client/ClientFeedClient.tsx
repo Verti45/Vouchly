@@ -2598,16 +2598,22 @@ export function ClientFeedClient() {
                                   : item.comment;
                               return (
                                 <div key={item.id} className="flex items-start gap-3">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src="/icon.png"
-                                    alt="Okapi"
-                                    className="h-8 w-8 shrink-0 object-contain"
-                                  />
+                                  {userProfile.avatarUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={userProfile.avatarUrl}
+                                      alt={userProfile.name}
+                                      className="h-8 w-8 shrink-0 rounded-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[11px] font-bold text-amber-700">
+                                      {userProfile.name.slice(0, 2).toUpperCase()}
+                                    </div>
+                                  )}
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-1.5">
                                       <span className="text-xs font-semibold text-neutral-950">
-                                        You
+                                        {userProfile.name}
                                       </span>
                                       <span className="text-[11px] text-neutral-400">
                                         {ageLabel}
@@ -2638,16 +2644,22 @@ export function ClientFeedClient() {
                             })}
                             {draftComments.map((draft) => (
                               <div key={draft.id} className="flex items-start gap-3">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src="/icon.png"
-                                  alt="Okapi"
-                                  className="h-8 w-8 shrink-0 object-contain"
-                                />
+                                {userProfile.avatarUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={userProfile.avatarUrl}
+                                    alt={userProfile.name}
+                                    className="h-8 w-8 shrink-0 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[11px] font-bold text-amber-700">
+                                    {userProfile.name.slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-xs font-semibold text-neutral-950">
-                                      You
+                                      {userProfile.name}
                                     </span>
                                     {draft.timestamp !== null && (
                                       <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-neutral-600">
@@ -2680,12 +2692,18 @@ export function ClientFeedClient() {
                       {/* Pinned Bottom Pill Input */}
                       <div className="shrink-0 border-t border-neutral-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-center gap-2.5">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src="/icon.png"
-                            alt="Okapi"
-                            className="h-8 w-8 shrink-0 object-contain"
-                          />
+                          {userProfile.avatarUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={userProfile.avatarUrl}
+                              alt={userProfile.name}
+                              className="h-8 w-8 shrink-0 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-[11px] font-bold text-amber-700">
+                              {userProfile.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
                           <div className="flex flex-1 items-center rounded-full border border-neutral-200 bg-neutral-50 px-3.5 py-1.5 focus-within:border-neutral-400">
                             <input
                               type="text"
@@ -2992,9 +3010,6 @@ export function ClientFeedClient() {
                       className="h-full w-full object-cover"
                     />
                   ) : null}
-                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
-                    {it.status === "changes_requested" ? "changes" : it.status}
-                  </span>
                 </button>
               ))}
           </div>
@@ -3442,7 +3457,7 @@ export function ClientFeedClient() {
         onSubmit={handleFeedbackSubmit}
       />
       {/* Floating Instagram-style Dark-Mode Pill Navigation Bar (hidden in full-screen feed, comments, or active tool) */}
-      {activeTab !== "feed" && !showCommentInput && !captionExpanded && !activeTool && (
+      {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
           className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
