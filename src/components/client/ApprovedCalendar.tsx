@@ -1143,13 +1143,13 @@ export function ApprovedCalendar({
 
       {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
       {viewMode === "grid" && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-[22px] pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(() => {
             const approvedList = items.filter((p) => p.status === "approved");
             if (approvedList.length === 0) {
               return (
                 <div
-                  className={`mt-4 rounded-[24px] border border-dashed p-8 text-center ${
+                  className={`mx-[22px] mt-4 rounded-[24px] border border-dashed p-8 text-center ${
                     isLight
                       ? "border-black/[0.1] bg-white"
                       : "border-white/[0.1] bg-[#121212]"
@@ -1174,7 +1174,7 @@ export function ApprovedCalendar({
               );
             }
             return (
-              <div className="grid grid-cols-3 gap-2 pt-1">
+              <div className="grid grid-cols-3 gap-0.5">
                 {approvedList.map((post) => {
                   const isVid =
                     post.media_type === "video" ||
@@ -1184,7 +1184,7 @@ export function ApprovedCalendar({
                       key={post.id}
                       type="button"
                       onClick={() => onSelectPost?.(post)}
-                      className={`group relative aspect-square w-full overflow-hidden rounded-[12px] cursor-pointer ${
+                      className={`group relative aspect-[3/4] w-full overflow-hidden cursor-pointer ${
                         isLight ? "bg-neutral-200" : "bg-neutral-900"
                       }`}
                     >
@@ -1218,6 +1218,14 @@ export function ApprovedCalendar({
                         <div className="flex h-full w-full items-center justify-center p-2 text-[10px] text-neutral-500">
                           {post.title}
                         </div>
+                      )}
+                      {isVid && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white text-neutral-900 shadow"
+                        >
+                          <Play className="h-3 w-3 fill-current" />
+                        </span>
                       )}
                     </button>
                   );

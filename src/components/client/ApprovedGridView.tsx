@@ -37,7 +37,7 @@ export function ApprovedGridView({
         {Array.from({ length: 9 }).map((_, idx) => (
           <div
             key={idx}
-            className={`aspect-square w-full animate-pulse ${
+            className={`aspect-[3/4] w-full animate-pulse ${
               isLight ? "bg-black/[0.06]" : "bg-white/[0.06]"
             }`}
           />
@@ -69,7 +69,7 @@ export function ApprovedGridView({
             type="button"
             onClick={() => onSelectItem(item)}
             aria-label={`View ${item.title}`}
-            className={`group relative aspect-square w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 cursor-pointer ${
+            className={`group relative aspect-[3/4] w-full overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400 cursor-pointer ${
               isLight ? "bg-neutral-200" : "bg-neutral-900"
             }`}
           >
@@ -94,7 +94,7 @@ export function ApprovedGridView({
                 />
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm"
+                  className="pointer-events-none absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white text-neutral-900 shadow"
                 >
                   <Play className="h-3 w-3 translate-x-[0.5px] fill-current" />
                 </span>

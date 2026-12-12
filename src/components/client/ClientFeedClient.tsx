@@ -305,23 +305,16 @@ export function ClientFeedClient() {
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
-  // The navbar is a search bar only while the user is typing
-  const [searchTyping, setSearchTyping] = useState(false);
   // Height of the on-screen keyboard, so the search bar can sit above it
   const [keyboardInset, setKeyboardInset] = useState(0);
 
   useEffect(() => {
     const viewport = window.visualViewport;
     if (activeTab !== "search" || !viewport) return;
-    let lastHeight = viewport.height;
-    const update = () => {
-      // Android's back button hides the keyboard without blurring the input
-      if (viewport.height - lastHeight > 120) searchInputRef.current?.blur();
-      lastHeight = viewport.height;
+    const update = () =>
       setKeyboardInset(
         Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
       );
-    };
     update();
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -3195,8 +3188,8 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]">
-          <div className="grid flex-1 grid-cols-3 content-start gap-1.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]">
+          <div className="grid flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
                 const q = searchQuery.trim().toLowerCase();
@@ -3216,7 +3209,7 @@ export function ClientFeedClient() {
                     setFocusedItemId(it.id);
                     setActiveTab("feed");
                   }}
-                  className="relative aspect-square w-full overflow-hidden rounded-xl bg-neutral-900 cursor-pointer"
+                  className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-900 cursor-pointer"
                 >
                   {it.media_type === "video" && it.media_url ? (
                     <video
@@ -3241,6 +3234,14 @@ export function ClientFeedClient() {
                       className="h-full w-full object-cover"
                     />
                   ) : null}
+                  {it.media_type === "video" && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white text-neutral-900 shadow"
+                    >
+                      <Play className="h-3 w-3 fill-current" />
+                    </span>
+                  )}
                 </button>
               ))}
           </div>
@@ -3575,7 +3576,7 @@ export function ClientFeedClient() {
         <div
           className={`fixed right-4 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md ${
             (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool
-              ? "bottom-[calc(max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))+60px+0.75rem)]"
+              ? "bottom-[calc(max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))+54px+0.75rem)]"
               : "bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))]"
           }`}
         >
@@ -3693,13 +3694,13 @@ export function ClientFeedClient() {
           className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
           style={{ transform: `translateY(-${keyboardInset}px)` }}
         >
-          {activeTab === "search" && searchTyping ? (
-            <div className="pointer-events-auto flex h-[60px] w-full items-center">
+          {activeTab === "search" ? (
+            <div className="pointer-events-auto flex h-[54px] w-full items-center">
               <motion.div
                 initial={{ width: "35%", opacity: 0.4 }}
                 animate={{ width: "100%", opacity: 1 }}
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className={`mx-auto flex h-[60px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
+                className={`mx-auto flex h-[54px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
                   isLight
                     ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                     : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
@@ -3714,7 +3715,6 @@ export function ClientFeedClient() {
                   aria-label="Search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onBlur={() => setSearchTyping(false)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
@@ -3739,7 +3739,7 @@ export function ClientFeedClient() {
             </div>
           ) : (
           <div
-            className={`pointer-events-auto flex h-[60px] w-full items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[54px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl transition-colors ${
               isLight
                 ? "border-neutral-200/80 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                 : "border-white/[0.08] bg-[#16161A]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
@@ -3748,7 +3748,6 @@ export function ClientFeedClient() {
             {[
               { id: "approved" as const, label: "Home" },
               { id: "search" as const, label: "Search" },
-              { id: "approved_posts" as const, label: "Approve" },
               { id: "profile" as const, label: "Profile" },
             ].map((tab) => {
               const active = activeTab === tab.id;
@@ -3761,10 +3760,7 @@ export function ClientFeedClient() {
                     setFocusedItemId(null);
                     if (tab.id === "search") {
                       // Phones only open the keyboard if focus happens inside the tap
-                      flushSync(() => {
-                        setActiveTab(tab.id);
-                        setSearchTyping(true);
-                      });
+                      flushSync(() => setActiveTab(tab.id));
                       searchInputRef.current?.focus();
                       return;
                     }
@@ -3796,29 +3792,6 @@ export function ClientFeedClient() {
                       }`}
                       strokeWidth={active ? 2.75 : 1.9}
                     />
-                  )}
-                  {tab.id === "approved_posts" && (
-                    <span className="relative">
-                      <CheckCircle2
-                        className={`h-6 w-6 ${
-                          active
-                            ? isLight
-                              ? "fill-neutral-950 text-white"
-                              : "fill-white text-[#0B0C0E]"
-                            : isLight
-                              ? "text-neutral-950"
-                              : "text-white"
-                        }`}
-                        strokeWidth={1.9}
-                      />
-                      {allPendingItems.length > 0 && (
-                        <span
-                          className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#F96A13] ring-2 ${
-                            isLight ? "ring-white" : "ring-[#16161A]"
-                          }`}
-                        />
-                      )}
-                    </span>
                   )}
                   {tab.id === "profile" && (
                     <span
