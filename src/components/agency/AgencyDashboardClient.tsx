@@ -1,6 +1,6 @@
 "use client";
 
-import { toLocalDateKey } from "@/lib/utils";
+import { formatPostDateTime } from "@/lib/utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
@@ -1386,7 +1386,7 @@ export function AgencyDashboardClient() {
                     {item.planned_post_date && (
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {toLocalDateKey(item.planned_post_date)}
+                        {formatPostDateTime(item.planned_post_date)}
                       </span>
                     )}
                   </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPostDateTime } from "@/lib/utils";
 import { useState, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -3272,13 +3273,8 @@ export function ClientFeedClient() {
                   ) : null}
                   </div>
                   {it.planned_post_date && (
-                    <p className="pointer-events-none absolute bottom-2 left-2 text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-                      {new Date(it.planned_post_date).toLocaleString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
+                    <p className="pointer-events-none absolute bottom-2 left-2 text-[13px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+                      {formatPostDateTime(it.planned_post_date)}
                     </p>
                   )}
                   {it.media_type === "video" && (
