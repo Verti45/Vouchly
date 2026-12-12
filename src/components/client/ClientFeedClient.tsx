@@ -3272,11 +3272,7 @@ export function ClientFeedClient() {
                   ) : null}
                   </div>
                   {it.planned_post_date && (
-                    <p
-                      className={`py-1.5 text-center text-[11px] font-medium ${
-                        isLight ? "text-neutral-600" : "text-neutral-400"
-                      }`}
-                    >
+                    <p className="pointer-events-none absolute bottom-2 left-2 text-[11px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
                       {new Date(it.planned_post_date).toLocaleString("en-US", {
                         month: "short",
                         day: "numeric",
