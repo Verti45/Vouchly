@@ -3273,7 +3273,7 @@ export function ClientFeedClient() {
                   ) : null}
                   </div>
                   {it.planned_post_date && (
-                    <p className="pointer-events-none absolute bottom-2 left-2 text-[13px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+                    <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
                       {formatPostDateTime(it.planned_post_date)}
                     </p>
                   )}
