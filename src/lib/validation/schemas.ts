@@ -27,12 +27,20 @@ export const createContentSchema = z.object({
   platform: z.string().trim().min(1).max(60),
   planned_post_date: z.string().datetime().nullable().optional(),
   media_path: z.string().trim().min(1).max(500),
+  media_paths: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
   media_type: z.string().trim().min(1).max(100),
+  music_path: z.string().trim().min(1).max(500).nullable().optional(),
+  music_title: z.string().trim().min(1).max(200).nullable().optional(),
+  music_start_time: z.number().int().min(0).max(36000).optional(),
 });
 
 export const createVersionSchema = z.object({
   media_path: z.string().trim().min(1).max(500),
+  media_paths: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
   media_type: z.string().trim().min(1).max(100),
+  music_path: z.string().trim().min(1).max(500).nullable().optional(),
+  music_title: z.string().trim().min(1).max(200).nullable().optional(),
+  music_start_time: z.number().int().min(0).max(36000).optional(),
 });
 
 export const annotationShapeSchema = z.object({
@@ -102,7 +110,7 @@ export const createUploadUrlSchema = z.object({
   content_type: z
     .string()
     .trim()
-    .regex(/^(image|video)\/[a-zA-Z0-9.+-]+$/, "Only image and video uploads are allowed"),
+    .regex(/^(image|video|audio)\/[a-zA-Z0-9.+-]+$/, "Only image, video, and audio uploads are allowed"),
 });
 
 export const createSignedReadUrlSchema = z.object({

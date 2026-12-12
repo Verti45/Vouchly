@@ -100,6 +100,25 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  if (
+    data.media_paths?.some(
+      (p) => !isValidWorkspaceMediaPath(p, client.agency_id, client.id)
+    )
+  ) {
+    return NextResponse.json(
+      { error: "Invalid media_paths for this workspace" },
+      { status: 400 }
+    );
+  }
+  if (
+    data.music_path &&
+    !isValidWorkspaceMediaPath(data.music_path, client.agency_id, client.id)
+  ) {
+    return NextResponse.json(
+      { error: "Invalid music_path for this workspace" },
+      { status: 400 }
+    );
+  }
 
   const { data: contentRow, error: contentError } = await supabase
     .from("content")
@@ -129,7 +148,11 @@ export async function POST(request: NextRequest) {
       content_id: contentRow.id,
       version_number: 1,
       media_path: data.media_path,
+      media_paths: data.media_paths?.length ? data.media_paths : null,
       media_type: data.media_type,
+      music_path: data.music_path ?? null,
+      music_title: data.music_title ?? null,
+      music_start_time: data.music_start_time ?? 0,
       created_by: user.id,
     })
     .select("*")

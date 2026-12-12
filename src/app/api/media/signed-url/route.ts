@@ -4,7 +4,9 @@ import { createSignedReadUrlSchema } from "@/lib/validation/schemas";
 import { getR2PublicUrl, isR2MediaPath } from "@/lib/r2";
 
 export async function POST(request: NextRequest) {
-  const guard = await guardApiRequest(request, createSignedReadUrlSchema);
+  const guard = await guardApiRequest(request, createSignedReadUrlSchema, {
+    rateLimit: { limit: 300, windowMs: 60_000 },
+  });
   if (!guard.ok) return guard.response;
 
   const { supabase, data } = guard;
@@ -13,7 +15,9 @@ export async function POST(request: NextRequest) {
   const { data: version, error: versionError } = await supabase
     .from("content_versions")
     .select("id")
-    .eq("media_path", data.media_path)
+    .or(
+      `media_path.eq."${data.media_path}",media_paths.cs.{"${data.media_path}"},music_path.eq."${data.media_path}"`
+    )
     .limit(1)
     .maybeSingle();
 

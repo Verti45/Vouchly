@@ -645,7 +645,11 @@ export function ClientFeedClient() {
                   id: string;
                   version_number: number;
                   media_path: string;
+                  media_paths?: string[] | null;
                   media_type: string;
+                  music_path?: string | null;
+                  music_title?: string | null;
+                  music_start_time?: number | null;
                 } | null;
               }
             >;
@@ -655,22 +659,51 @@ export function ClientFeedClient() {
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
                 const version = row.current_version;
-                let signedUrl = "";
-                if (version?.media_path) {
+                const paths =
+                  version?.media_paths && version.media_paths.length > 0
+                    ? version.media_paths
+                    : version?.media_path
+                      ? [version.media_path]
+                      : [];
+                const signedUrls = (
+                  await Promise.all(
+                    paths.map(async (p) => {
+                      try {
+                        const urlRes = await fetch("/api/media/signed-url", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ media_path: p }),
+                        });
+                        if (urlRes.ok) {
+                          const urlJson = (await urlRes.json()) as {
+                            signed_url?: string;
+                          };
+                          return urlJson.signed_url ?? "";
+                        }
+                      } catch {
+                        // Leave empty if signing fails
+                      }
+                      return "";
+                    })
+                  )
+                ).filter(Boolean);
+                const signedUrl = signedUrls[0] ?? "";
+                let musicUrl = "";
+                if (version?.music_path) {
                   try {
-                    const urlRes = await fetch("/api/media/signed-url", {
+                    const mRes = await fetch("/api/media/signed-url", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ media_path: version.media_path }),
+                      body: JSON.stringify({ media_path: version.music_path }),
                     });
-                    if (urlRes.ok) {
-                      const urlJson = (await urlRes.json()) as {
+                    if (mRes.ok) {
+                      const mJson = (await mRes.json()) as {
                         signed_url?: string;
                       };
-                      signedUrl = urlJson.signed_url ?? "";
+                      musicUrl = mJson.signed_url ?? "";
                     }
                   } catch {
-                    // Leave media_url empty if signing fails
+                    // Leave music_url empty if signing fails
                   }
                 }
                 return {
@@ -679,6 +712,10 @@ export function ClientFeedClient() {
                     ? ("video" as const)
                     : ("image" as const),
                   media_url: signedUrl,
+                  media_urls: signedUrls.length > 1 ? signedUrls : undefined,
+                  music_url: musicUrl || undefined,
+                  music_title: version?.music_title ?? undefined,
+                  music_start_time: version?.music_start_time ?? 0,
                   version_number: version?.version_number ?? 1,
                 };
               })
@@ -1829,27 +1866,86 @@ export function ClientFeedClient() {
                             : ""
                         } ${isLight ? "bg-neutral-100" : "bg-black"}`}
                       >
-                        {currentItem.media_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={currentItem.media_url}
-                            alt={currentItem.title}
-                            draggable={false}
-                            style={{
-                              transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomScale})`,
-                              transition:
-                                isPanning || pinchStartRef.current
-                                  ? "none"
-                                  : "transform 160ms ease-out",
-                            }}
-                            className="h-full w-full select-none object-contain"
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
-                            <ImageIcon className="h-8 w-8 opacity-60" />
-                            <span className="text-xs">No media attached</span>
-                          </div>
-                        )}
+                        {(() => {
+                          const slides =
+                            currentItem.media_urls && currentItem.media_urls.length > 0
+                              ? currentItem.media_urls
+                              : currentItem.media_url
+                                ? [currentItem.media_url]
+                                : [];
+                          const safeIdx = Math.min(carouselSlideIdx, Math.max(0, slides.length - 1));
+                          const activeSlideUrl = slides[safeIdx] ?? "";
+                          return activeSlideUrl ? (
+                            <>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={activeSlideUrl}
+                                alt={currentItem.title}
+                                draggable={false}
+                                style={{
+                                  transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomScale})`,
+                                  transition:
+                                    isPanning || pinchStartRef.current
+                                      ? "none"
+                                      : "transform 160ms ease-out",
+                                }}
+                                className="h-full w-full select-none object-contain"
+                              />
+                              {slides.length > 1 && (
+                                <>
+                                  <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                                    {safeIdx + 1} / {slides.length}
+                                  </span>
+                                  {safeIdx > 0 && (
+                                    <button
+                                      type="button"
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      onClick={() => setCarouselSlideIdx((i) => Math.max(0, i - 1))}
+                                      className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
+                                      aria-label="Previous slide"
+                                    >
+                                      ‹
+                                    </button>
+                                  )}
+                                  {safeIdx < slides.length - 1 && (
+                                    <button
+                                      type="button"
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                      onClick={() =>
+                                        setCarouselSlideIdx((i) => Math.min(slides.length - 1, i + 1))
+                                      }
+                                      className="absolute right-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
+                                      aria-label="Next slide"
+                                    >
+                                      ›
+                                    </button>
+                                  )}
+                                  <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-sm">
+                                    {slides.map((_, idx) => (
+                                      <button
+                                        key={idx}
+                                        type="button"
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onClick={() => setCarouselSlideIdx(idx)}
+                                        aria-label={`Slide ${idx + 1}`}
+                                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                          idx === safeIdx
+                                            ? "w-3 bg-white"
+                                            : "w-1.5 bg-white/45 hover:bg-white/75"
+                                        }`}
+                                      />
+                                    ))}
+                                  </div>
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center gap-2 text-neutral-500">
+                              <ImageIcon className="h-8 w-8 opacity-60" />
+                              <span className="text-xs">No media attached</span>
+                            </div>
+                          );
+                        })()}
                         {zoomScale > 1.05 && (
                           <button
                             type="button"
@@ -1859,6 +1955,42 @@ export function ClientFeedClient() {
                           >
                             {Math.round(zoomScale * 100)}% · Reset
                           </button>
+                        )}
+                        {currentItem.music_url && (
+                          <div
+                            onPointerDown={(e) => e.stopPropagation()}
+                            className="absolute bottom-5 right-4 z-20"
+                          >
+                            <audio
+                              key={currentItem.music_url}
+                              src={currentItem.music_url}
+                              autoPlay
+                              loop
+                              onLoadedMetadata={(e) => {
+                                const start = currentItem.music_start_time ?? 0;
+                                if (start > 0 && Number.isFinite(e.currentTarget.duration)) {
+                                  e.currentTarget.currentTime = Math.min(start, e.currentTarget.duration);
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                const audio = e.currentTarget.parentElement?.querySelector("audio");
+                                if (!audio) return;
+                                if (audio.paused) {
+                                  void audio.play();
+                                } else {
+                                  audio.pause();
+                                }
+                              }}
+                              className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-xs text-white backdrop-blur-md transition hover:bg-black/80 cursor-pointer"
+                              title={currentItem.music_title ? `Play / Pause: ${currentItem.music_title}` : "Play / Pause music"}
+                              aria-label="Toggle music"
+                            >
+                              ♪
+                            </button>
+                          </div>
                         )}
                       </div>
                     </div>

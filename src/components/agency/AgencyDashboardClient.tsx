@@ -570,6 +570,7 @@ export function AgencyDashboardClient() {
     file: File | null;
     files?: File[];
     musicFile?: File | null;
+    musicStartTime?: number;
   }) {
     const uploadFiles =
       payload.files && payload.files.length > 0
@@ -588,9 +589,9 @@ export function AgencyDashboardClient() {
     const uploaded = await Promise.all(
       uploadFiles.map((f) => uploadFileToStorage(payload.clientId, f))
     );
-    if (payload.musicFile) {
-      await uploadFileToStorage(payload.clientId, payload.musicFile);
-    }
+    const musicUpload = payload.musicFile
+      ? await uploadFileToStorage(payload.clientId, payload.musicFile)
+      : null;
     const { media_path, media_type } = uploaded[0];
 
     const plannedIso = payload.plannedPostDate
@@ -607,7 +608,11 @@ export function AgencyDashboardClient() {
         platform: payload.platform,
         planned_post_date: plannedIso,
         media_path,
+        media_paths: uploaded.length > 1 ? uploaded.map((u) => u.media_path) : undefined,
         media_type,
+        music_path: musicUpload?.media_path ?? null,
+        music_title: payload.musicFile?.name ?? null,
+        music_start_time: payload.musicStartTime ?? 0,
       }),
     });
     const json = await res.json();

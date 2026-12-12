@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock, Play, Pause } from "lucide-react";
 import type { ClientWorkspace, SocialPlatform } from "@/types/database";
 import { compressImageForUpload } from "@/lib/compressImage";
 import { compressVideoForUpload } from "@/lib/compressVideo";
@@ -23,6 +23,7 @@ interface UploadContentModalProps {
     file: File | null;
     files?: File[];
     musicFile?: File | null;
+    musicStartTime?: number;
   }) => Promise<void> | void;
 }
 
@@ -35,6 +36,13 @@ const PLATFORMS: { value: SocialPlatform; label: string }[] = [
   { value: "facebook", label: "Facebook" },
   { value: "x", label: "X (Twitter)" },
 ];
+
+function formatTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${rem.toString().padStart(2, "0")}`;
+}
 
 function filenameToTitle(filename: string): string {
   const withoutExt = filename.replace(/\.[^/.]+$/, "");
@@ -59,6 +67,10 @@ export function UploadContentModal({
   const [file, setFile] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [musicFile, setMusicFile] = useState<File | null>(null);
+  const [musicDuration, setMusicDuration] = useState(0);
+  const [musicStartTime, setMusicStartTime] = useState(0);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const [dragSlideIdx, setDragSlideIdx] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -88,6 +100,9 @@ export function UploadContentModal({
       setFile(null);
       setFiles([]);
       setMusicFile(null);
+      setMusicDuration(0);
+      setMusicStartTime(0);
+      setMusicPlaying(false);
       setErrorMsg(null);
       setVideoProgress(null);
       return;
@@ -114,6 +129,11 @@ export function UploadContentModal({
     if (!file) return null;
     return URL.createObjectURL(file);
   }, [file]);
+
+  const musicPreviewUrl = useMemo(() => {
+    if (!musicFile) return null;
+    return URL.createObjectURL(musicFile);
+  }, [musicFile]);
 
   useEffect(() => {
     return () => {
@@ -210,6 +230,7 @@ export function UploadContentModal({
         file: processedFile,
         files: compressedFiles,
         musicFile,
+        musicStartTime: musicFile ? musicStartTime : undefined,
       });
       setTitle("");
       setCaption("");
@@ -408,6 +429,60 @@ export function UploadContentModal({
                 onChange={(e) => applySelectedFiles(e.target.files)}
               />
             </label>
+            {musicFile && (
+              <div className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2.5 space-y-2">
+                <audio
+                  ref={musicAudioRef}
+                  src={musicPreviewUrl ?? undefined}
+                  onLoadedMetadata={(e) => {
+                    const dur = e.currentTarget.duration;
+                    if (Number.isFinite(dur)) setMusicDuration(dur);
+                    setMusicStartTime(0);
+                  }}
+                  onEnded={() => setMusicPlaying(false)}
+                />
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const audio = musicAudioRef.current;
+                      if (!audio) return;
+                      if (musicPlaying) {
+                        audio.pause();
+                        setMusicPlaying(false);
+                      } else {
+                        audio.currentTime = musicStartTime;
+                        void audio.play();
+                        setMusicPlaying(true);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-300 hover:bg-amber-500/25 transition-colors"
+                  >
+                    {musicPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    {musicPlaying ? "Pause" : "Preview"}
+                  </button>
+                  <span>
+                    Start at <strong className="text-zinc-200">{formatTime(musicStartTime)}</strong>
+                    {musicDuration > 0 ? ` / ${formatTime(musicDuration)}` : ""}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, Math.floor(musicDuration))}
+                  step={1}
+                  value={musicStartTime}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setMusicStartTime(next);
+                    if (musicAudioRef.current) {
+                      musicAudioRef.current.currentTime = next;
+                    }
+                  }}
+                  className="w-full accent-amber-400 cursor-pointer"
+                />
+              </div>
+            )}
           </div>
 
           <div>
@@ -481,6 +556,60 @@ export function UploadContentModal({
                 }}
               />
             </label>
+            {musicFile && (
+              <div className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/80 px-3 py-2.5 space-y-2">
+                <audio
+                  ref={musicAudioRef}
+                  src={musicPreviewUrl ?? undefined}
+                  onLoadedMetadata={(e) => {
+                    const dur = e.currentTarget.duration;
+                    if (Number.isFinite(dur)) setMusicDuration(dur);
+                    setMusicStartTime(0);
+                  }}
+                  onEnded={() => setMusicPlaying(false)}
+                />
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const audio = musicAudioRef.current;
+                      if (!audio) return;
+                      if (musicPlaying) {
+                        audio.pause();
+                        setMusicPlaying(false);
+                      } else {
+                        audio.currentTime = musicStartTime;
+                        void audio.play();
+                        setMusicPlaying(true);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 px-2.5 py-1 text-amber-300 hover:bg-amber-500/25 transition-colors"
+                  >
+                    {musicPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    {musicPlaying ? "Pause" : "Preview"}
+                  </button>
+                  <span>
+                    Start at <strong className="text-zinc-200">{formatTime(musicStartTime)}</strong>
+                    {musicDuration > 0 ? ` / ${formatTime(musicDuration)}` : ""}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, Math.floor(musicDuration))}
+                  step={1}
+                  value={musicStartTime}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setMusicStartTime(next);
+                    if (musicAudioRef.current) {
+                      musicAudioRef.current.currentTime = next;
+                    }
+                  }}
+                  className="w-full accent-amber-400 cursor-pointer"
+                />
+              </div>
+            )}
           </div>
 
           <div>
