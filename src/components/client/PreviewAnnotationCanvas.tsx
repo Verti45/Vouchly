@@ -12,6 +12,7 @@ export interface AnnotationLine {
   tool: "draw" | "eraser";
   strokeWidth?: number;
   timestamp?: number;
+  slideIndex?: number;
 }
 
 export interface AnnotationText {
@@ -21,6 +22,7 @@ export interface AnnotationText {
   text: string;
   color: string;
   timestamp?: number;
+  slideIndex?: number;
 }
 
 interface PreviewAnnotationCanvasProps {

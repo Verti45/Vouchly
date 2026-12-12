@@ -149,7 +149,10 @@ export function ContentReviewModal({
     setSlideIndex(0);
     setSelectedVideoNoteId(null);
     setTeamCommentInput("");
+  }, [detail?.id]);
 
+  // Separate from the reset above so new client feedback doesn't reset the viewer
+  useEffect(() => {
     if (detail?.id && typeof window !== "undefined") {
       const mergedById = new Map<string, TimestampedVideoAnnotation>();
       for (const note of notes) {
@@ -273,6 +276,9 @@ export function ContentReviewModal({
   const notesWithMarks = activeNotes.filter(
     (n) => (n.lines?.length ?? 0) > 0 || (n.texts?.length ?? 0) > 0
   );
+  const onCurrentSlide = (note: ReviewFeedbackNote, mark: { slideIndex?: number }) =>
+    carouselSlides.length <= 1 ||
+    (mark.slideIndex ?? note.annotation_data?.slide_index ?? 0) === slideIndex;
   const syncedNotes =
     detail.media_type === "video"
       ? notesWithMarks.filter((n) => {
@@ -286,15 +292,19 @@ export function ContentReviewModal({
           return !isPlaying && n.id === activeNoteId;
         })
       : carouselSlides.length > 1
-        ? notesWithMarks.filter(
-            (n) => (n.annotation_data?.slide_index ?? 0) === slideIndex
+        ? notesWithMarks.filter((n) =>
+            [...(n.lines ?? []), ...(n.texts ?? [])].some((m) => onCurrentSlide(n, m))
           )
         : notesWithMarks.filter((n) => n.id === activeNoteId).length > 0
           ? notesWithMarks.filter((n) => n.id === activeNoteId)
           : notesWithMarks.slice(0, 1);
   const syncedNote = syncedNotes[0];
-  const detailLines = syncedNotes.flatMap((n) => n.lines ?? []);
-  const detailTexts = syncedNotes.flatMap((n) => n.texts ?? []);
+  const detailLines = syncedNotes.flatMap((n) =>
+    (n.lines ?? []).filter((l) => onCurrentSlide(n, l))
+  );
+  const detailTexts = syncedNotes.flatMap((n) =>
+    (n.texts ?? []).filter((t) => onCurrentSlide(n, t))
+  );
   const hasMarks = notesWithMarks.length > 0 || activeVideoAnnotations.length > 0;
   const timedNotes = activeNotes
     .map((n) => {

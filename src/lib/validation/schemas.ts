@@ -37,6 +37,7 @@ export const createContentSchema = z.object({
 export const createVersionSchema = z.object({
   media_path: z.string().trim().min(1).max(500),
   media_paths: z.array(z.string().trim().min(1).max(500)).max(20).optional(),
+  replace_slide_index: z.number().int().min(0).max(19).optional(),
   media_type: z.string().trim().min(1).max(100),
   music_path: z.string().trim().min(1).max(500).nullable().optional(),
   music_title: z.string().trim().min(1).max(200).nullable().optional(),
@@ -56,6 +57,7 @@ export const annotationShapeSchema = z.object({
   strokeWidth: z.number().positive().max(64).optional(),
   label: z.string().max(200).optional(),
   timestamp: z.number().min(0).max(86400).optional(),
+  slide_index: z.number().int().min(0).max(100).optional(),
 });
 
 export const videoAnnotationStrokeSchema = z.object({
@@ -79,7 +81,7 @@ export const annotationDataSchema = z.object({
   stageHeight: z.number().positive().max(10000),
   slide_index: z.number().int().min(0).max(100).optional(),
   timestamp_seconds: z.number().min(0).max(86400).nullable().optional(),
-  shapes: z.array(annotationShapeSchema).max(200),
+  shapes: z.array(annotationShapeSchema).max(1000),
   video_annotations: z.array(videoAnnotationSessionSchema).max(100).optional(),
 });
 

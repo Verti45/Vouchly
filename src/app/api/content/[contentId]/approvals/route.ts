@@ -85,6 +85,29 @@ export async function POST(request: NextRequest, context: RouteContext) {
     );
   }
 
+  // Save the feedback before the decision so a failure never loses it silently
+  let feedback = null;
+  if (data.comment || data.annotation_data || data.voice_note_path) {
+    const { data: feedbackRow, error: feedbackError } = await supabase
+      .from("feedback")
+      .insert({
+        content_id: contentId,
+        version_id: data.version_id,
+        user_id: user.id,
+        comment: data.comment ?? "",
+        annotation_data: data.annotation_data ?? null,
+        voice_note_path: data.voice_note_path ?? null,
+        voice_note_duration_sec: data.voice_note_duration_sec ?? null,
+      })
+      .select("*")
+      .single();
+    if (feedbackError) {
+      return NextResponse.json({ error: feedbackError.message }, { status: 500 });
+    }
+    feedback = feedbackRow;
+  }
+
+  // content.status is synced by the approvals trigger
   const { data: approval, error: approvalError } = await supabase
     .from("approvals")
     .upsert(
@@ -101,30 +124,6 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   if (approvalError) {
     return NextResponse.json({ error: approvalError.message }, { status: 403 });
-  }
-
-  // Ensure content.status is synced to the latest decision
-  await supabase
-    .from("content")
-    .update({ status: data.decision })
-    .eq("id", contentId);
-
-  let feedback = null;
-  if (data.comment || data.annotation_data || data.voice_note_path) {
-    const { data: feedbackRow } = await supabase
-      .from("feedback")
-      .insert({
-        content_id: contentId,
-        version_id: data.version_id,
-        user_id: user.id,
-        comment: data.comment ?? "",
-        annotation_data: data.annotation_data ?? null,
-        voice_note_path: data.voice_note_path ?? null,
-        voice_note_duration_sec: data.voice_note_duration_sec ?? null,
-      })
-      .select("*")
-      .single();
-    feedback = feedbackRow ?? null;
   }
 
   return NextResponse.json({ approval, feedback }, { status: 201 });
@@ -158,23 +157,13 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   );
   if (!rbac.ok) return rbac.response;
 
-  // Delete the user's approval for the current version (if any)
-  if (contentRow.current_version_id) {
-    await supabase
-      .from("approvals")
-      .delete()
-      .eq("content_id", contentId)
-      .eq("version_id", contentRow.current_version_id)
-      .eq("user_id", user.id);
-  }
+  const { error: undoError } = await supabase.rpc("undo_client_approval", {
+    target_content_id: contentId,
+    revert_status: data.previous_status,
+  });
 
-  const { error: updateError } = await supabase
-    .from("content")
-    .update({ status: data.previous_status })
-    .eq("id", contentId);
-
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 403 });
+  if (undoError) {
+    return NextResponse.json({ error: undoError.message }, { status: 403 });
   }
 
   return NextResponse.json({ ok: true, status: data.previous_status });

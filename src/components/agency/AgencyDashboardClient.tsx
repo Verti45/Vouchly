@@ -66,6 +66,7 @@ import {
   type SharedContentItem,
 } from "@/lib/vouchlySync";
 import { DEFAULT_DEMO_CONTENT } from "@/lib/demoContent";
+import { getSignedMediaUrl } from "@/lib/mediaUrlCache";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -232,7 +233,7 @@ export function AgencyDashboardClient() {
   }
 
   const loadDashboard = useCallback(async () => {
-    setLoading(true);
+    // No spinner here: background refreshes must not blank the page
     setErrorMsg(null);
     try {
       let localProfiles: AgencyAccountProfile[] = DEFAULT_AGENCY_PROFILES;
@@ -351,26 +352,7 @@ export function AgencyDashboardClient() {
                     : [];
 
             const signedUrls = await Promise.all(
-              allPaths.map(async (p) => {
-                try {
-                  const urlRes = await fetch("/api/media/signed-url", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ media_path: p }),
-                  });
-                  if (urlRes.ok) {
-                    const urlJson = (await urlRes.json()) as {
-                      signed_url?: string;
-                    };
-                    if (urlJson.signed_url) return urlJson.signed_url;
-                  }
-                  const { data: signedData } = await createClient().storage
-                    .from("content-media")
-                    .createSignedUrl(p, 3600);
-                  if (signedData?.signedUrl) return signedData.signedUrl;
-                } catch {}
-                return "";
-              })
+              allPaths.map((p) => getSignedMediaUrl(p))
             );
             const validUrls = signedUrls.filter(Boolean);
             const signedUrl = row.media_url || validUrls[0] || "";
@@ -393,8 +375,6 @@ export function AgencyDashboardClient() {
         );
       }
     } catch {
-      setClients([]);
-      setContent([]);
       setErrorMsg("Failed to load agency data from Supabase.");
     } finally {
       setLoading(false);
@@ -408,6 +388,7 @@ export function AgencyDashboardClient() {
       return true;
     },
     staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 
   useEffect(() => {
@@ -426,12 +407,21 @@ export function AgencyDashboardClient() {
       .on(
         "postgres_changes",
         {
-          event: "UPDATE",
+          event: "*",
           schema: "public",
           table: "content",
           filter: `agency_id=eq.${agencyId}`,
         },
         () => {
+          void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "feedback" },
+        (change) => {
+          const contentId = (change.new as { content_id?: string }).content_id;
+          if (contentId) void handleLoadFeedback(contentId);
           void queryClient.invalidateQueries({ queryKey: ["agency-dashboard"] });
         }
       )
@@ -736,6 +726,7 @@ export function AgencyDashboardClient() {
             strokeWidth?: number;
             label?: string;
             timestamp?: number;
+            slide_index?: number;
           }>;
         } | null;
       }>;
@@ -749,6 +740,7 @@ export function AgencyDashboardClient() {
             color: s.stroke ?? "#f59e0b",
             strokeWidth: s.strokeWidth ?? 3.5,
             timestamp: s.timestamp,
+            slideIndex: s.slide_index,
           }));
         const texts = shapes
           .filter((s) => s.type === "pin" && typeof s.label === "string")
@@ -759,6 +751,7 @@ export function AgencyDashboardClient() {
             text: s.label ?? "",
             color: s.stroke ?? "#f59e0b",
             timestamp: s.timestamp,
+            slideIndex: s.slide_index,
           }));
         return {
           id: row.id,
@@ -787,7 +780,11 @@ export function AgencyDashboardClient() {
     } catch {}
   }
 
-  async function handleReuploadRevision(item: SharedContentItem, file: File) {
+  async function handleReuploadRevision(
+    item: SharedContentItem,
+    file: File,
+    replaceSlideIndex?: number
+  ): Promise<boolean> {
     setReuploadingId(item.id);
     setErrorMsg(null);
     try {
@@ -807,22 +804,41 @@ export function AgencyDashboardClient() {
         } else if (typeof URL !== "undefined") {
           mediaUrl = URL.createObjectURL(file);
         }
-        const next = content.map((c) =>
-          c.id === item.id
-            ? {
-                ...c,
-                status: "resubmitted" as const,
-                media_type: mediaType,
-                media_url: mediaUrl ?? c.media_url,
-                version_number: (c.version_number ?? 1) + 1,
-                previous_feedback: c.last_feedback || c.previous_feedback,
-                updated_at: new Date().toISOString(),
-              }
-            : c
-        );
+        const next = content.map((c) => {
+          if (c.id !== item.id) return c;
+          const extra = c as SharedContentItem & { carousel_urls?: string[] };
+          if (
+            typeof replaceSlideIndex === "number" &&
+            Array.isArray(extra.carousel_urls) &&
+            replaceSlideIndex < extra.carousel_urls.length
+          ) {
+            const nextCarousel = [...extra.carousel_urls];
+            if (mediaUrl) {
+              nextCarousel[replaceSlideIndex] = mediaUrl;
+            }
+            return {
+              ...c,
+              status: "resubmitted" as const,
+              media_url: nextCarousel[0] ?? c.media_url,
+              carousel_urls: nextCarousel,
+              version_number: (c.version_number ?? 1) + 1,
+              previous_feedback: c.last_feedback || c.previous_feedback,
+              updated_at: new Date().toISOString(),
+            } as SharedContentItem;
+          }
+          return {
+            ...c,
+            status: "resubmitted" as const,
+            media_type: mediaType,
+            media_url: mediaUrl ?? c.media_url,
+            version_number: (c.version_number ?? 1) + 1,
+            previous_feedback: c.last_feedback || c.previous_feedback,
+            updated_at: new Date().toISOString(),
+          };
+        });
         setContent(next);
         writeSharedContent(next);
-        return;
+        return true;
       }
       const { media_path, media_type } = await uploadFileToStorage(
         item.client_id,
@@ -831,7 +847,13 @@ export function AgencyDashboardClient() {
       const res = await fetch(`/api/content/${item.id}/versions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ media_path, media_type }),
+        body: JSON.stringify({
+          media_path,
+          media_type,
+          ...(typeof replaceSlideIndex === "number"
+            ? { replace_slide_index: replaceSlideIndex }
+            : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -848,10 +870,12 @@ export function AgencyDashboardClient() {
             : c
         )
       );
+      return true;
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Failed to upload revision."
-      );
+      const message = err instanceof Error ? err.message : "Failed to upload revision.";
+      setErrorMsg(message);
+      window.alert(message);
+      return false;
     } finally {
       setReuploadingId(null);
     }
@@ -1403,7 +1427,8 @@ export function AgencyDashboardClient() {
         reuploadingId={reuploadingId}
         onClose={() => setSelectedContentDetail(null)}
         onReuploadRevision={async (item, f, replaceSlideIndex) => {
-          await handleReuploadRevision(item, f);
+          const uploaded = await handleReuploadRevision(item, f, replaceSlideIndex);
+          if (!uploaded) return;
           if (
             typeof replaceSlideIndex === "number" &&
             typeof window !== "undefined"

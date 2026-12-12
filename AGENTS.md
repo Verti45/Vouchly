@@ -15,3 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Workspace Rules
+- Read `memory/index.md` first and open only relevant notes; use `graphify` for `where-is-X` questions.
+- Update affected notes and `memory/log.md` after each task.
+- For UI work, follow `DESIGN.md` first, then `ui-ux-pro-max` as advice.
+- For code changes, follow `karpathy-guidelines`.
+- For daily logs, use the `daily-logs` skill.

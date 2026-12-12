@@ -71,7 +71,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { data: latestVersion } = await supabase
     .from("content_versions")
-    .select("version_number")
+    .select(
+      "version_number, media_path, media_paths, media_type, music_path, music_title, music_start_time"
+    )
     .eq("content_id", contentId)
     .order("version_number", { ascending: false })
     .limit(1)
@@ -79,13 +81,35 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const nextVersionNumber = (latestVersion?.version_number ?? 0) + 1;
 
+  let nextMediaPath = data.media_path;
+  let nextMediaPaths: string[] | null = data.media_paths ?? null;
+  let nextMediaType = data.media_type;
+
+  if (
+    typeof data.replace_slide_index === "number" &&
+    Array.isArray(latestVersion?.media_paths) &&
+    latestVersion.media_paths.length > 0
+  ) {
+    const updatedPaths = [...latestVersion.media_paths];
+    if (data.replace_slide_index < updatedPaths.length) {
+      updatedPaths[data.replace_slide_index] = data.media_path;
+    }
+    nextMediaPaths = updatedPaths;
+    nextMediaPath = updatedPaths[0] ?? data.media_path;
+    nextMediaType = "carousel";
+  }
+
   const { data: version, error: versionError } = await supabase
     .from("content_versions")
     .insert({
       content_id: contentId,
       version_number: nextVersionNumber,
-      media_path: data.media_path,
-      media_type: data.media_type,
+      media_path: nextMediaPath,
+      media_paths: nextMediaPaths,
+      media_type: nextMediaType,
+      music_path: latestVersion?.music_path ?? null,
+      music_title: latestVersion?.music_title ?? null,
+      music_start_time: latestVersion?.music_start_time ?? 0,
       created_by: user.id,
     })
     .select("*")

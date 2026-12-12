@@ -69,6 +69,7 @@ import {
   DEFAULT_DEMO_CONTENT,
   type DemoFeedItem,
 } from "@/lib/demoContent";
+import { getSignedMediaUrl } from "@/lib/mediaUrlCache";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -620,6 +621,20 @@ export function ClientFeedClient() {
   // An approved post is view-only: no swiping, markup or feedback
   const isLocked = currentItem?.status === "approved";
 
+  const currentIdRef = useRef<string | null>(null);
+  const hasDraftRef = useRef(false);
+  const inFlightRef = useRef(0);
+  const saveSeqRef = useRef(0);
+
+  // Every write to the server goes through here so background refreshes can't overwrite it
+  function trackSave(request: Promise<Response>): Promise<Response> {
+    inFlightRef.current += 1;
+    saveSeqRef.current += 1;
+    return request.finally(() => {
+      inFlightRef.current -= 1;
+    });
+  }
+
   useEffect(() => {
     setSavedVoiceMemos((prev) => {
       prev.forEach((m) => URL.revokeObjectURL(m.url));
@@ -679,8 +694,15 @@ export function ClientFeedClient() {
 
   useEffect(() => {
     let active = true;
+    let loading = false;
 
-    async function hydrateFeed() {
+    async function hydrateFeed(background = false) {
+      // Don't swap content under an unsent draft or an unsaved decision
+      if (loading || (background && (hasDraftRef.current || inFlightRef.current > 0))) {
+        return;
+      }
+      loading = true;
+      const seq = saveSeqRef.current;
       try {
         const res = await fetch("/api/content?scope=client", { cache: "no-store" });
         if (res.ok) {
@@ -712,46 +734,12 @@ export function ClientFeedClient() {
                       ? [version.media_path]
                       : [];
                 const signedUrls = (
-                  await Promise.all(
-                    paths.map(async (p) => {
-                      try {
-                        const urlRes = await fetch("/api/media/signed-url", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ media_path: p }),
-                        });
-                        if (urlRes.ok) {
-                          const urlJson = (await urlRes.json()) as {
-                            signed_url?: string;
-                          };
-                          return urlJson.signed_url ?? "";
-                        }
-                      } catch {
-                        // Leave empty if signing fails
-                      }
-                      return "";
-                    })
-                  )
+                  await Promise.all(paths.map((p) => getSignedMediaUrl(p)))
                 ).filter(Boolean);
                 const signedUrl = signedUrls[0] ?? "";
-                let musicUrl = "";
-                if (version?.music_path) {
-                  try {
-                    const mRes = await fetch("/api/media/signed-url", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ media_path: version.music_path }),
-                    });
-                    if (mRes.ok) {
-                      const mJson = (await mRes.json()) as {
-                        signed_url?: string;
-                      };
-                      musicUrl = mJson.signed_url ?? "";
-                    }
-                  } catch {
-                    // Leave music_url empty if signing fails
-                  }
-                }
+                const musicUrl = version?.music_path
+                  ? await getSignedMediaUrl(version.music_path)
+                  : "";
                 return {
                   ...row,
                   media_type: version?.media_type?.startsWith("video")
@@ -767,9 +755,14 @@ export function ClientFeedClient() {
               })
             );
 
-            if (active) {
+            if (active && seq === saveSeqRef.current) {
+              if (background) {
+                // Keep the card being viewed on screen when new posts arrive
+                setFocusedItemId((prev) => prev ?? currentIdRef.current);
+              }
               setItems(hydrated);
               setIsLoadingFeed(false);
+              loading = false;
               return;
             }
           }
@@ -778,16 +771,25 @@ export function ClientFeedClient() {
         // Supabase-only mode: do not fall back to local demo data
       }
 
-      if (active) {
+      loading = false;
+      if (active && !background) {
         setItems([]);
         setIsLoadingFeed(false);
       }
     }
 
-    hydrateFeed();
+    void hydrateFeed();
+
+    const refresh = () => {
+      if (document.visibilityState === "visible") void hydrateFeed(true);
+    };
+    const interval = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
 
     return () => {
       active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
 
@@ -911,11 +913,17 @@ export function ClientFeedClient() {
     if (UUID_RE.test(restoredId)) {
       const revertTo =
         prevStatus === "resubmitted" ? "resubmitted" : "pending";
-      fetch(`/api/content/${restoredId}/approvals`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ previous_status: revertTo }),
-      }).catch(() => {});
+      trackSave(
+        fetch(`/api/content/${restoredId}/approvals`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ previous_status: revertTo }),
+        })
+      )
+        .then((res) => {
+          if (!res.ok) window.alert("Undo was not saved. Please reload and try again.");
+        })
+        .catch(() => window.alert("Undo was not saved. Check your connection."));
     }
     setFocusedItemId(restoredId);
     setUndoToast(null);
@@ -948,11 +956,25 @@ export function ClientFeedClient() {
     setActiveTab("feed");
   }
 
+  const otherSlidesHaveMarks = Object.entries(slideAnnotationsRef.current).some(
+    ([idx, a]) =>
+      Number(idx) !== carouselSlideIdx && a.lines.length + a.texts.length > 0
+  );
   const hasDraftFeedback =
+    otherSlidesHaveMarks ||
     lines.length > 0 ||
     texts.length > 0 ||
     voice.fullText.length > 0 ||
     typedComment.trim().length > 0;
+
+  useEffect(() => {
+    currentIdRef.current = currentItem?.id ?? null;
+    hasDraftRef.current =
+      hasDraftFeedback ||
+      draftComments.length > 0 ||
+      savedVoiceMemos.length > 0 ||
+      videoDraftStrokes.length > 0;
+  });
 
   function clearInlineDraft() {
     setActiveTool(null);
@@ -1091,13 +1113,14 @@ export function ClientFeedClient() {
           const combined = [voiceLabel, typedComment.trim()]
             .filter(Boolean)
             .join(" · ");
-          await handleFeedbackSubmit({
+          const sent = await handleFeedbackSubmit({
             comment: combined,
             lines,
             texts,
             voiceBlob: blob,
             voiceDurationSec: durationSec,
           });
+          if (!sent) return;
           setTypedComment("");
           setShowCommentInput(false);
         })();
@@ -1139,27 +1162,31 @@ export function ClientFeedClient() {
       return next;
     });
     if (UUID_RE.test(targetId) && targetVersionId && UUID_RE.test(targetVersionId)) {
-      fetch(`/api/content/${targetId}/approvals`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          version_id: targetVersionId,
-          decision: "approved",
-        }),
-      })
+      const revert = (msg: string) => {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === targetId ? { ...item, status: prevStatus } : item
+          )
+        );
+        showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
+      };
+      trackSave(
+        fetch(`/api/content/${targetId}/approvals`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            version_id: targetVersionId,
+            decision: "approved",
+          }),
+        })
+      )
         .then(async (res) => {
           if (!res.ok) {
             const errJson = await res.json().catch(() => ({}));
-            const msg = errJson.error || `Failed to save approval (${res.status})`;
-            setItems((prev) =>
-              prev.map((item) =>
-                item.id === targetId ? { ...item, status: prevStatus } : item
-              )
-            );
-            showUndoNotice(targetId, prevStatus, `Error: ${msg}`);
+            revert(errJson.error || `Failed to save approval (${res.status})`);
           }
         })
-        .catch(() => {});
+        .catch(() => revert("Approval not saved. Check your connection."));
     }
     setConfirmApproveItem(null);
     setFocusedItemId(nextFocusId);
@@ -1178,12 +1205,51 @@ export function ClientFeedClient() {
     texts: AnnotationText[];
     voiceBlob?: Blob | null;
     voiceDurationSec?: number;
-  }) {
+  }): Promise<boolean> {
     const target = annotateItem ?? currentItem;
-    if (!target) return;
+    if (!target) return false;
 
     const prevStatus = target.status;
-    const totalMarks = payload.lines.length + payload.texts.length;
+
+    const bySlide = {
+      ...slideAnnotationsRef.current,
+      [carouselSlideIdx]: { lines: payload.lines, texts: payload.texts },
+    };
+    const allLines = Object.entries(bySlide).flatMap(([idx, a]) =>
+      a.lines.map((l) => ({ ...l, slideIndex: Number(idx) }))
+    );
+    const allTexts = Object.entries(bySlide).flatMap(([idx, a]) =>
+      a.texts.map((t) => ({ ...t, slideIndex: Number(idx) }))
+    );
+    const totalMarks = allLines.length + allTexts.length;
+
+    // Upload the voice note first: if it fails, keep the draft so the client can retry
+    let voiceNotePath: string | null = null;
+    let voiceNoteDurationSec: number | null = null;
+    if (
+      payload.voiceBlob &&
+      payload.voiceBlob.size > 0 &&
+      target.client_id &&
+      UUID_RE.test(target.id)
+    ) {
+      try {
+        const supabase = createClient();
+        const path = `${target.client_id}/${target.id}/vm-${Date.now()}.webm`;
+        const { error: upErr } = await supabase.storage
+          .from("feedback-audio")
+          .upload(path, payload.voiceBlob, {
+            contentType: payload.voiceBlob.type || "audio/webm",
+            upsert: false,
+          });
+        if (upErr) throw upErr;
+        voiceNotePath = path;
+        voiceNoteDurationSec = payload.voiceDurationSec ?? null;
+      } catch {
+        window.alert("Voice note could not be uploaded, so nothing was sent. Please try again.");
+        return false;
+      }
+    }
+
     const noteSummary =
       payload.comment ||
       (totalMarks > 0 ? `${totalMarks} annotation(s)` : undefined);
@@ -1207,8 +1273,8 @@ export function ClientFeedClient() {
       content_id: target.id,
       comment: noteSummary || "Changes requested",
       annotation_count: totalMarks,
-      lines: payload.lines,
-      texts: payload.texts,
+      lines: allLines,
+      texts: allTexts,
       stage_width: previewRef.current?.clientWidth || 360,
       stage_height: previewRef.current?.clientHeight || 400,
       author_name: userProfile.name,
@@ -1219,27 +1285,6 @@ export function ClientFeedClient() {
       target.current_version_id &&
       UUID_RE.test(target.current_version_id)
     ) {
-      let voiceNotePath: string | null = null;
-      let voiceNoteDurationSec: number | null = null;
-      if (payload.voiceBlob && payload.voiceBlob.size > 0 && target.client_id) {
-        try {
-          const supabase = createClient();
-          const path = `${target.client_id}/${target.id}/vm-${Date.now()}.webm`;
-          const { error: upErr } = await supabase.storage
-            .from("feedback-audio")
-            .upload(path, payload.voiceBlob, {
-              contentType: payload.voiceBlob.type || "audio/webm",
-              upsert: false,
-            });
-          if (!upErr) {
-            voiceNotePath = path;
-            voiceNoteDurationSec = payload.voiceDurationSec ?? null;
-          }
-        } catch {
-          // Non-fatal: still submit feedback even if audio upload fails
-        }
-      }
-
       const ts =
         commentTimestamp ??
         (target.media_type === "video" && videoRef.current
@@ -1269,7 +1314,15 @@ export function ClientFeedClient() {
           : savedVideoAnns;
       const hasAnyAnnotation = totalMarks > 0 || allVideoAnns.length > 0;
 
-      fetch(`/api/content/${target.id}/approvals`, {
+      const revert = (msg: string) => {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === target.id ? { ...item, status: prevStatus } : item
+          )
+        );
+        showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
+      };
+      trackSave(fetch(`/api/content/${target.id}/approvals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1286,14 +1339,16 @@ export function ClientFeedClient() {
                 slide_index: carouselSlideIdx,
                 timestamp_seconds: ts,
                 shapes: [
-                  ...payload.lines.map((l) => ({
+                  ...allLines.map((l) => ({
+                    slide_index: l.slideIndex,
                     type: "freehand" as const,
                     points: l.points,
                     stroke: l.color,
                     strokeWidth: l.strokeWidth ?? 3.5,
                     timestamp: l.timestamp,
                   })),
-                  ...payload.texts.map((t) => ({
+                  ...allTexts.map((t) => ({
+                    slide_index: t.slideIndex,
                     id: t.id,
                     type: "pin" as const,
                     x: t.x,
@@ -1315,26 +1370,21 @@ export function ClientFeedClient() {
                   }
                 : null,
         }),
-      })
+      }))
         .then(async (res) => {
           if (!res.ok) {
             const errJson = await res.json().catch(() => ({}));
-            const msg = errJson.error || `Failed to save feedback (${res.status})`;
-            setItems((prev) =>
-              prev.map((item) =>
-                item.id === target.id ? { ...item, status: prevStatus } : item
-              )
-            );
-            showUndoNotice(target.id, prevStatus, `Error: ${msg}`);
+            revert(errJson.error || `Failed to save feedback (${res.status})`);
           }
         })
-        .catch(() => {});
+        .catch(() => revert("Feedback not sent. Check your connection."));
     }
     const nextFocusId = getNextItemId(target.id);
     setAnnotateItem(null);
     setFocusedItemId(nextFocusId);
     clearInlineDraft();
     showUndoNotice(target.id, prevStatus, `Changes sent for "${target.title}"`);
+    return true;
   }
 
   return (
@@ -2598,13 +2648,14 @@ export function ClientFeedClient() {
                             ]
                               .filter(Boolean)
                               .join(" · ");
-                            await handleFeedbackSubmit({
+                            const sent = await handleFeedbackSubmit({
                               comment: combined,
                               lines,
                               texts,
                               voiceBlob: blob,
                               voiceDurationSec: durationSec,
                             });
+                            if (!sent) return;
                             savedVoiceMemos.forEach((m) => URL.revokeObjectURL(m.url));
                             setSavedVoiceMemos([]);
                             setPlayingSavedMemoId(null);
