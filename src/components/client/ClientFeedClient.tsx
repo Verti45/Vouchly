@@ -1256,17 +1256,15 @@ export function ClientFeedClient() {
   return (
     <main
       className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 ${
-        activeTab === "feed"
+        activeTab === "feed" || activeTab === "approved" || activeTab === "approved_posts"
           ? "px-0 pt-0 pb-0"
-          : activeTab === "approved"
-            ? "px-0 pt-0 pb-0"
-            : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+          : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
-      {/* Top Bar: hidden on Cards landing page; Overlay on Feed; Standard on Profile */}
-      {activeTab !== "approved" && (
+      {/* Top Bar: hidden on Home & Approved calendar pages; Overlay on Feed; Standard on Search/Profile */}
+      {activeTab !== "approved" && activeTab !== "approved_posts" && (
         <header
           className={`flex shrink-0 items-center justify-between ${
             activeTab === "feed"
@@ -1350,11 +1348,7 @@ export function ClientFeedClient() {
                 isLight ? "text-neutral-950" : "text-white"
               }`}
             >
-              {activeTab === "search"
-                ? "Search"
-                : activeTab === "approved_posts"
-                  ? "Approved"
-                  : "Profile"}
+              {activeTab === "search" ? "Search" : "Profile"}
             </span>
           )}
 
@@ -1472,12 +1466,12 @@ export function ClientFeedClient() {
                       revealVideoControlsTemporarily();
                     }
                   }}
-                  className={`relative min-h-0 overflow-hidden ${
+                  className={`relative flex min-h-0 flex-col overflow-hidden ${
                     isLight ? "bg-neutral-100" : "bg-black"
                   } ${
                     captionExpanded
                       ? "mx-auto my-2.5 h-[36%] w-[62%] shrink-0 cursor-pointer rounded-2xl shadow-lg"
-                      : "w-full flex-1"
+                      : "h-full w-full flex-1"
                   }`}
                 >
                   {/* 0. Grid View vs Standard View with smooth animated transition */}
@@ -1514,7 +1508,7 @@ export function ClientFeedClient() {
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.97, y: -8 }}
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      className="h-full w-full"
+                      className="relative h-full w-full flex-1"
                     >
                   {currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
@@ -1537,7 +1531,7 @@ export function ClientFeedClient() {
                         onTimeUpdate={(e) =>
                           setVideoTime(e.currentTarget.currentTime || 0)
                         }
-                        className="pointer-events-none h-full w-full object-cover"
+                        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                       />
                       {/* Reels-style center Speaker (above) + Rewind / Play-Pause / Fast-Forward cluster (fades out after 3s) */}
                       {!captionExpanded && !activeTool && (
@@ -3043,16 +3037,34 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "approved_posts" && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2 pb-28 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ApprovedGridView
-            items={approvedItems}
-            isLight={isLight}
-            onSelectItem={(item) => {
-              setFocusedItemId(item.id);
-              setActiveTab("feed");
-            }}
-          />
-        </div>
+        <ApprovedCalendar
+          items={approvedItems}
+          isLight={isLight}
+          headerTitle="Approved"
+          hideBanner
+          hideDayStrip
+          onGoToFeed={() => {
+            setFocusedItemId(null);
+            setFeedViewMode("standard");
+            setActiveTab("feed");
+          }}
+          onSelectPost={(post) => {
+            clearInlineDraft();
+            setFocusedItemId(post.id);
+            setFeedViewMode("standard");
+            setActiveTab("feed");
+          }}
+          onApprovePost={(post) => {
+            approveItem(post as DemoFeedItem);
+          }}
+          onDisapprovePost={(post) => {
+            clearInlineDraft();
+            setFocusedItemId(post.id);
+            setFeedViewMode("standard");
+            setActiveTab("feed");
+            setActiveTool("draw");
+          }}
+        />
       )}
 
       {activeTab === "approved" &&

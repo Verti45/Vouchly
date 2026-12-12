@@ -29,6 +29,9 @@ export type CalendarPost = ContentItem & {
 interface ApprovedCalendarProps {
   items: CalendarPost[];
   isLight?: boolean;
+  headerTitle?: string;
+  hideBanner?: boolean;
+  hideDayStrip?: boolean;
   onGoToFeed?: () => void;
   onSelectPost?: (post: CalendarPost) => void;
   onApprovePost?: (post: CalendarPost) => void;
@@ -435,6 +438,9 @@ function SwipeableCalendarCard({
 export function ApprovedCalendar({
   items,
   isLight = false,
+  headerTitle,
+  hideBanner = false,
+  hideDayStrip = false,
   onSelectPost,
   onApprovePost,
   onDisapprovePost,
@@ -587,13 +593,15 @@ export function ApprovedCalendar({
     return list;
   }, [viewMonth, sortedDates, byDate]);
 
-  // Only pending/resubmitted posts appear in the active Cards review queue
+  // Only pending/resubmitted posts appear in the active Cards review queue (or all passed items when hideBanner is used for Approved tab)
   const pendingMonthPosts = useMemo(
     () =>
-      monthPosts.filter(
-        (p) => p.post.status === "pending" || p.post.status === "resubmitted"
-      ),
-    [monthPosts]
+      hideBanner
+        ? monthPosts
+        : monthPosts.filter(
+            (p) => p.post.status === "pending" || p.post.status === "resubmitted"
+          ),
+    [monthPosts, hideBanner]
   );
 
   // When the first pending card changes (e.g. after approve/feedback), smoothly jump the day strip to the new first card
@@ -783,7 +791,7 @@ export function ApprovedCalendar({
               : "text-white hover:bg-white/[0.08]"
           }`}
         >
-          {monthLabel}
+          {headerTitle ?? monthLabel}
         </button>
 
         <button
@@ -841,6 +849,7 @@ export function ApprovedCalendar({
       </div>
 
       {/* 3. Hero Approval Count Banner */}
+      {!hideBanner && (
       <div className="mb-[20px] shrink-0 px-[22px]">
         <div
           className={`relative overflow-hidden rounded-[24px] px-6 py-[26px] text-center ${
@@ -895,11 +904,13 @@ export function ApprovedCalendar({
           />
         </div>
       </div>
+      )}
 
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
+          {!hideDayStrip && (
           <div className="mx-[22px] mb-3 shrink-0">
             <div
               ref={dayStripRef}
@@ -1047,6 +1058,7 @@ export function ApprovedCalendar({
               })}
             </div>
           </div>
+          )}
 
           {/* Vertically Scrollable Swipeable Post Cards */}
           <div
