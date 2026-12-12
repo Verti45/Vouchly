@@ -3774,10 +3774,10 @@ export function ClientFeedClient() {
             </div>
           ) : (
           <div
-            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1 backdrop-blur-lg backdrop-saturate-200 transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[250px] items-center gap-1 rounded-full border p-1 backdrop-blur-xl transition-colors ${
               isLight
-                ? "border-white/60 bg-gradient-to-b from-white/50 to-neutral-300/25 ring-1 ring-black/[0.07] shadow-[0_8px_28px_rgba(0,0,0,0.16),inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_2px_rgba(0,0,0,0.08)]"
-                : "border-white/[0.14] bg-[#16161A]/45 backdrop-saturate-150 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                ? "border-neutral-200/80 bg-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                : "border-white/[0.08] bg-[#16161A]/90 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
             }`}
           >
             {[
@@ -3804,7 +3804,7 @@ export function ClientFeedClient() {
                   className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active
                       ? isLight
-                        ? "bg-black/[0.07] shadow-[inset_0_1px_1px_rgba(255,255,255,0.7)]"
+                        ? "bg-[#F2F3F5]"
                         : "bg-white/[0.14]"
                       : isLight
                         ? "hover:bg-black/[0.04]"
