@@ -3468,13 +3468,17 @@ export function ClientFeedClient() {
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar (hidden in full-screen feed, comments, or active tool) */}
+      {/* Instagram-style Adaptive Bottom Navigation Bar (hidden in full-screen feed, comments, or active tool) */}
       {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
-          className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
+          className={`fixed right-0 bottom-0 left-0 z-40 mx-auto w-full max-w-md border-t pb-[env(safe-area-inset-bottom)] transition-colors ${
+            isLight
+              ? "border-neutral-200/80 bg-white/95 backdrop-blur-md"
+              : "border-white/[0.08] bg-[#0B0C0E]/95 backdrop-blur-md"
+          }`}
         >
-          <div className="pointer-events-auto flex h-[62px] w-full items-center justify-around rounded-full border border-white/[0.08] bg-[#16161A]/90 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+          <div className="flex h-[58px] w-full items-center justify-around px-3">
             {[
               { id: "approved" as const, label: "Home" },
               { id: "search" as const, label: "Search" },
@@ -3491,40 +3495,64 @@ export function ClientFeedClient() {
                     setFocusedItemId(null);
                     setActiveTab(tab.id);
                   }}
-                  className={`relative flex h-12 flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
-                    active ? "bg-white/[0.14]" : "hover:bg-white/[0.06]"
+                  className={`relative flex h-11 w-16 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
+                    active
+                      ? isLight
+                        ? "bg-[#F2F3F5]"
+                        : "bg-white/[0.14]"
+                      : isLight
+                        ? "hover:bg-black/[0.04]"
+                        : "hover:bg-white/[0.06]"
                   }`}
                 >
                   {tab.id === "approved" && (
                     <Home
                       className={`h-6 w-6 ${
-                        active ? "text-white" : "text-zinc-300"
+                        isLight ? "text-neutral-950" : "text-white"
                       }`}
+                      fill={active ? "currentColor" : "none"}
+                      strokeWidth={active ? 2 : 1.9}
                     />
                   )}
                   {tab.id === "search" && (
                     <Search
                       className={`h-6 w-6 ${
-                        active ? "text-white stroke-[2.4]" : "text-zinc-300"
+                        isLight ? "text-neutral-950" : "text-white"
                       }`}
+                      strokeWidth={active ? 2.75 : 1.9}
                     />
                   )}
                   {tab.id === "approved_posts" && (
                     <span className="relative">
                       <CheckCircle2
                         className={`h-6 w-6 ${
-                          active ? "text-white" : "text-zinc-300"
+                          active
+                            ? isLight
+                              ? "fill-neutral-950 text-white"
+                              : "fill-white text-[#0B0C0E]"
+                            : isLight
+                              ? "text-neutral-950"
+                              : "text-white"
                         }`}
+                        strokeWidth={1.9}
                       />
                       {allPendingItems.length > 0 && (
-                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#F96A13] ring-2 ring-[#16161A]" />
+                        <span
+                          className={`absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#F96A13] ring-2 ${
+                            isLight ? "ring-white" : "ring-[#0B0C0E]"
+                          }`}
+                        />
                       )}
                     </span>
                   )}
                   {tab.id === "profile" && (
                     <span
                       className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 ${
-                        active ? "border-white" : "border-transparent"
+                        active
+                          ? isLight
+                            ? "border-neutral-950"
+                            : "border-white"
+                          : "border-transparent"
                       }`}
                     >
                       {userProfile.avatarUrl ? (
