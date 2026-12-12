@@ -3188,8 +3188,8 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]">
-          <div className="grid flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden pt-2 pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))]">
+          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-0.5 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
                 const q = searchQuery.trim().toLowerCase();
@@ -3576,7 +3576,7 @@ export function ClientFeedClient() {
         <div
           className={`fixed right-4 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md ${
             (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool
-              ? "bottom-[calc(max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))+54px+0.75rem)]"
+              ? "bottom-[calc(max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))+48px+0.75rem)]"
               : "bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))]"
           }`}
         >
@@ -3691,16 +3691,16 @@ export function ClientFeedClient() {
       {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
-          className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
+          className="pointer-events-none fixed right-0 bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
           style={{ transform: `translateY(-${keyboardInset}px)` }}
         >
           {activeTab === "search" ? (
-            <div className="pointer-events-auto flex h-[54px] w-full items-center">
+            <div className="pointer-events-auto flex h-[48px] w-full items-center">
               <motion.div
                 initial={{ width: "35%", opacity: 0.4 }}
                 animate={{ width: "100%", opacity: 1 }}
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className={`mx-auto flex h-[54px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
+                className={`mx-auto flex h-[48px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
                   isLight
                     ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                     : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
@@ -3739,7 +3739,7 @@ export function ClientFeedClient() {
             </div>
           ) : (
           <div
-            className={`pointer-events-auto mx-auto flex h-[54px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[280px] items-center gap-1 rounded-full border p-1 backdrop-blur-xl transition-colors ${
               isLight
                 ? "border-neutral-200/80 bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                 : "border-white/[0.08] bg-[#16161A]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
