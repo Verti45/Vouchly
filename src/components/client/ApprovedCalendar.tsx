@@ -769,7 +769,7 @@ export function ApprovedCalendar({
       }`}
     >
       {/* 1. Top Month Header: <  December 2026  > */}
-      <div className="mb-[18px] flex shrink-0 items-center justify-between px-[22px]">
+      <div className="mb-4 flex shrink-0 items-center justify-between px-4">
         <button
           type="button"
           onClick={() => shiftMonth(-1)}
@@ -812,7 +812,7 @@ export function ApprovedCalendar({
 
       {/* 2. Full-Width Card / Grid / Month Segmented Control */}
       {!hideViewToggle && (
-        <div className="mb-4 shrink-0 px-[22px]">
+        <div className="mb-4 shrink-0 px-4">
           <div
             className={`grid grid-cols-3 rounded-[16px] p-1 ${
               isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
@@ -869,7 +869,7 @@ export function ApprovedCalendar({
 
       {/* 3. Hero Approval Count Banner */}
       {!hideBanner && (
-      <div className="mb-[20px] shrink-0 px-[22px]">
+      <div className="mb-4 shrink-0 px-4">
         <div
           className={`relative overflow-hidden rounded-[24px] px-6 py-[26px] text-center ${
             isLight ? "bg-[#F4F4F5]" : "bg-white/[0.06]"
@@ -930,7 +930,7 @@ export function ApprovedCalendar({
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
           {!hideDayStrip && (
-          <div className="mx-[22px] mb-3 shrink-0">
+          <div className="mx-4 mb-3 shrink-0">
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -1083,7 +1083,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-[22px] pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div
@@ -1149,7 +1149,7 @@ export function ApprovedCalendar({
             if (approvedList.length === 0) {
               return (
                 <div
-                  className={`mx-[22px] mt-4 rounded-[24px] border border-dashed p-8 text-center ${
+                  className={`mx-4 mt-4 rounded-[24px] border border-dashed p-8 text-center ${
                     isLight
                       ? "border-black/[0.1] bg-white"
                       : "border-white/[0.1] bg-[#121212]"
@@ -1243,7 +1243,7 @@ export function ApprovedCalendar({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-[22px]"
+          className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-4"
         >
           <motion.div
             layout
