@@ -639,6 +639,43 @@ export function AgencyDashboardClient() {
     setContent((prev) => [createdItem, ...prev]);
   }
 
+  function openInviteDialog() {
+    setShareEmail("");
+    setShareGeneratedUrl(null);
+    setShareError(null);
+    setShareLinkOpen(true);
+  }
+
+  // One invite per email: reused if the link is copied and then emailed
+  async function createInviteLink(): Promise<string | null> {
+    if (shareGeneratedUrl) return shareGeneratedUrl;
+    if (!activeClient) return null;
+    setShareSending(true);
+    setShareError(null);
+    try {
+      const res = await fetch(`/api/clients/${activeClient.id}/invitations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: shareEmail.trim(), role: "approver" }),
+      });
+      const json = await res.json();
+      const token = json.invitation?.token;
+      if (!res.ok || !token) {
+        throw new Error(json.error || "Failed to create invite link.");
+      }
+      const url = `${window.location.origin}/invite?token=${token}`;
+      setShareGeneratedUrl(url);
+      return url;
+    } catch (err) {
+      setShareError(
+        err instanceof Error ? err.message : "Failed to create invite link."
+      );
+      return null;
+    } finally {
+      setShareSending(false);
+    }
+  }
+
   async function handleInviteClient(clientId: string) {
     const email = (inviteEmails[clientId] ?? "").trim();
     if (!email) return;
@@ -910,24 +947,8 @@ export function AgencyDashboardClient() {
         theme={theme}
         onToggleTheme={toggleTheme}
         copyToast={copyToast}
-        onCopyClientLink={() => {
-          const url =
-            typeof window !== "undefined"
-              ? `${window.location.origin}/client?client=${activeClient.id}`
-              : `/client?client=${activeClient.id}`;
-          void navigator.clipboard.writeText(url);
-          setCopyToast(true);
-          window.setTimeout(() => setCopyToast(false), 2200);
-        }}
-        onShareClientLink={() => {
-          setShareError(null);
-          setShareGeneratedUrl(
-            typeof window !== "undefined"
-              ? `${window.location.origin}/client?client=${activeClient.id}`
-              : `/client?client=${activeClient.id}`
-          );
-          setShareLinkOpen(true);
-        }}
+        onCopyClientLink={openInviteDialog}
+        onShareClientLink={openInviteDialog}
         onUploadClick={() => {
           setUploadInitialDate(null);
           setUploadInitialFile(null);
@@ -1467,79 +1488,40 @@ export function AgencyDashboardClient() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                const email = shareEmail.trim();
-                const fallbackUrl =
-                  shareGeneratedUrl ||
-                  (typeof window !== "undefined"
-                    ? `${window.location.origin}/client?client=${activeClient.id}`
-                    : `/client?client=${activeClient.id}`);
+                const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value");
+                const url = await createInviteLink();
+                if (!url) return;
 
-                if (!email) {
-                  if (typeof navigator !== "undefined" && navigator.share) {
-                    try {
-                      await navigator.share({
-                        title: `${activeClient.name} — Okapi`,
-                        text: `Review and approve content for ${activeClient.name}`,
-                        url: fallbackUrl,
-                      });
-                      return;
-                    } catch {}
-                  }
+                if (action === "email") {
                   const subject = encodeURIComponent(
                     `Your ${activeClient.name} content review link`
                   );
                   const body = encodeURIComponent(
-                    `Hi,\n\nHere is your link to review and approve content for ${activeClient.name}:\n${fallbackUrl}\n`
+                    `Hi,\n\nHere is your link to review and approve content for ${activeClient.name}:\n${url}\n\nSign in with this Google account to open it. The link expires in 7 days.\n`
                   );
-                  window.location.href = `mailto:?subject=${subject}&body=${body}`;
+                  window.location.href = `mailto:${encodeURIComponent(shareEmail.trim())}?subject=${subject}&body=${body}`;
                   return;
                 }
 
-                setShareSending(true);
-                setShareError(null);
                 try {
-                  let finalUrl = fallbackUrl;
-                  const res = await fetch(
-                    `/api/clients/${activeClient.id}/invitations`,
-                    {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ email, role: "approver" }),
-                    }
-                  );
-                  if (res.ok) {
-                    const json = await res.json();
-                    const token = json.invitation?.token;
-                    if (token && typeof window !== "undefined") {
-                      finalUrl = `${window.location.origin}/invite?token=${token}`;
-                      setShareGeneratedUrl(finalUrl);
-                    }
-                  }
-                  const subject = encodeURIComponent(
-                    `Your ${activeClient.name} content review link`
-                  );
-                  const body = encodeURIComponent(
-                    `Hi,\n\nHere is your link to review and approve content for ${activeClient.name}:\n${finalUrl}\n`
-                  );
-                  window.location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
-                } catch (err) {
-                  setShareError(
-                    err instanceof Error ? err.message : "Failed to share link."
-                  );
-                } finally {
-                  setShareSending(false);
+                  await navigator.clipboard.writeText(url);
+                  setCopyToast(true);
+                  window.setTimeout(() => setCopyToast(false), 2200);
+                } catch {
+                  setShareError("Couldn't copy automatically. Select the link above and copy it.");
                 }
               }}
               className="space-y-3"
             >
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Generated Client Link
+                  Invite Link
                 </label>
                 <input
                   type="text"
                   readOnly
                   value={shareGeneratedUrl ?? ""}
+                  placeholder="Enter the client's Gmail, then copy or share"
                   onClick={(e) => (e.target as HTMLInputElement).select()}
                   className="w-full truncate rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-xs text-zinc-800 dark:text-zinc-200 focus:outline-none"
                 />
@@ -1547,14 +1529,18 @@ export function AgencyDashboardClient() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Client Email
+                  Client Gmail
                 </label>
                 <input
                   type="email"
                   required
                   value={shareEmail}
-                  onChange={(e) => setShareEmail(e.target.value)}
-                  placeholder="client@company.com"
+                  onChange={(e) => {
+                    setShareEmail(e.target.value);
+                    setShareGeneratedUrl(null);
+                    setShareError(null);
+                  }}
+                  placeholder="client@gmail.com"
                   className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
                 />
               </div>
@@ -1568,15 +1554,25 @@ export function AgencyDashboardClient() {
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="submit"
+                  value="copy"
                   disabled={shareSending}
                   className="inline-flex items-center gap-1.5 rounded-full bg-zinc-900 dark:bg-zinc-50 px-4 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-700 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
                 >
                   {shareSending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Share2 className="h-3.5 w-3.5" />
+                    <Copy className="h-3.5 w-3.5" />
                   )}
-                  <span>Share</span>
+                  <span>Copy link</span>
+                </button>
+                <button
+                  type="submit"
+                  value="email"
+                  disabled={shareSending}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 px-4 py-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Email</span>
                 </button>
               </div>
             </form>
