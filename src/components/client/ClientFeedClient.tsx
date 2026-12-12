@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -302,6 +303,26 @@ export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // Height of the on-screen keyboard, so the search bar can sit above it
+  const [keyboardInset, setKeyboardInset] = useState(0);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (activeTab !== "search" || !viewport) return;
+    const update = () =>
+      setKeyboardInset(
+        Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop),
+      );
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      setKeyboardInset(0);
+    };
+  }, [activeTab]);
   const [feedViewMode, setFeedViewMode] = useState<"standard" | "grid">("standard");
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
@@ -1462,9 +1483,9 @@ export function ClientFeedClient() {
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-6">
                   <motion.div
                     style={{ opacity: approveStampOpacity }}
-                    className="flex items-center gap-2 rounded-full bg-sky-500/20 px-4 py-2 text-xs font-bold tracking-wider text-sky-500 ring-1 ring-sky-500/40"
+                    className="flex items-center gap-2 rounded-full bg-yellow-400/25 px-4 py-2 text-xs font-bold tracking-wider text-yellow-600 ring-1 ring-yellow-500/50"
                   >
-                    SEND
+                    SEND FEEDBACK
                   </motion.div>
                   <motion.div
                     style={{ opacity: changesStampOpacity }}
@@ -1493,10 +1514,10 @@ export function ClientFeedClient() {
                     : "cursor-grab active:cursor-grabbing"
                 }`}
               >
-                {/* Subtle light-blue / red color wash while dragging */}
+                {/* Subtle yellow / red color wash while dragging */}
                 <motion.div
                   style={{ opacity: approveStampOpacity }}
-                  className="pointer-events-none absolute inset-0 z-30 bg-sky-500/15"
+                  className="pointer-events-none absolute inset-0 z-30 bg-yellow-400/15"
                 />
                 <motion.div
                   style={{ opacity: changesStampOpacity }}
@@ -3156,32 +3177,6 @@ export function ClientFeedClient() {
                 </button>
               ))}
           </div>
-
-          <div
-            className={`mt-2 flex shrink-0 items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${
-              isLight
-                ? "border-black/10 bg-neutral-100 text-neutral-900"
-                : "border-white/10 bg-zinc-900 text-white"
-            }`}
-          >
-            <Search className="h-4 w-4 shrink-0 text-neutral-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search creatives, captions, platforms..."
-              className="w-full bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
         </div>
       )}
 
@@ -3622,8 +3617,70 @@ export function ClientFeedClient() {
       {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
-          className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4"
+          className="pointer-events-none fixed right-0 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
+          style={{ transform: `translateY(-${keyboardInset}px)` }}
         >
+          {activeTab === "search" ? (
+            <div className="pointer-events-auto flex h-[60px] w-full items-center gap-2">
+              <motion.button
+                type="button"
+                aria-label="Close search"
+                onClick={() => {
+                  setSearchQuery("");
+                  setActiveTab("approved");
+                }}
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                className={`flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full border backdrop-blur-xl cursor-pointer ${
+                  isLight
+                    ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                    : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                }`}
+              >
+                <Home className="h-6 w-6" strokeWidth={1.9} />
+              </motion.button>
+              <motion.div
+                initial={{ width: "35%", opacity: 0.4 }}
+                animate={{ width: "100%", opacity: 1 }}
+                transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                className={`ml-auto flex h-[60px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
+                  isLight
+                    ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                    : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                }`}
+              >
+                <Search className="h-5 w-5 shrink-0 text-neutral-400" />
+                {/* text-base (16px) stops iOS from zooming in on focus */}
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  aria-label="Search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
+                  placeholder="Search creatives..."
+                  className="w-full min-w-0 bg-transparent text-base placeholder:text-neutral-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchQuery("");
+                      searchInputRef.current?.focus();
+                    }}
+                    className="shrink-0 text-neutral-400 cursor-pointer"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                )}
+              </motion.div>
+            </div>
+          ) : (
           <div
             className={`pointer-events-auto flex h-[60px] w-full items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl transition-colors ${
               isLight
@@ -3645,6 +3702,12 @@ export function ClientFeedClient() {
                   aria-label={tab.label}
                   onClick={() => {
                     setFocusedItemId(null);
+                    if (tab.id === "search") {
+                      // Phones only open the keyboard if focus happens inside the tap
+                      flushSync(() => setActiveTab(tab.id));
+                      searchInputRef.current?.focus();
+                      return;
+                    }
                     setActiveTab(tab.id);
                   }}
                   className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
@@ -3725,6 +3788,7 @@ export function ClientFeedClient() {
               );
             })}
           </div>
+          )}
         </nav>
       )}
     </main>
