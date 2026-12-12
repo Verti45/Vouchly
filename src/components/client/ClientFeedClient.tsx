@@ -2318,7 +2318,7 @@ export function ClientFeedClient() {
                     onClick={(e) => e.stopPropagation()}
                     className={`absolute right-0 bottom-0 left-0 z-20 flex flex-col items-center gap-2.5 px-4 ${
                       feedViewMode === "standard"
-                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
+                        ? "bg-gradient-to-t from-black/85 via-black/40 to-transparent pt-10 pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))]"
                         : "pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
                     }`}
                   >
