@@ -3635,32 +3635,12 @@ export function ClientFeedClient() {
           style={{ transform: `translateY(-${keyboardInset}px)` }}
         >
           {activeTab === "search" && searchTyping ? (
-            <div className="pointer-events-auto flex h-[60px] w-full items-center gap-2">
-              <motion.button
-                type="button"
-                aria-label="Close search"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setSearchQuery("");
-                  setSearchTyping(false);
-                  setActiveTab("approved");
-                }}
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ type: "spring", stiffness: 420, damping: 30 }}
-                className={`flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-full border backdrop-blur-xl cursor-pointer ${
-                  isLight
-                    ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                    : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
-                }`}
-              >
-                <Home className="h-6 w-6" strokeWidth={1.9} />
-              </motion.button>
+            <div className="pointer-events-auto flex h-[60px] w-full items-center">
               <motion.div
                 initial={{ width: "35%", opacity: 0.4 }}
                 animate={{ width: "100%", opacity: 1 }}
                 transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                className={`ml-auto flex h-[60px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
+                className={`mx-auto flex h-[60px] min-w-0 items-center gap-3 rounded-full border px-5 backdrop-blur-xl ${
                   isLight
                     ? "border-neutral-200/80 bg-white/95 text-neutral-950 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                     : "border-white/[0.08] bg-[#16161A]/95 text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
