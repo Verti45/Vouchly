@@ -19,6 +19,8 @@ import {
   Send,
   Calendar,
   CheckCircle2,
+  Home,
+  Search,
   Flame,
   User,
   LogOut,
@@ -89,7 +91,7 @@ const PreviewAnnotationCanvas = dynamic(
   { ssr: false }
 );
 
-type ClientTab = "feed" | "approved" | "profile";
+type ClientTab = "feed" | "search" | "approved" | "profile";
 type PlatformFilter = "all" | SocialPlatform;
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -299,6 +301,7 @@ const UUID_RE =
 export function ClientFeedClient() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedViewMode, setFeedViewMode] = useState<"standard" | "grid">("standard");
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
@@ -2945,6 +2948,80 @@ export function ClientFeedClient() {
         </motion.div>
       )}
 
+      {activeTab === "search" && (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-3 pb-28">
+          <div
+            className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${
+              isLight
+                ? "border-black/10 bg-neutral-100 text-neutral-900"
+                : "border-white/10 bg-zinc-900 text-white"
+            }`}
+          >
+            <Search className="h-4 w-4 shrink-0 text-neutral-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search creatives, captions, platforms..."
+              className="w-full bg-transparent text-sm placeholder:text-neutral-400 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="text-neutral-400 hover:text-neutral-600 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <div className="mt-3 grid flex-1 grid-cols-3 content-start gap-1.5 overflow-y-auto pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {items
+              .filter((it) => {
+                const q = searchQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  it.title.toLowerCase().includes(q) ||
+                  (it.caption ?? "").toLowerCase().includes(q) ||
+                  it.platform.toLowerCase().includes(q) ||
+                  (it.brand_name ?? "").toLowerCase().includes(q)
+                );
+              })
+              .map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => {
+                    setFocusedItemId(it.id);
+                    setActiveTab("feed");
+                  }}
+                  className="relative aspect-square w-full overflow-hidden rounded-xl bg-neutral-900 cursor-pointer"
+                >
+                  {it.media_type === "video" && it.media_url ? (
+                    <video
+                      src={it.media_url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : it.media_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={it.media_url}
+                      alt={it.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                    {it.status === "changes_requested" ? "changes" : it.status}
+                  </span>
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
       {activeTab === "approved" &&
         (isLoadingFeed ? (
           <section
@@ -3480,6 +3557,85 @@ export function ClientFeedClient() {
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
+      {/* Floating Instagram-style Dark-Mode Pill Navigation Bar */}
+      {activeTab !== "feed" && (
+        <nav
+          aria-label="Primary navigation"
+          className="pointer-events-none fixed right-0 bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-0 z-40 mx-auto flex max-w-[360px] justify-center px-5"
+        >
+          <div className="pointer-events-auto flex h-[62px] w-full items-center justify-around rounded-full border border-white/[0.08] bg-[#16161A]/90 px-2 py-1.5 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+            {[
+              { id: "feed" as const, label: "Home" },
+              { id: "search" as const, label: "Search" },
+              { id: "approved" as const, label: "Approve" },
+              { id: "profile" as const, label: "Profile" },
+            ].map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-label={tab.label}
+                  onClick={() => {
+                    if (tab.id !== "feed") setFocusedItemId(null);
+                    setActiveTab(tab.id);
+                  }}
+                  className={`relative flex h-12 flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
+                    active ? "bg-white/[0.14]" : "hover:bg-white/[0.06]"
+                  }`}
+                >
+                  {tab.id === "feed" && (
+                    <Home
+                      className={`h-6 w-6 ${
+                        active ? "text-white" : "text-zinc-300"
+                      }`}
+                    />
+                  )}
+                  {tab.id === "search" && (
+                    <Search
+                      className={`h-6 w-6 ${
+                        active ? "text-white stroke-[2.4]" : "text-zinc-300"
+                      }`}
+                    />
+                  )}
+                  {tab.id === "approved" && (
+                    <span className="relative">
+                      <CheckCircle2
+                        className={`h-6 w-6 ${
+                          active ? "text-white" : "text-zinc-300"
+                        }`}
+                      />
+                      {allPendingItems.length > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#F96A13] ring-2 ring-[#16161A]" />
+                      )}
+                    </span>
+                  )}
+                  {tab.id === "profile" && (
+                    <span
+                      className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 ${
+                        active ? "border-white" : "border-transparent"
+                      }`}
+                    >
+                      {userProfile.avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={userProfile.avatarUrl}
+                          alt={userProfile.name}
+                          className="h-6 w-6 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-zinc-950">
+                          {userProfile.name.slice(0, 2).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </main>
   );
 }
