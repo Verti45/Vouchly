@@ -3192,6 +3192,7 @@ export function ClientFeedClient() {
           headerTitle="Approved"
           hideBanner
           hideDayStrip
+          hideViewToggle
           onGoToFeed={() => {
             setFocusedItemId(null);
             setFeedViewMode("standard");

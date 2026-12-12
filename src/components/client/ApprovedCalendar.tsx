@@ -32,6 +32,7 @@ interface ApprovedCalendarProps {
   headerTitle?: string;
   hideBanner?: boolean;
   hideDayStrip?: boolean;
+  hideViewToggle?: boolean;
   onGoToFeed?: () => void;
   onSelectPost?: (post: CalendarPost) => void;
   onApprovePost?: (post: CalendarPost) => void;
@@ -441,6 +442,7 @@ export function ApprovedCalendar({
   headerTitle,
   hideBanner = false,
   hideDayStrip = false,
+  hideViewToggle = false,
   onSelectPost,
   onApprovePost,
   onDisapprovePost,
@@ -809,44 +811,46 @@ export function ApprovedCalendar({
       </div>
 
       {/* 2. Full-Width Card / Month Segmented Control */}
-      <div className="mb-4 shrink-0 px-[22px]">
-        <div
-          className={`grid grid-cols-2 rounded-[16px] p-1 ${
-            isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => setViewMode("cards")}
-            className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
-              viewMode === "cards"
-                ? isLight
-                  ? "bg-[#111521] text-white"
-                  : "bg-white text-black"
-                : isLight
-                  ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
-                  : "bg-transparent text-neutral-400 hover:text-white"
+      {!hideViewToggle && (
+        <div className="mb-4 shrink-0 px-[22px]">
+          <div
+            className={`grid grid-cols-2 rounded-[16px] p-1 ${
+              isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
             }`}
           >
-            Card
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("month")}
-            className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
-              viewMode === "month"
-                ? isLight
-                  ? "bg-[#111521] text-white"
-                  : "bg-white text-black"
-                : isLight
-                  ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
-                  : "bg-transparent text-neutral-400 hover:text-white"
-            }`}
-          >
-            Month
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+                viewMode === "cards"
+                  ? isLight
+                    ? "bg-[#111521] text-white"
+                    : "bg-white text-black"
+                  : isLight
+                    ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
+                    : "bg-transparent text-neutral-400 hover:text-white"
+              }`}
+            >
+              Card
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("month")}
+              className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+                viewMode === "month"
+                  ? isLight
+                    ? "bg-[#111521] text-white"
+                    : "bg-white text-black"
+                  : isLight
+                    ? "bg-transparent text-[#4B5563] hover:text-[#11131A]"
+                    : "bg-transparent text-neutral-400 hover:text-white"
+              }`}
+            >
+              Month
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 3. Hero Approval Count Banner */}
       {!hideBanner && (
