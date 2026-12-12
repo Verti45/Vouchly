@@ -238,7 +238,7 @@ function SwipeableCalendarCard({
       />
       <div className="relative rounded-[24px]">
       {/* Background swipe reveal hints */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-between px-6">
+      <div className={`${isApproved ? "hidden" : "flex"} pointer-events-none absolute inset-0 items-center justify-between px-6`}>
         <motion.div
           style={{ opacity: approveOpacity, scale: approveScale }}
           className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-3.5 py-2 text-xs font-bold tracking-wider text-emerald-400 ring-1 ring-emerald-500/40"
@@ -257,7 +257,7 @@ function SwipeableCalendarCard({
 
       {/* Draggable Card */}
       <motion.article
-        drag="x"
+        drag={isApproved ? false : "x"}
         dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.55}

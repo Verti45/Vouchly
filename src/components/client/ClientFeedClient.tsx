@@ -617,6 +617,8 @@ export function ClientFeedClient() {
     ? items.find((item) => item.id === focusedItemId) ?? null
     : null;
   const currentItem = focusedItem ?? pendingItems[0] ?? null;
+  // An approved post is view-only: no swiping, markup or feedback
+  const isLocked = currentItem?.status === "approved";
 
   useEffect(() => {
     setSavedVoiceMemos((prev) => {
@@ -1504,7 +1506,7 @@ export function ClientFeedClient() {
                 <motion.article
                 key={currentItem.id}
                 style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
-                drag={activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
+                drag={isLocked || activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
                 dragDirectionLock
                 dragConstraints={{ left: 0, right: 0 }}
                 dragElastic={0.55}
@@ -2095,7 +2097,7 @@ export function ClientFeedClient() {
                   />
 
                   {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded or in grid view) */}
-                  {!captionExpanded && feedViewMode !== "grid" && (
+                  {!isLocked && !captionExpanded && feedViewMode !== "grid" && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -2525,7 +2527,7 @@ export function ClientFeedClient() {
                         </div>
                       )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
-                      <div className="flex items-center gap-3">
+                      <div className={`${isLocked ? "hidden" : "flex"} items-center gap-3`}>
                         <motion.button
                           type="button"
                           onClick={handleMicButtonClick}
@@ -3348,7 +3350,7 @@ export function ClientFeedClient() {
       {activeTab === "profile" && (
         <section className="mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Account & Role Card */}
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className={`rounded-2xl border ${isLight ? "border-black/[0.08] bg-white shadow-sm" : "border-zinc-800 bg-zinc-900/70"} p-4`}>
             <div className="flex items-center gap-3">
               {userProfile.avatarUrl ? (
                 
@@ -3364,15 +3366,15 @@ export function ClientFeedClient() {
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-zinc-100">
+                  <p className={`truncate text-sm font-semibold ${isLight ? "text-neutral-900" : "text-zinc-100"}`}>
                     {userProfile.name}
                   </p>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                  <span className={`inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
                     <ShieldCheck className="h-3 w-3" />
                     Approver
                   </span>
                 </div>
-                <p className="truncate text-xs text-zinc-400">
+                <p className={`truncate text-xs ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>
                   {userProfile.email}
                 </p>
               </div>
@@ -3380,23 +3382,23 @@ export function ClientFeedClient() {
 
             {/* Quick Review Stats */}
             <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 text-center">
-                <p className="text-base font-bold text-amber-400">
+              <div className={`rounded-xl border ${isLight ? "border-black/[0.06] bg-neutral-50" : "border-zinc-800 bg-zinc-950/70"} p-2.5 text-center`}>
+                <p className={`text-base font-bold ${isLight ? "text-amber-600" : "text-amber-400"}`}>
                   {pendingItems.length}
                 </p>
-                <p className="text-[10px] text-zinc-400">To Review</p>
+                <p className={`text-[10px] ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>To Review</p>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 text-center">
-                <p className="text-base font-bold text-red-400">
+              <div className={`rounded-xl border ${isLight ? "border-black/[0.06] bg-neutral-50" : "border-zinc-800 bg-zinc-950/70"} p-2.5 text-center`}>
+                <p className={`text-base font-bold ${isLight ? "text-red-500" : "text-red-400"}`}>
                   {waitingOnAgencyItems.length}
                 </p>
-                <p className="text-[10px] text-zinc-400">Waiting Fix</p>
+                <p className={`text-[10px] ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>Waiting Fix</p>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-2.5 text-center">
-                <p className="text-base font-bold text-emerald-400">
+              <div className={`rounded-xl border ${isLight ? "border-black/[0.06] bg-neutral-50" : "border-zinc-800 bg-zinc-950/70"} p-2.5 text-center`}>
+                <p className={`text-base font-bold ${isLight ? "text-emerald-600" : "text-emerald-400"}`}>
                   {approvedItems.length}
                 </p>
-                <p className="text-[10px] text-zinc-400">Approved</p>
+                <p className={`text-[10px] ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>Approved</p>
               </div>
             </div>
           </div>
@@ -3405,7 +3407,7 @@ export function ClientFeedClient() {
           <button
             type="button"
             onClick={() => setShowSignOutConfirm(true)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2.5 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border ${isLight ? "border-black/[0.08] bg-white shadow-sm" : "border-zinc-800 bg-zinc-900/70"} px-4 py-2.5 text-xs font-medium text-red-400 transition hover:bg-red-500/10`}
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>Sign Out</span>
@@ -3519,7 +3521,13 @@ export function ClientFeedClient() {
 
       {/* Forgiving 5-second Undo toast after swiping */}
       {undoToast && (
-        <div className="fixed right-4 bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md">
+        <div
+          className={`fixed right-4 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md ${
+            (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool
+              ? "bottom-[calc(max(0.75rem,calc(env(safe-area-inset-bottom)+0.5rem))+60px+0.75rem)]"
+              : "bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))]"
+          }`}
+        >
           <span className="truncate text-zinc-200">{undoToast.message}</span>
           <button
             type="button"
