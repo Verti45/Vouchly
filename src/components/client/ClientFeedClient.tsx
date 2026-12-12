@@ -1259,7 +1259,7 @@ export function ClientFeedClient() {
         activeTab === "feed"
           ? "px-0 pt-0 pb-0"
           : activeTab === "approved"
-            ? "px-0 pt-[max(0.75rem,env(safe-area-inset-top))] pb-0"
+            ? "px-0 pt-0 pb-0"
             : "px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]"
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
