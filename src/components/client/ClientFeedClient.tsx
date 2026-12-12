@@ -505,6 +505,22 @@ export function ClientFeedClient() {
   const [activeTool, setActiveTool] = useState<AnnotationTool>(null);
   const [lines, setLines] = useState<AnnotationLine[]>([]);
   const [texts, setTexts] = useState<AnnotationText[]>([]);
+  const slideAnnotationsRef = useRef<
+    Record<number, { lines: AnnotationLine[]; texts: AnnotationText[] }>
+  >({});
+  const prevSlideIdxRef = useRef(carouselSlideIdx);
+
+  useEffect(() => {
+    const prev = prevSlideIdxRef.current;
+    if (prev !== carouselSlideIdx) {
+      slideAnnotationsRef.current[prev] = { lines, texts };
+      prevSlideIdxRef.current = carouselSlideIdx;
+      const saved = slideAnnotationsRef.current[carouselSlideIdx];
+      setLines(saved?.lines ?? []);
+      setTexts(saved?.texts ?? []);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carouselSlideIdx]);
   const previewRef = useRef<HTMLDivElement>(null);
   const micControlsRef = useRef<HTMLDivElement>(null);
   const tabsScrollRef = useRef<HTMLDivElement>(null);
@@ -912,6 +928,7 @@ export function ClientFeedClient() {
     setActiveTool(null);
     setLines([]);
     setTexts([]);
+    slideAnnotationsRef.current = {};
     voice.reset();
   }
 
