@@ -4,6 +4,7 @@ import { toLocalDateKey } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AnimatePresence,
+  animate,
   motion,
   useMotionValue,
   useTransform,
@@ -196,18 +197,18 @@ function SwipeableCalendarCard({
   const postTime = formatPostTime(post.planned_post_date);
 
   function handleDragEnd(_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) {
-    if (info.offset.x > 85) {
-      setSwipeFlash("approve");
+    // A quick flick counts too, not only a long drag
+    const flicked = Math.abs(info.velocity.x) > 500 && Math.abs(info.offset.x) > 30;
+    if (Math.abs(info.offset.x) > 85 || flicked) {
+      const approve = info.offset.x > 0;
+      setSwipeFlash(approve ? "approve" : "feedback");
+      // Carry the card off in the swipe direction before acting
+      animate(x, approve ? 420 : -420, { duration: 0.26, ease: [0.32, 0.72, 0, 1] });
       setTimeout(() => {
-        onApprove?.(post);
+        (approve ? onApprove : onDisapprove)?.(post);
         setSwipeFlash(null);
-      }, 240);
-    } else if (info.offset.x < -85) {
-      setSwipeFlash("feedback");
-      setTimeout(() => {
-        onDisapprove?.(post);
-        setSwipeFlash(null);
-      }, 240);
+        animate(x, 0, { type: "spring", stiffness: 320, damping: 32 });
+      }, 260);
     }
     setTimeout(() => {
       didDrag.current = false;
@@ -261,7 +262,7 @@ function SwipeableCalendarCard({
         drag={isApproved ? false : "x"}
         dragDirectionLock
         dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.55}
+        dragElastic={0.85}
         dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
         style={{
           x,
@@ -1086,7 +1087,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div
@@ -1146,7 +1147,7 @@ export function ApprovedCalendar({
 
       {/* ── 3-COLUMN APPROVED GRID VIEW ── */}
       {viewMode === "grid" && (
-        <div className="min-h-0 flex-1 overflow-y-auto pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="screen-in min-h-0 flex-1 overflow-y-auto pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(() => {
             const approvedList = items.filter((p) => p.status === "approved");
             if (approvedList.length === 0) {
@@ -1246,7 +1247,7 @@ export function ApprovedCalendar({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-4"
+          className="screen-in mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-4"
         >
           <motion.div
             layout
@@ -1364,7 +1365,7 @@ export function ApprovedCalendar({
           <div
             ref={monthScrollRef}
             onScroll={handleMonthScroll}
-            className="flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {(() => {
               const displayedMonthPosts = showAllMonthPosts

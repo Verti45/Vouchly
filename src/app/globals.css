@@ -46,3 +46,17 @@ body {
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 220ms ease, color 220ms ease;
 }
+
+/* Soft entrance when switching screens or view modes */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .screen-in {
+    animation: screen-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

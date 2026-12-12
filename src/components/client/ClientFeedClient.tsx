@@ -1108,7 +1108,11 @@ export function ClientFeedClient() {
     info: PanInfo
   ) {
     if (!currentItem || activeTool !== null) return;
-    if (info.offset.x > SWIPE_THRESHOLD) {
+    const flick =
+      Math.abs(info.velocity.x) > 500 && Math.abs(info.offset.x) > 40
+        ? Math.sign(info.offset.x)
+        : 0;
+    if (info.offset.x > SWIPE_THRESHOLD || flick > 0) {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
       }
@@ -1137,7 +1141,7 @@ export function ClientFeedClient() {
         voice.stop();
         approveItem(currentItem);
       }
-    } else if (info.offset.x < -SWIPE_THRESHOLD) {
+    } else if (info.offset.x < -SWIPE_THRESHOLD || flick < 0) {
       if (typeof navigator !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate(12);
       }
@@ -1564,11 +1568,14 @@ export function ClientFeedClient() {
                 </div>
                 <motion.article
                 key={currentItem.id}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 30 }}
                 style={{ x: dragX, rotate: cardRotate, willChange: "transform" }}
                 drag={isLocked || activeTool || zoomScale > 1 || isDraggingText ? false : "x"}
                 dragDirectionLock
                 dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.55}
+                dragElastic={0.85}
                 dragTransition={{ bounceStiffness: 450, bounceDamping: 34 }}
                 onDragEnd={handleDragEnd}
                 whileDrag={{ scale: 0.985 }}
@@ -3204,7 +3211,7 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="screen-in -mx-4 flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="mb-3 shrink-0 px-4">
             <div
               className={`grid grid-cols-2 rounded-[16px] p-1 ${
@@ -3455,7 +3462,7 @@ export function ClientFeedClient() {
         ))}
 
       {activeTab === "profile" && (
-        <section className="mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section className="screen-in mt-2 flex-1 space-y-4 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] pr-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Account & Role Card */}
           <div className={`rounded-2xl border ${isLight ? "border-black/[0.08] bg-white shadow-sm" : "border-zinc-800 bg-zinc-900/70"} p-4`}>
             <div className="flex items-center gap-3">
