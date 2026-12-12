@@ -106,6 +106,11 @@ export const createFeedbackSchema = z.object({
   voice_note_duration_sec: z.number().int().min(0).max(600).nullable().optional(),
 });
 
+export const createTeamCommentSchema = z.object({
+  body: z.string().trim().min(1).max(2000),
+  author_name: z.string().trim().min(1).max(120),
+});
+
 export const createUploadUrlSchema = z.object({
   client_id: uuidSchema,
   filename: z.string().trim().min(1).max(255),

@@ -34,6 +34,7 @@ import {
   type TimestampedVideoAnnotation,
 } from "@/types/videoAnnotation";
 import type { SharedContentItem } from "@/lib/vouchlySync";
+import { createClient } from "@/lib/supabase/client";
 import type {
   AnnotationLine,
   AnnotationText,
@@ -73,6 +74,22 @@ interface TeamComment {
   author: string;
   text: string;
   createdAt: string;
+}
+
+interface TeamCommentRow {
+  id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+function toTeamComment(row: TeamCommentRow): TeamComment {
+  return {
+    id: row.id,
+    author: row.author_name,
+    text: row.body,
+    createdAt: row.created_at,
+  };
 }
 
 interface ContentReviewModalProps {
@@ -132,6 +149,8 @@ export function ContentReviewModal({
   const [selectedVideoNoteId, setSelectedVideoNoteId] = useState<string | null>(null);
   const [teamComments, setTeamComments] = useState<TeamComment[]>([]);
   const [teamCommentInput, setTeamCommentInput] = useState("");
+  const [teamCommentError, setTeamCommentError] = useState<string | null>(null);
+  const [sendingTeamComment, setSendingTeamComment] = useState(false);
   const [copiedPostLink, setCopiedPostLink] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
@@ -177,22 +196,53 @@ export function ContentReviewModal({
         // ignore localStorage errors
       }
       setVideoAnnotations(Array.from(mergedById.values()));
-      try {
-        const rawTeam = window.localStorage.getItem("vouchly_team_comments_v1");
-        if (rawTeam) {
-          const teamMap = JSON.parse(rawTeam) as Record<string, TeamComment[]>;
-          setTeamComments(Array.isArray(teamMap[detail.id]) ? teamMap[detail.id] : []);
-        } else {
-          setTeamComments([]);
-        }
-      } catch {
-        setTeamComments([]);
-      }
     } else {
       setVideoAnnotations([]);
-      setTeamComments([]);
     }
   }, [detail?.id, notes]);
+
+  // Team comments live on the server so every agency member sees them
+  useEffect(() => {
+    setTeamComments([]);
+    setTeamCommentError(null);
+    const contentId = detail?.id;
+    if (!contentId) return;
+    let active = true;
+
+    async function loadTeamComments() {
+      try {
+        const res = await fetch(`/api/content/${contentId}/team-comments`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error();
+        const json = (await res.json()) as { comments: TeamCommentRow[] };
+        if (active) setTeamComments(json.comments.map(toTeamComment));
+      } catch {
+        if (active) setTeamCommentError("Couldn't load team comments.");
+      }
+    }
+
+    void loadTeamComments();
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`team-comments-${contentId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "team_comments",
+          filter: `content_id=eq.${contentId}`,
+        },
+        () => void loadTeamComments()
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [detail?.id]);
 
   const carouselSlides =
     detail &&
@@ -370,26 +420,28 @@ export function ContentReviewModal({
     }
   }
 
-  function handleAddTeamComment(e: React.FormEvent) {
+  async function handleAddTeamComment(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = teamCommentInput.trim();
-    if (!trimmed || !detail) return;
-    const entry: TeamComment = {
-      id: `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      author: agencyAuthorName,
-      text: trimmed,
-      createdAt: new Date().toISOString(),
-    };
-    const next = [...teamComments, entry];
-    setTeamComments(next);
-    setTeamCommentInput("");
-    if (typeof window !== "undefined") {
-      try {
-        const raw = window.localStorage.getItem("vouchly_team_comments_v1");
-        const map = raw ? (JSON.parse(raw) as Record<string, TeamComment[]>) : {};
-        map[detail.id] = next;
-        window.localStorage.setItem("vouchly_team_comments_v1", JSON.stringify(map));
-      } catch {}
+    if (!trimmed || !detail || sendingTeamComment) return;
+    setSendingTeamComment(true);
+    setTeamCommentError(null);
+    try {
+      const res = await fetch(`/api/content/${detail.id}/team-comments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: trimmed, author_name: agencyAuthorName }),
+      });
+      if (!res.ok) throw new Error();
+      const { comment } = (await res.json()) as { comment: TeamCommentRow };
+      const entry = toTeamComment(comment);
+      // Realtime may have delivered it already
+      setTeamComments((prev) => [...prev.filter((c) => c.id !== entry.id), entry]);
+      setTeamCommentInput("");
+    } catch {
+      setTeamCommentError("Comment not saved. Please try again.");
+    } finally {
+      setSendingTeamComment(false);
     }
   }
 
@@ -1154,6 +1206,11 @@ export function ContentReviewModal({
             </div>
 
             {/* Team Comment Input */}
+            {teamCommentError && (
+              <p role="alert" className="px-5 pb-2 text-xs text-red-600 dark:text-red-300">
+                {teamCommentError}
+              </p>
+            )}
             <form
               onSubmit={handleAddTeamComment}
               className="flex items-center gap-2 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 shrink-0"
@@ -1167,7 +1224,7 @@ export function ContentReviewModal({
               />
               <button
                 type="submit"
-                disabled={!teamCommentInput.trim()}
+                disabled={!teamCommentInput.trim() || sendingTeamComment}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3.5 py-2 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:opacity-90 disabled:opacity-40 cursor-pointer"
               >
                 <Send className="h-3.5 w-3.5" />

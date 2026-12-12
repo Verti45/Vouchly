@@ -192,3 +192,15 @@ describe("Supabase Migration Security & RLS Contracts", () => {
     assert.match(allSql, /CREATE OR REPLACE FUNCTION public\.accept_client_invitation/i);
   });
 });
+
+describe("Team comments stay internal", () => {
+  it("only grants agency members access", () => {
+    const sql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/20261212230000_team_comments.sql"),
+      "utf8"
+    );
+    assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+    assert.match(sql, /is_agency_member/);
+    assert.doesNotMatch(sql, /is_client_member|is_client_approver/);
+  });
+});
