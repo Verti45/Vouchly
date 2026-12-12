@@ -309,6 +309,11 @@ export function ClientFeedClient() {
     "pending",
   );
   const searchInputRef = useRef<HTMLInputElement>(null);
+  // The screen a post was opened from, so back and cancel can return there
+  const feedOriginRef = useRef<ClientTab>("approved");
+  useEffect(() => {
+    if (activeTab !== "feed") feedOriginRef.current = activeTab;
+  }, [activeTab]);
   // Height of the on-screen keyboard, so the search bar can sit above it
   const [keyboardInset, setKeyboardInset] = useState(0);
 
@@ -1139,7 +1144,7 @@ export function ClientFeedClient() {
       voice.stop();
       clearInlineDraft();
       setFocusedItemId(null);
-      setActiveTab("approved");
+      setActiveTab(feedOriginRef.current);
     }
   }
 
@@ -1414,9 +1419,9 @@ export function ClientFeedClient() {
             type="button"
             onClick={() => {
               setFocusedItemId(null);
-              setActiveTab("approved");
+              setActiveTab(activeTab === "feed" ? feedOriginRef.current : "approved");
             }}
-            aria-label="Back to Calendar"
+            aria-label="Back"
             className={`pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
               isLight
                 ? "bg-black/[0.06] text-neutral-900 hover:bg-black/[0.1]"
