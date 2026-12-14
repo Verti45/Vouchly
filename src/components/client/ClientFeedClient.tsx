@@ -1423,31 +1423,62 @@ export function ClientFeedClient() {
             {/* Top Mascot + Floating Sparkles */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
               <div className="relative flex items-center justify-center">
-                {/* 4-point white sparkles */}
-                <svg
+                {/* Twinkling 4-point white diamond sparkles */}
+                <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-4 left-2 h-4 w-4 text-white/90"
+                  animate={{
+                    opacity: [0.35, 1, 0.35],
+                    scale: [0.78, 1.15, 0.78],
+                    rotate: [0, 10, 0],
+                  }}
+                  transition={{
+                    duration: 2.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="pointer-events-none absolute top-10 left-3 h-5 w-5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </svg>
-                <svg
+                </motion.svg>
+                <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-2 right-5 h-6 w-6 text-white/95"
+                  animate={{
+                    opacity: [0.4, 1, 0.4],
+                    scale: [0.82, 1.18, 0.82],
+                    rotate: [0, -12, 0],
+                  }}
+                  transition={{
+                    duration: 2.8,
+                    delay: 0.7,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="pointer-events-none absolute top-2 right-6 h-7 w-7 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </svg>
-                <svg
+                </motion.svg>
+                <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-14 -right-2 h-3.5 w-3.5 text-white/80"
+                  animate={{
+                    opacity: [0.3, 0.95, 0.3],
+                    scale: [0.75, 1.2, 0.75],
+                  }}
+                  transition={{
+                    duration: 2.1,
+                    delay: 1.3,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="pointer-events-none absolute top-16 right-0 h-4 w-4 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </svg>
+                </motion.svg>
 
                 {/* Waving Okapi Mascot */}
                 <motion.img
@@ -1457,7 +1488,7 @@ export function ClientFeedClient() {
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 h-60 w-60 object-contain select-none drop-shadow-[0_14px_20px_rgba(15,23,42,0.12)]"
+                  className="relative z-10 h-[310px] w-[310px] object-contain select-none drop-shadow-[0_18px_24px_rgba(15,23,42,0.14)]"
                 />
               </div>
 
