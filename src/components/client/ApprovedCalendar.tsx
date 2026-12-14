@@ -1382,10 +1382,10 @@ export function ApprovedCalendar({
           <motion.div
             layout
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className={`shrink-0 overflow-hidden rounded-[24px] p-4 ring-1 ${
+            className={`shrink-0 overflow-hidden rounded-[24px] p-4 ${
               isLight
-              ? "border border-white/75 bg-white/65 shadow-sm backdrop-blur-xl ring-white/60"
-                : "bg-[#121212] ring-white/[0.08]"
+                ? "bg-white/30 shadow-[0_14px_34px_rgba(15,23,42,0.2),0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-xl"
+                : "bg-[#121212] ring-1 ring-white/[0.08]"
             }`}
           >
             <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-neutral-500">
