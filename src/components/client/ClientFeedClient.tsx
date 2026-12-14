@@ -473,25 +473,13 @@ export function ClientFeedClient() {
 
   useEffect(() => {
     try {
-      const saved = window.localStorage.getItem("vouchly_theme");
-      if (saved === "light" || saved === "dark") {
-        setThemeMode(saved);
-      }
+      window.localStorage.removeItem("vouchly_theme");
     } catch {
       // ignore
     }
   }, []);
 
-  function toggleTheme(mode: "dark" | "light") {
-    setThemeMode(mode);
-    try {
-      window.localStorage.setItem("vouchly_theme", mode);
-    } catch {
-      // ignore
-    }
-  }
-
-  const isLight = themeMode === "light";
+  const isLight = true;
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -3291,9 +3279,9 @@ export function ClientFeedClient() {
                     />
                   ) : null}
                   </div>
-                  {it.planned_post_date && (
+                  {(it.planned_post_date ?? it.created_at) && (
                     <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-                      {formatPostDateTime(it.planned_post_date)}
+                      {formatPostDateTime(it.planned_post_date ?? it.created_at)}
                     </p>
                   )}
                   {it.media_type === "video" && (
@@ -3801,10 +3789,10 @@ export function ClientFeedClient() {
             </div>
           ) : (
           <div
-            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[250px] items-center gap-1 rounded-full border p-1 backdrop-blur-xl transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[250px] items-center gap-1 rounded-full p-1 transition-colors ${
               isLight
-                ? "border-neutral-200/80 bg-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                : "border-white/[0.08] bg-[#16161A]/90 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+                ? "bg-white/65 shadow-[0_12px_32px_rgba(15,23,42,0.18)] backdrop-blur-2xl"
+                : "bg-[#16161A]/90 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl"
             }`}
           >
             {[
@@ -3831,7 +3819,7 @@ export function ClientFeedClient() {
                   className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active
                       ? isLight
-                        ? "bg-[#F2F3F5]"
+                        ? "bg-white/55 shadow-[inset_0_1px_3px_rgba(124,45,18,0.12)]"
                         : "bg-white/[0.14]"
                       : isLight
                         ? "hover:bg-black/[0.04]"
@@ -3856,28 +3844,22 @@ export function ClientFeedClient() {
                     />
                   )}
                   {tab.id === "profile" && (
-                    <span
-                      className={`flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border-2 ${
-                        active
-                          ? isLight
-                            ? "border-neutral-950"
-                            : "border-white"
-                          : "border-transparent"
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                      className={`h-6 w-6 ${
+                        isLight ? "text-neutral-950" : "text-white"
                       }`}
+                      fill={active ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth={active ? 1.5 : 1.9}
                     >
-                      {userProfile.avatarUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={userProfile.avatarUrl}
-                          alt={userProfile.name}
-                          className="h-6 w-6 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-zinc-950">
-                          {userProfile.name.slice(0, 2).toUpperCase()}
-                        </span>
-                      )}
-                    </span>
+                      <circle cx="12" cy="7.5" r="4" />
+                      <path
+                        d="M5.5 15.5C5.5 14.4 6.4 13.5 7.5 13.5H16.5C17.6 13.5 18.5 14.4 18.5 15.5V16C18.5 19.3 15.6 21 12 21C8.4 21 5.5 19.3 5.5 16V15.5Z"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
                   )}
                 </button>
               );

@@ -64,6 +64,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.vouchly.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.vouchly.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Vouchly uses the microphone so you can record voice feedback on content.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -113,6 +113,23 @@ export function ApprovedGridView({
                 <ImageIcon className="h-6 w-6 opacity-60" />
               </div>
             )}
+            {(() => {
+              const rawDate = item.planned_post_date ?? item.created_at;
+              if (!rawDate) return null;
+              const dt = new Date(rawDate);
+              if (Number.isNaN(dt.getTime())) return null;
+              const month = dt.toLocaleDateString("en-US", { month: "short" });
+              const day = dt.getDate();
+              const time = dt.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              });
+              return (
+                <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+                  {`${month}, ${day} ${time}`}
+                </p>
+              );
+            })()}
           </button>
         ))}
       </div>

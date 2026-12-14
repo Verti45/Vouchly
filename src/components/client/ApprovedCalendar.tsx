@@ -271,8 +271,7 @@ function SwipeableCalendarCard({
           ...(isLight
             ? {
                 boxShadow:
-                  "0 12px 32px rgba(17, 21, 33, 0.12), 0 3px 8px rgba(17, 21, 33, 0.06)",
-                border: "1px solid rgba(17, 21, 33, 0.04)",
+                  "0 12px 32px rgba(124, 45, 18, 0.12), 0 3px 8px rgba(124, 45, 18, 0.06)",
               }
             : {}),
         }}
@@ -296,7 +295,7 @@ function SwipeableCalendarCard({
         }}
         className={`relative cursor-pointer overflow-hidden rounded-[24px] p-[18px] transition-colors select-none ${
           isLight
-            ? "bg-white"
+            ? "bg-white/30 shadow-[0_18px_42px_rgba(15,23,42,0.22),0_4px_12px_rgba(15,23,42,0.12)] backdrop-blur-2xl"
             : "bg-[#121214] ring-1 ring-white/[0.09] hover:ring-white/[0.18]"
         }`}
       >
@@ -618,7 +617,33 @@ export function ApprovedCalendar({
     }
   }, [firstPendingDateKey, viewMode]);
 
-  const pendingCount = pendingMonthPosts.length;
+  const allPendingEntries = useMemo(() => {
+    const list: { post: CalendarPost; dateKey: string }[] = [];
+    for (const dateKey of sortedDates) {
+      for (const post of byDate.get(dateKey) ?? []) {
+        if (post.status === "pending" || post.status === "resubmitted") {
+          list.push({ post, dateKey });
+        }
+      }
+    }
+    return list;
+  }, [sortedDates, byDate]);
+
+  const totalPendingCount = allPendingEntries.length;
+
+  function jumpToFirstPendingCreative() {
+    const first = allPendingEntries[0];
+    if (!first) return;
+    const dt = parseDateKey(first.dateKey);
+    const targetMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
+    setViewMode("cards");
+    setViewMonth(targetMonth);
+    setStripAnchorMonth(targetMonth);
+    setActiveDateKey(first.dateKey);
+    setTimeout(() => {
+      scrollToDayCard(first.dateKey);
+    }, 60);
+  }
   const approvedCount = useMemo(
     () => monthPosts.filter((p) => p.post.status === "approved").length,
     [monthPosts]
@@ -768,58 +793,110 @@ export function ApprovedCalendar({
 
   return (
     <section
-      className={`mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden pt-[20px] ${
-        isLight ? "bg-white" : "bg-[#121316]"
+      className={`relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden pt-[20px] ${
+        isLight
+          ? "bg-[linear-gradient(180deg,_#FFC3A0_0%,_#FECF6A_24%,_#A1E3FF_50%,_#ffffff_76%,_#ffffff_100%)]"
+          : "bg-[#121316]"
       }`}
     >
-      {/* 1. Top Month Header: <  December 2026  > */}
-      <div className="mb-4 flex shrink-0 items-center justify-between px-4">
-        <button
-          type="button"
-          onClick={() => shiftMonth(-1)}
-          aria-label="Previous month"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
-            isLight
-              ? "bg-[#F4F4F5] text-[#11131A] hover:bg-neutral-200"
-              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
-          }`}
+      {/* Living Animated Aura Mesh Gradient (top 76%, softly fading to white) */}
+      {isLight && (
+        <div
+          aria-hidden="true"
+          style={{
+            WebkitMaskImage:
+              "linear-gradient(to bottom, black 58%, transparent 100%)",
+            maskImage:
+              "linear-gradient(to bottom, black 58%, transparent 100%)",
+          }}
+          className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[76%] overflow-hidden"
         >
-          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
-        </button>
-
-        <button
-          type="button"
-          onClick={jumpToFirstOfMonth}
-          title="Jump to 1st of month"
-          className={`rounded-full px-3 py-1 text-[18px] font-semibold tracking-tight transition cursor-pointer ${
-            isLight
-              ? "text-[#11131A] hover:bg-black/[0.04]"
-              : "text-white hover:bg-white/[0.08]"
-          }`}
-        >
-          {headerTitle ?? monthLabel}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => shiftMonth(1)}
-          aria-label="Next month"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
-            isLight
-              ? "bg-[#F4F4F5] text-[#11131A] hover:bg-neutral-200"
-              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
-          }`}
-        >
-          <ChevronRight className="h-4 w-4 stroke-[2.25]" />
-        </button>
-      </div>
-
+          {/* Sky blue (#A1E3FF) aura blob */}
+          <motion.div
+            animate={{
+              x: [0, -110, 45, 0],
+              y: [0, 75, -35, 0],
+              scale: [1, 1.22, 0.9, 1],
+            }}
+            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute -top-12 -right-12 h-80 w-80 rounded-full bg-[#A1E3FF]/85 blur-[56px]"
+          />
+          {/* Coral pink (#FF9A8B) aura blob */}
+          <motion.div
+            animate={{
+              x: [0, 115, -35, 0],
+              y: [0, -55, 85, 0],
+              scale: [1, 1.2, 0.92, 1],
+            }}
+            transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-12 -left-16 h-80 w-80 rounded-full bg-[#FF9A8B]/85 blur-[56px]"
+          />
+          {/* Golden sunrise (#FECF6A) + peach (#FFC3A0) aura blob */}
+          <motion.div
+            animate={{
+              x: [0, -70, 80, 0],
+              y: [0, 50, -40, 0],
+              scale: [1, 1.16, 0.92, 1],
+            }}
+            transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-10 left-1/4 h-72 w-72 rounded-full bg-[#FECF6A]/75 blur-[54px]"
+          />
+          {/* Luminous soft white center halo */}
+          <motion.div
+            animate={{
+              x: [0, -45, 55, 0],
+              y: [0, 35, -30, 0],
+              scale: [1, 1.12, 0.94, 1],
+            }}
+            transition={{ duration: 7.5, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-20 left-1/3 h-52 w-52 rounded-full bg-white/60 blur-[48px]"
+          />
+        </div>
+      )}
+      {/* Peeking Okapi mascot (50% of body peeking from left edge) */}
+      {!hideBanner && (
+        <motion.img
+          src="/okapi-peek.png"
+          alt="Okapi"
+          draggable={false}
+          onMouseEnter={() => {
+            if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
+            setOkapiPeeking(true);
+          }}
+          onMouseLeave={() => {
+            setOkapiPeeking(false);
+          }}
+          onClick={triggerOkapiTapPeek}
+          initial={{ x: 0, rotate: 18, scale: 1 }}
+          animate={
+            okapiPeeking
+              ? { x: 10, rotate: 20, scale: 1.02 }
+              : { x: 0, rotate: 18, scale: 1 }
+          }
+          transition={
+            okapiPeeking
+              ? { type: "spring", stiffness: 320, damping: 20 }
+              : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
+          }
+          style={{
+            position: "absolute",
+            left: "-134px",
+            top: "-7px",
+            width: "333px",
+            height: "auto",
+            zIndex: 0,
+          }}
+          className="cursor-pointer select-none drop-shadow-[0_10px_18px_rgba(0,0,0,0.12)]"
+        />
+      )}
       {/* 2. Full-Width Card / Grid / Month Segmented Control */}
       {!hideViewToggle && (
         <div className="mb-4 shrink-0 px-4">
           <div
             className={`grid grid-cols-3 rounded-[16px] p-1 ${
-              isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
+              isLight
+                ? "bg-white/30 shadow-[0_14px_34px_rgba(15,23,42,0.2),0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-xl"
+                : "bg-white/[0.08]"
             }`}
           >
             <button
@@ -873,68 +950,104 @@ export function ApprovedCalendar({
 
       {/* 3. Hero Approval Count Banner */}
       {!hideBanner && (
-      <div className="mb-4 shrink-0 px-4">
-        <div
-          className={`relative overflow-hidden rounded-[24px] px-6 py-[26px] text-center ${
-            isLight ? "bg-[#F4F4F5]" : "bg-white/[0.06]"
-          }`}
-        >
+      <div className="mb-3 shrink-0 px-4">
+        <div className="relative py-7 pr-1 pl-[24%] text-left">
           <p
-            className={`relative z-10 text-[22px] leading-[1.3] font-medium tracking-tight ${
-              isLight ? "text-[#11131A]" : "text-white"
-            }`}
-          >
-            You have{" "}
-            <span className="font-bold text-[#F96A13]">
-              {pendingCount} creative{pendingCount === 1 ? "" : "s"}
-            </span>
-            <br />
-            needed for approval
-          </p>
-          <motion.img
-            src="/icon.png"
-            alt="Okapi"
-            draggable={false}
-            onMouseEnter={() => {
-              if (okapiPeekTimerRef.current) clearTimeout(okapiPeekTimerRef.current);
-              setOkapiPeeking(true);
-            }}
-            onMouseLeave={() => {
-              setOkapiPeeking(false);
-            }}
-            onClick={triggerOkapiTapPeek}
-            initial={{ x: 0, y: 0, rotate: -48, scale: 1 }}
-            animate={
-              okapiPeeking
-                ? { x: -18, y: -18, rotate: -32, scale: 1.08 }
-                : { x: 0, y: 0, rotate: -48, scale: 1 }
-            }
-            transition={
-              okapiPeeking
-                ? { type: "spring", stiffness: 320, damping: 20 }
-                : { duration: 0.85, ease: [0.22, 1, 0.36, 1] }
-            }
             style={{
-              position: "absolute",
-              right: "-40px",
-              bottom: "-40px",
-              width: "108px",
-              height: "108px",
-              objectFit: "contain",
-              cursor: "pointer",
+              textShadow:
+                "0 2px 10px rgba(15, 23, 42, 0.35), 0 1px 3px rgba(15, 23, 42, 0.28)",
             }}
-            className="select-none"
-          />
+            className="relative z-10 text-[32px] leading-[1.12] font-bold tracking-[-0.075rem] text-white"
+          >
+            <span className="block whitespace-nowrap">
+              You have{" "}
+              <motion.button
+                type="button"
+                onClick={jumpToFirstPendingCreative}
+                disabled={totalPendingCount === 0}
+                animate={
+                  totalPendingCount > 0
+                    ? {
+                        rotate: [0, -3.5, 3.5, -2, 2, 0],
+                        scale: [1, 1.04, 1.04, 1.02, 1, 1],
+                      }
+                    : undefined
+                }
+                transition={{
+                  duration: 0.55,
+                  repeat: Infinity,
+                  repeatDelay: 3.5,
+                  ease: "easeInOut",
+                }}
+                className={`inline-block text-[#F96A13] transition ${
+                  totalPendingCount > 0
+                    ? "cursor-pointer border-b-2 border-dashed border-[#F96A13]/80 pb-0.5 hover:opacity-85 active:scale-95"
+                    : "cursor-default"
+                }`}
+              >
+                {totalPendingCount} creative{totalPendingCount === 1 ? "" : "s"}
+              </motion.button>
+            </span>
+            <span className="block whitespace-nowrap">needed for approval</span>
+          </p>
         </div>
       </div>
       )}
+
+      {/* Month Header: <  December 2026  > (right above the day strip) */}
+      <div className="relative z-10 mb-3 flex shrink-0 items-center justify-between px-4">
+        <button
+          type="button"
+          onClick={() => shiftMonth(-1)}
+          aria-label="Previous month"
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+            isLight
+              ? "bg-white/30 text-[#11131A] shadow-[0_12px_28px_rgba(15,23,42,0.22),0_3px_8px_rgba(15,23,42,0.12)] backdrop-blur-xl hover:bg-white/50"
+              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
+          }`}
+        >
+          <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+        </button>
+
+        <button
+          type="button"
+          onClick={jumpToFirstOfMonth}
+          title="Jump to 1st of month"
+          className={`rounded-full px-3 py-1 text-[17px] font-semibold tracking-tight transition cursor-pointer ${
+            isLight
+              ? "text-[#11131A] hover:bg-black/[0.04]"
+              : "text-white hover:bg-white/[0.08]"
+          }`}
+        >
+          {headerTitle ?? monthLabel}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => shiftMonth(1)}
+          aria-label="Next month"
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+            isLight
+              ? "bg-white/30 text-[#11131A] shadow-[0_12px_28px_rgba(15,23,42,0.22),0_3px_8px_rgba(15,23,42,0.12)] backdrop-blur-xl hover:bg-white/50"
+              : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
+          }`}
+        >
+          <ChevronRight className="h-4 w-4 stroke-[2.25]" />
+        </button>
+      </div>
 
       {/* ── VERTICAL SMOOTH-SCROLL CARDS VIEW ── */}
       {viewMode === "cards" && (
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
           {!hideDayStrip && (
-          <div className="mx-4 mb-3 shrink-0">
+          <div
+            className={`mx-4 mb-3 shrink-0 rounded-[18px] ${
+              isLight
+                ? "bg-white/30 px-1 py-1 shadow-[0_14px_34px_rgba(15,23,42,0.2),0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-xl"
+                : ""
+            }`}
+          >
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -1093,7 +1206,7 @@ export function ApprovedCalendar({
               <div
                 className={`my-auto flex flex-col items-center justify-center rounded-[26px] border border-dashed p-10 text-center ${
                   isLight
-                    ? "border-black/[0.1] bg-white"
+                    ? "border-white/75 bg-white/65 shadow-sm backdrop-blur-xl"
                     : "border-white/[0.1] bg-[#121214]"
                 }`}
               >
@@ -1155,7 +1268,7 @@ export function ApprovedCalendar({
                 <div
                   className={`mx-4 mt-4 rounded-[24px] border border-dashed p-8 text-center ${
                     isLight
-                      ? "border-black/[0.1] bg-white"
+                      ? "border-white/75 bg-white/65 shadow-sm backdrop-blur-xl"
                       : "border-white/[0.1] bg-[#121212]"
                   }`}
                 >
@@ -1231,6 +1344,23 @@ export function ApprovedCalendar({
                           <Play className="h-3 w-3 fill-current" />
                         </span>
                       )}
+                      {(() => {
+                        const rawDate = post.planned_post_date ?? post.created_at;
+                        if (!rawDate) return null;
+                        const dt = new Date(rawDate);
+                        if (Number.isNaN(dt.getTime())) return null;
+                        const month = dt.toLocaleDateString("en-US", { month: "short" });
+                        const day = dt.getDate();
+                        const time = dt.toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        });
+                        return (
+                          <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+                            {`${month}, ${day} ${time}`}
+                          </p>
+                        );
+                      })()}
                     </button>
                   );
                 })}
@@ -1254,7 +1384,7 @@ export function ApprovedCalendar({
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
             className={`shrink-0 overflow-hidden rounded-[24px] p-4 ring-1 ${
               isLight
-                ? "bg-white ring-black/[0.08]"
+              ? "border border-white/75 bg-white/65 shadow-sm backdrop-blur-xl ring-white/60"
                 : "bg-[#121212] ring-white/[0.08]"
             }`}
           >
@@ -1384,7 +1514,7 @@ export function ApprovedCalendar({
                   <div
                     className={`rounded-[24px] border border-dashed p-6 text-center text-xs ${
                       isLight
-                        ? "border-black/[0.1] bg-white text-neutral-500"
+                        ? "border-white/75 bg-white/65 text-neutral-600 shadow-sm backdrop-blur-xl"
                         : "border-white/[0.1] bg-[#121212] text-neutral-400"
                     }`}
                   >
