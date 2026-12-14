@@ -312,9 +312,9 @@ export function Sidebar({
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/okapi-logo.jpg"
+                      src="/icon.png"
                       alt="Okapi"
-                      className="size-3.5 shrink-0 rounded object-cover"
+                      className="size-3.5 shrink-0 object-contain"
                     />
                     <span className="truncate">Okapi</span>
                   </button>
@@ -399,9 +399,9 @@ export function Sidebar({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/okapi-logo.jpg"
+            src="/icon.png"
             alt="Okapi"
-            className="size-4 shrink-0 rounded object-cover"
+            className="size-4 shrink-0 object-contain"
           />
           {!collapsed && <span className="text-[13px] truncate">Okapi</span>}
         </button>
