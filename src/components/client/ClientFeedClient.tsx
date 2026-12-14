@@ -1466,9 +1466,19 @@ export function ClientFeedClient() {
                 <p className="text-[19px] font-medium tracking-tight text-[#11131A]">
                   You have
                 </p>
-                <p className="my-2 text-[84px] leading-none font-extrabold tracking-tight text-[#F96A13] tabular-nums">
-                  {allPendingItems.length}
-                </p>
+                {isLoadingFeed ? (
+                  <div className="mx-auto my-2 h-[84px] w-16 animate-pulse rounded-2xl bg-[#F96A13]/20" />
+                ) : (
+                  <motion.p
+                    key={allPendingItems.length}
+                    initial={{ scale: 0.85, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                    className="my-2 text-[84px] leading-none font-extrabold tracking-tight text-[#F96A13] tabular-nums"
+                  >
+                    {allPendingItems.length}
+                  </motion.p>
+                )}
                 <p className="text-[22px] leading-[1.3] font-semibold tracking-tight text-[#11131A]">
                   creative{allPendingItems.length === 1 ? "" : "s"} needed
                   <br />
