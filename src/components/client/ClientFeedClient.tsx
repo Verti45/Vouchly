@@ -470,6 +470,17 @@ export function ClientFeedClient() {
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [showWelcomeScreen, setShowWelcomeScreen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (!window.sessionStorage.getItem("vouchly_welcome_seen")) {
+        setShowWelcomeScreen(true);
+      }
+    } catch {
+      setShowWelcomeScreen(true);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -1398,6 +1409,92 @@ export function ClientFeedClient() {
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
     >
+      {/* Post-Login Welcome Screen (shown once per session before Home) */}
+      <AnimatePresence>
+        {showWelcomeScreen && (
+          <motion.div
+            key="welcome-screen"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, y: -16 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffad6b_0%,#ffd0a6_28%,#ffffff_56%,#ffffff_100%)] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+          >
+            {/* Top Mascot + Floating Sparkles */}
+            <div className="relative flex flex-1 flex-col items-center justify-center">
+              <div className="relative flex items-center justify-center">
+                {/* 4-point white sparkles */}
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-4 left-2 h-4 w-4 text-white/90"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-2 right-5 h-6 w-6 text-white/95"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-14 -right-2 h-3.5 w-3.5 text-white/80"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </svg>
+
+                {/* Waving Okapi Mascot */}
+                <motion.img
+                  src="/okapi-peek.png"
+                  alt="Okapi"
+                  draggable={false}
+                  initial={{ scale: 0.9, y: 12 }}
+                  animate={{ scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 280, damping: 22 }}
+                  className="relative z-10 h-60 w-60 object-contain select-none drop-shadow-[0_14px_20px_rgba(15,23,42,0.12)]"
+                />
+              </div>
+
+              {/* Centered Copy */}
+              <div className="mt-4 text-center">
+                <p className="text-[19px] font-medium tracking-tight text-[#11131A]">
+                  You have
+                </p>
+                <p className="my-2 text-[84px] leading-none font-extrabold tracking-tight text-[#F96A13] tabular-nums">
+                  {allPendingItems.length}
+                </p>
+                <p className="text-[22px] leading-[1.3] font-semibold tracking-tight text-[#11131A]">
+                  creative{allPendingItems.length === 1 ? "" : "s"} needed
+                  <br />
+                  for approval
+                </p>
+              </div>
+            </div>
+
+            {/* Full-Width Orange Continue Button */}
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem("vouchly_welcome_seen", "1");
+                } catch {
+                  // ignore
+                }
+                setShowWelcomeScreen(false);
+              }}
+              className="w-full rounded-2xl bg-[#F96A13] py-4 text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,106,19,0.32)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
+            >
+              Continue
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Top Bar: hidden on Home & Approved calendar pages; Overlay on Feed; Standard on Search/Profile */}
       {activeTab !== "approved" && activeTab !== "approved_posts" && (
         <header
