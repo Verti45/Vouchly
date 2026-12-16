@@ -1225,12 +1225,14 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.45, 1, 0.45],
-                    scale: [0.82, 1.12, 0.82],
-                    rotate: [0, 8, 0],
+                    y: [6, -12, 6],
+                    x: [0, -4, 2, 0],
+                    opacity: [0.35, 1, 0.35],
+                    scale: [0.8, 1.15, 0.8],
+                    rotate: [-6, 10, -6],
                   }}
                   transition={{
-                    duration: 2.5,
+                    duration: 3.1,
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
@@ -1245,11 +1247,13 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.3, 0.9, 0.3],
-                    scale: [0.75, 1.15, 0.75],
+                    y: [4, -10, 4],
+                    x: [0, 3, -2, 0],
+                    opacity: [0.25, 0.95, 0.25],
+                    scale: [0.75, 1.2, 0.75],
                   }}
                   transition={{
-                    duration: 2.2,
+                    duration: 2.6,
                     delay: 0.4,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1265,11 +1269,14 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.4, 1, 0.4],
-                    scale: [0.8, 1.15, 0.8],
+                    y: [5, -14, 5],
+                    x: [0, -3, 3, 0],
+                    opacity: [0.35, 1, 0.35],
+                    scale: [0.8, 1.18, 0.8],
+                    rotate: [0, 12, 0],
                   }}
                   transition={{
-                    duration: 2.3,
+                    duration: 2.9,
                     delay: 0.9,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1285,12 +1292,14 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.5, 1, 0.5],
-                    scale: [0.84, 1.16, 0.84],
-                    rotate: [0, -10, 0],
+                    y: [8, -14, 8],
+                    x: [0, 4, -3, 0],
+                    opacity: [0.45, 1, 0.45],
+                    scale: [0.84, 1.18, 0.84],
+                    rotate: [6, -12, 6],
                   }}
                   transition={{
-                    duration: 2.8,
+                    duration: 3.4,
                     delay: 0.6,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1306,11 +1315,14 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.35, 0.95, 0.35],
-                    scale: [0.78, 1.18, 0.78],
+                    y: [5, -11, 5],
+                    x: [0, -3, 2, 0],
+                    opacity: [0.3, 0.95, 0.3],
+                    scale: [0.78, 1.2, 0.78],
+                    rotate: [-8, 8, -8],
                   }}
                   transition={{
-                    duration: 2.1,
+                    duration: 2.7,
                     delay: 1.3,
                     repeat: Infinity,
                     ease: "easeInOut",
