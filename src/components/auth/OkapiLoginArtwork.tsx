@@ -1,7 +1,5 @@
 "use client";
 
-import React from "react";
-
 /**
  * Peeking Okapi mascot header:
  * - Left & right brown branched horns anchored at top corners

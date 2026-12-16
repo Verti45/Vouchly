@@ -1,6 +1,6 @@
 {
   "appId": "com.vouchly.app",
-  "appName": "Vouchly",
+  "appName": "Okapi",
   "webDir": "capacitor-web",
   "server": {
     "url": "https://vouchly-two.vercel.app/login",

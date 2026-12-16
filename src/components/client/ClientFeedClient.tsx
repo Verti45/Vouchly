@@ -14,12 +14,10 @@ import {
 } from "motion/react";
 import {
   Mic,
-  MicOff,
   Pencil,
   Eraser,
   Undo2,
   Send,
-  Calendar,
   CheckCircle2,
   Home,
   Search,
@@ -30,27 +28,18 @@ import {
   VolumeX,
   RotateCcw,
   RotateCw,
-  Clock,
-  RefreshCw,
   ShieldCheck,
   X,
-  MoreHorizontal,
   Play,
   Pause,
-  Rewind,
-  FastForward,
-  Menu,
   ChevronLeft,
   Image as ImageIcon,
   MessageSquareText,
-  Sun,
-  Moon,
   Grip,
   GalleryVerticalEnd,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
-import { StatusBadge } from "@/components/StatusBadge";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
 import { ApprovedGridView } from "@/components/client/ApprovedGridView";
 import { VideoDrawingOverlay } from "@/components/client/VideoDrawingOverlay";
@@ -61,15 +50,10 @@ import {
   type VideoAnnotation,
 } from "@/types/videoAnnotation";
 import {
-  readSharedContent,
   writeSharedContent,
   appendSharedFeedback,
-  subscribeSharedSync,
 } from "@/lib/vouchlySync";
-import {
-  DEFAULT_DEMO_CONTENT,
-  type DemoFeedItem,
-} from "@/lib/demoContent";
+import type { DemoFeedItem } from "@/lib/demoContent";
 import { getSignedMediaUrl } from "@/lib/mediaUrlCache";
 import type {
   AnnotationLine,
@@ -106,196 +90,6 @@ const PLATFORM_LABELS: Record<string, string> = {
   facebook: "Facebook",
   x: "X",
 };
-
-const INK_COLOR_OPTIONS = [
-  { label: "Amber", value: "#f59e0b" },
-  { label: "Red", value: "#ef4444" },
-  { label: "White", value: "#ffffff" },
-  { label: "Sky", value: "#38bdf8" },
-];
-
-const INITIAL_FEED_ITEMS: DemoFeedItem[] = [
-  {
-    id: "approved-dec-7",
-    client_id: "client-1",
-    title: "Holiday Gift Guide — Glow Essentials",
-    caption:
-      "Curated skincare gift sets wrapped and ready for the holiday season. Limited stock available online now.",
-    platform: "instagram",
-    planned_post_date: "2026-12-07",
-    status: "approved",
-    current_version_id: "ver-a7",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1596462502278-27bfdc403348?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "approved-dec-8",
-    client_id: "client-1",
-    title: "Hydration Carousel — 5 Skincare Tips",
-    caption:
-      "Swipeable educational carousel for Instagram. Clean skincare routine tips to lock in glow before winter hits.",
-    platform: "instagram",
-    planned_post_date: "2026-12-08",
-    status: "approved",
-    current_version_id: "ver-a8",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "approved-dec-9",
-    client_id: "client-1",
-    title: "How to Build a 3-Step Evening Barrier Routine",
-    caption:
-      "Editorial blog breakdown on repairing dry skin overnight with ceramides, niacinamide, and gentle cleansers.",
-    platform: "blog",
-    planned_post_date: "2026-12-09",
-    status: "approved",
-    current_version_id: "ver-a9",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1570194065650-d99fb4b8ccb0?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.com/blog",
-    read_time: "5 min read",
-  },
-  {
-    id: "approved-dec-10",
-    client_id: "client-1",
-    title: "Q4 Packaging Refresh — Studio Drop",
-    caption:
-      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette.",
-    platform: "instagram",
-    planned_post_date: "2026-12-10",
-    status: "approved",
-    current_version_id: "ver-a10",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
-    version_number: 2,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "approved-dec-11",
-    client_id: "client-1",
-    title: "Friday Skin Check — Dewy SPF Drops",
-    caption:
-      "Zero white cast, pure daily radiance. Our new weightless SPF 50 drops are finally back in stock this Friday!",
-    platform: "instagram",
-    planned_post_date: "2026-12-11",
-    status: "approved",
-    current_version_id: "ver-a11",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "preview-1",
-    client_id: "client-1",
-    title: "Hydration Carousel — 5 Skincare Tips",
-    caption:
-      "Swipeable educational carousel for Instagram. Clean skincare routine tips to lock in glow before winter hits — tap to see the full caption and links.",
-    platform: "instagram",
-    planned_post_date: "2026-12-12",
-    status: "pending",
-    current_version_id: "ver-1",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "preview-2",
-    client_id: "client-1",
-    title: "Q4 Packaging Refresh — Studio Drop",
-    caption:
-      "We just unveiled our Q4 packaging refresh — built with 100% recyclable glass and a cleaner minimalist silhouette. Proud of the team behind this launch!",
-    platform: "instagram",
-    planned_post_date: "2026-12-13",
-    status: "resubmitted",
-    current_version_id: "ver-2",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
-    version_number: 2,
-    brand_name: "glowlab.ph",
-    previous_feedback:
-      "v1 feedback: Brighten the product lighting and shorten the opening line.",
-  },
-  {
-    id: "preview-4",
-    client_id: "client-1",
-    title: "Morning Glow Routine — Serum Flatlay",
-    caption:
-      "Three drops of Vitamin C before SPF is all it takes for glass skin all day. Tag someone who needs this morning reminder!",
-    platform: "instagram",
-    planned_post_date: "2026-12-14",
-    status: "pending",
-    current_version_id: "ver-4",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1620916566398-39f1143ab7be?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.ph",
-  },
-  {
-    id: "preview-3",
-    client_id: "client-1",
-    title: "5 Winter Hydration Myths Every Skincare Routine Should Drop",
-    caption:
-      "Long-form SEO blog post covering 5 winter hydration myths + product links for the website. Ready for final copy and hero image approval.",
-    platform: "blog",
-    planned_post_date: "2026-12-15",
-    status: "pending",
-    current_version_id: "ver-3",
-    created_by: "agency-user",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    media_type: "image",
-    media_url:
-      "https://images.unsplash.com/photo-1556228720-195a672e8a03?auto=format&fit=crop&w=900&q=80",
-    version_number: 1,
-    brand_name: "glowlab.com/blog",
-    read_time: "4 min read",
-    blog_excerpt: [
-      "Cold air strips moisture faster than most people realize — and heavier creams alone aren't always the answer.",
-      "1. Layering a humectant serum on damp skin locks in 2x more hydration before you seal it with moisturizer.",
-      "2. Skipping SPF in winter still exposes your skin barrier to UVA rays that accelerate dryness.",
-    ],
-  },
-];
 
 const SWIPE_THRESHOLD = 110;
 const UUID_RE =
@@ -392,7 +186,6 @@ export function ClientFeedClient({
     string | null
   >(null);
   const [inkColor, setInkColor] = useState("#f59e0b");
-  const [showColorPicker, setShowColorPicker] = useState(false);
   const [showCommentInput, setShowCommentInput] = useState(false);
   const [typedComment, setTypedComment] = useState("");
   const [draftComments, setDraftComments] = useState<
@@ -494,7 +287,6 @@ export function ClientFeedClient({
   }, []);
   const [isDraggingText, setIsDraggingText] = useState(false);
   const pinchStartRef = useRef<{ dist: number; scale: number } | null>(null);
-  const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
@@ -581,13 +373,6 @@ export function ClientFeedClient({
   }, [carouselSlideIdx]);
   const previewRef = useRef<HTMLDivElement>(null);
   const micControlsRef = useRef<HTMLDivElement>(null);
-  const tabsScrollRef = useRef<HTMLDivElement>(null);
-  const tabsDragState = useRef({
-    isDown: false,
-    startX: 0,
-    scrollLeft: 0,
-    dragged: false,
-  });
 
   const voice = useVoiceDictation();
 
@@ -693,9 +478,9 @@ export function ClientFeedClient({
         }>)
           .map((f) => {
             const raw = (f.comment ?? "").trim();
-            // Strip auto-generated "Voice note (0:03) · " prefix and skip pure annotation/voice-only entries
+            // Strip auto-generated "Voice note (0:03) Â· " prefix and skip pure annotation/voice-only entries
             const cleaned = raw
-              .replace(/^Voice note \(\d+:\d{2}\)\s*·\s*/i, "")
+              .replace(/^Voice note \(\d+:\d{2}\)\s*Â·\s*/i, "")
               .trim();
             if (
               !cleaned ||
@@ -976,27 +761,6 @@ export function ClientFeedClient({
     router.push("/login/client");
   }
 
-  function simulateAgencyResubmit(itemId: string) {
-    setItems((prev) => {
-      const next = prev.map((item) =>
-        item.id === itemId
-          ? {
-              ...item,
-              status: "resubmitted" as const,
-              version_number: item.version_number + 1,
-              previous_feedback:
-                item.last_feedback ??
-                `v${item.version_number} feedback: Changes requested`,
-            }
-          : item
-      );
-      writeSharedContent(next);
-      return next;
-    });
-    setFocusedItemId(itemId);
-    setActiveTab("feed");
-  }
-
   const otherSlidesHaveMarks = Object.entries(slideAnnotationsRef.current).some(
     ([idx, a]) =>
       Number(idx) !== carouselSlideIdx && a.lines.length + a.texts.length > 0
@@ -1157,7 +921,7 @@ export function ClientFeedClient({
               : "";
           const combined = [voiceLabel, typedComment.trim()]
             .filter(Boolean)
-            .join(" · ");
+            .join(" Â· ");
           const sent = await handleFeedbackSubmit({
             comment: combined,
             lines,
@@ -2015,11 +1779,11 @@ export function ClientFeedClient({
                       <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
                         <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
                           <span>Blog Article</span>
-                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-600">Â·</span>
                           <span className="text-zinc-400">
                             {currentItem.read_time ?? "3 min read"}
                           </span>
-                          <span className="text-zinc-600">·</span>
+                          <span className="text-zinc-600">Â·</span>
                           <span className="text-zinc-400">
                             v{currentItem.version_number}
                           </span>
@@ -2050,7 +1814,7 @@ export function ClientFeedClient({
                             {currentItem.brand_name ?? "Brand Page"}
                           </p>
                           <p className="text-[10px] text-zinc-400">
-                            Company Update · v{currentItem.version_number} · Public
+                            Company Update Â· v{currentItem.version_number} Â· Public
                           </p>
                         </div>
                       </div>
@@ -2220,7 +1984,7 @@ export function ClientFeedClient({
                                       className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
                                       aria-label="Previous slide"
                                     >
-                                      ‹
+                                      â€¹
                                     </button>
                                   )}
                                   {safeIdx < slides.length - 1 && (
@@ -2233,7 +1997,7 @@ export function ClientFeedClient({
                                       className="absolute right-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
                                       aria-label="Next slide"
                                     >
-                                      ›
+                                      â€º
                                     </button>
                                   )}
                                   <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-sm">
@@ -2269,7 +2033,7 @@ export function ClientFeedClient({
                             onClick={() => setZoomScale(1)}
                             className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
                           >
-                            {Math.round(zoomScale * 100)}% · Reset
+                            {Math.round(zoomScale * 100)}% Â· Reset
                           </button>
                         )}
                         {currentItem.music_url && (
@@ -2304,7 +2068,7 @@ export function ClientFeedClient({
                               title={currentItem.music_title ? `Play / Pause: ${currentItem.music_title}` : "Play / Pause music"}
                               aria-label="Toggle music"
                             >
-                              ♪
+                              â™ª
                             </button>
                           </div>
                         )}
@@ -2721,7 +2485,7 @@ export function ClientFeedClient({
                                 aria-label="Delete voice note"
                                 className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
                               >
-                                ×
+                                Ã—
                               </button>
                             </motion.div>
                           );
@@ -2866,7 +2630,7 @@ export function ClientFeedClient({
                               typedComment.trim(),
                             ]
                               .filter(Boolean)
-                              .join(" · ");
+                              .join(" Â· ");
                             const sent = await handleFeedbackSubmit({
                               comment: combined,
                               lines,
@@ -2911,7 +2675,7 @@ export function ClientFeedClient({
                                   </p>
                                   {currentItem.audio_label && (
                                     <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight text-white/80">
-                                      <span aria-hidden="true">♪</span>
+                                      <span aria-hidden="true">â™ª</span>
                                       <span>{currentItem.audio_label}</span>
                                     </p>
                                   )}
@@ -3124,7 +2888,7 @@ export function ClientFeedClient({
                                   aria-label="Remove draft comment"
                                   className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
                                 >
-                                  ×
+                                  Ã—
                                 </button>
                               </div>
                             ))}
@@ -3243,7 +3007,7 @@ export function ClientFeedClient({
                               isLight ? "text-neutral-500" : "text-neutral-400"
                             }`}
                           >
-                            <span aria-hidden="true">♪</span>
+                            <span aria-hidden="true">â™ª</span>
                             <span>{currentItem.audio_label}</span>
                           </p>
                         )}
@@ -3326,7 +3090,7 @@ export function ClientFeedClient({
                         </p>
                         {currentItem.audio_label && (
                           <p className="truncate text-[11px] text-neutral-500">
-                            ♪ {currentItem.audio_label}
+                            â™ª {currentItem.audio_label}
                           </p>
                         )}
                       </div>

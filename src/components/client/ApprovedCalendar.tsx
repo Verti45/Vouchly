@@ -20,7 +20,6 @@ import {
   X,
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
-import { StatusBadge } from "@/components/StatusBadge";
 
 export type CalendarPost = ContentItem & {
   media_type?: "video" | "image";
@@ -44,65 +43,6 @@ interface ApprovedCalendarProps {
 }
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
-
-const PLATFORM_META: Record<
-  string,
-  { label: string; badge: string; dot: string; short: string }
-> = {
-  tiktok: {
-    label: "TikTok",
-    badge: "bg-pink-500/15 text-pink-300 border-pink-500/30",
-    dot: "bg-pink-400",
-    short: "TT",
-  },
-  instagram: {
-    label: "Instagram",
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    dot: "bg-amber-400",
-    short: "IG",
-  },
-  youtube: {
-    label: "YouTube",
-    badge: "bg-red-500/15 text-red-300 border-red-500/30",
-    dot: "bg-red-400",
-    short: "YT",
-  },
-  linkedin: {
-    label: "LinkedIn",
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    dot: "bg-sky-400",
-    short: "IN",
-  },
-  blog: {
-    label: "Blog",
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    dot: "bg-emerald-400",
-    short: "BG",
-  },
-  facebook: {
-    label: "Facebook",
-    badge: "bg-blue-500/15 text-blue-300 border-blue-500/30",
-    dot: "bg-blue-400",
-    short: "FB",
-  },
-  x: {
-    label: "X",
-    badge: "bg-zinc-500/20 text-zinc-200 border-zinc-500/30",
-    dot: "bg-zinc-300",
-    short: "X",
-  },
-};
-
-function getPlatformMeta(platform: string) {
-  return (
-    PLATFORM_META[platform.toLowerCase()] ?? {
-      label: platform,
-      badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-      dot: "bg-emerald-400",
-      short: platform.slice(0, 2).toUpperCase(),
-    }
-  );
-}
 
 function toDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -448,7 +388,6 @@ export function ApprovedCalendar({
   hideViewToggle = false,
   viewMode: controlledViewMode,
   onViewModeChange,
-  onGoToFeed,
   onSelectPost,
   onApprovePost,
   onDisapprovePost,
@@ -646,10 +585,6 @@ export function ApprovedCalendar({
       scrollToDayCard(first.dateKey);
     }, 60);
   }
-  const approvedCount = useMemo(
-    () => monthPosts.filter((p) => p.post.status === "approved").length,
-    [monthPosts]
-  );
 
   const monthCells = useMemo(() => {
     const year = viewMonth.getFullYear();
@@ -1021,6 +956,7 @@ export function ApprovedCalendar({
               style={{
                 WebkitOverflowScrolling: "touch",
                 WebkitMaskImage:
+
                   "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
                 maskImage:
                   "linear-gradient(to right, transparent 0%, black 5%, black 95%, transparent 100%)",
@@ -1084,6 +1020,7 @@ export function ApprovedCalendar({
                             : isLight
                               ? "font-medium text-[#11131A]"
                               : "font-medium text-neutral-200"
+                              
                       }`}
                     >
                       {d.dayNum}
