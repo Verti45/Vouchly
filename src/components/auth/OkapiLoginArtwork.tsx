@@ -31,7 +31,7 @@ export function OkapiMascotHeader() {
       />
 
       {/* Eyebrows + Eyes + Glasses group */}
-      <div className="absolute inset-x-0 bottom-[2px] flex justify-center">
+      <div className="absolute inset-x-0 -bottom-[8px] flex justify-center">
         <div className="relative w-[57%] max-w-[228px]">
           <img
             src="/login/eyes-brows.png"
