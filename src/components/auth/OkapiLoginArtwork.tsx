@@ -9,7 +9,7 @@
 export function OkapiMascotHeader() {
   return (
     <div
-      className="relative w-full select-none pointer-events-none"
+      className="relative w-full select-none"
       style={{ height: "clamp(195px, 27dvh, 232px)" }}
       aria-hidden="true"
     >
@@ -18,15 +18,16 @@ export function OkapiMascotHeader() {
         src="/login/horn-left.png"
         alt=""
         draggable={false}
-        className="absolute left-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-left-top"
+        className="absolute left-0 top-0 h-auto w-[50%] max-w-[205px] object-contain object-left-top"
       />
 
-      {/* Right Horn */}
+      {/* Right Horn (horizontally mirrored from left horn) */}
       <img
-        src="/login/horn-right.png"
+        src="/login/horn-left.png"
         alt=""
         draggable={false}
-        className="absolute right-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-right-top"
+        style={{ transform: "scaleX(-1)" }}
+        className="absolute right-0 top-0 h-auto w-[50%] max-w-[205px] object-contain object-left-top"
       />
 
       {/* Eyebrows + Eyes + Glasses group */}

@@ -55,7 +55,7 @@ export function OkapiLoginScreen({
         {/* Overlapping Deep Navy Card */}
         <section
           aria-label="Sign in to Okapi"
-          className="relative z-10 mx-4 mb-[max(2.25rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] flex flex-1 flex-col items-center rounded-[36px] bg-[#193663] px-6 pb-8 pt-0 shadow-[0_14px_36px_rgba(17,19,21,0.22)] sm:mx-5 sm:px-7"
+          className="relative z-10 mx-4 mt-[18px] mb-[max(2.25rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))] flex flex-1 flex-col items-center rounded-[36px] bg-[#193663] px-6 pb-8 pt-0 shadow-[0_14px_36px_rgba(17,19,21,0.22)] sm:mx-5 sm:px-7"
         >
           {/* Peeking White Buck Teeth along top edge of card */}
           <div className="w-full shrink-0 -mt-[1px]">
