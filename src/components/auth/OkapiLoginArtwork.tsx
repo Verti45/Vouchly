@@ -13,101 +13,81 @@ export function OkapiMascotHeader() {
       style={{ height: "clamp(195px, 27dvh, 232px)" }}
       aria-hidden="true"
     >
-      {/* Left Horn (inline SVG) */}
-      <svg
-        viewBox="0 0 180 170"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="absolute left-0 top-0 h-auto w-[44%] max-w-[176px]"
-      >
-        <path
-          d="M-8 -8C10 -12 30 6 44 26C52 38 66 54 88 72C102 83 114 91 108 108C102 124 85 138 72 136C60 134 50 112 36 96C20 78 2 70 -10 58C-18 50 -16 32 -4 30C4 28 14 32 20 36C6 22 -14 6 -8 -8Z"
-          fill="#873E1B"
-        />
-        <path
-          d="M28 -10C44 -14 58 8 64 34C68 50 64 62 52 60C40 58 32 40 24 22C18 8 18 -6 28 -10Z"
-          fill="#873E1B"
-        />
-      </svg>
+      {/* Left Horn */}
+      <img
+        src="/login/horn-left.png"
+        alt=""
+        width={381}
+        height={355}
+        loading="eager"
+        decoding="sync"
+        fetchPriority="high"
+        draggable={false}
+        className="absolute left-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-left-top"
+      />
 
-      {/* Right Horn (inline SVG, mirrored) */}
-      <svg
-        viewBox="0 0 180 170"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="absolute right-0 top-0 h-auto w-[44%] max-w-[176px] -scale-x-100"
-      >
-        <path
-          d="M-8 -8C10 -12 30 6 44 26C52 38 66 54 88 72C102 83 114 91 108 108C102 124 85 138 72 136C60 134 50 112 36 96C20 78 2 70 -10 58C-18 50 -16 32 -4 30C4 28 14 32 20 36C6 22 -14 6 -8 -8Z"
-          fill="#873E1B"
-        />
-        <path
-          d="M28 -10C44 -14 58 8 64 34C68 50 64 62 52 60C40 58 32 40 24 22C18 8 18 -6 28 -10Z"
-          fill="#873E1B"
-        />
-      </svg>
+      {/* Right Horn */}
+      <img
+        src="/login/horn-right.png"
+        alt=""
+        width={372}
+        height={354}
+        loading="eager"
+        decoding="sync"
+        fetchPriority="high"
+        draggable={false}
+        className="absolute right-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-right-top"
+      />
 
-      {/* Eyebrows + Eyes + Glasses (single inline SVG — 0ms render) */}
-      <div className="absolute inset-x-0 bottom-[10px] flex justify-center">
-        <svg
-          viewBox="0 0 260 202"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="block w-[59%] max-w-[236px] h-auto overflow-visible"
-        >
-          {/* Left Eyebrow */}
-          <path
-            d="M26 42C33 27 52 21 67 24"
-            stroke="#14284B"
-            strokeWidth="16"
-            strokeLinecap="round"
-          />
-          {/* Right Eyebrow */}
-          <path
-            d="M193 24C208 21 227 27 234 42"
-            stroke="#14284B"
-            strokeWidth="16"
-            strokeLinecap="round"
+      {/* Eyebrows + Eyes + Glasses group */}
+      <div className="absolute inset-x-0 bottom-[14px] flex justify-center">
+        <div className="relative w-[57%] max-w-[228px]">
+          <img
+            src="/login/eyes-brows.png"
+            alt=""
+            width={486}
+            height={372}
+            loading="eager"
+            decoding="sync"
+            fetchPriority="high"
+            draggable={false}
+            className="block w-full h-auto"
           />
 
-          {/* Left Eye White */}
-          <circle cx="62" cy="134" r="52" fill="#FFFFFF" />
-          {/* Left Pupil */}
-          <ellipse cx="70" cy="140" rx="23" ry="30" fill="#14284B" />
-          {/* Left Glossy Highlight */}
-          <circle cx="80" cy="126" r="7.5" fill="#FFFFFF" />
-
-          {/* Right Eye White */}
-          <circle cx="198" cy="134" r="52" fill="#FFFFFF" />
-          {/* Right Pupil */}
-          <ellipse cx="190" cy="140" rx="23" ry="30" fill="#14284B" />
-          {/* Right Glossy Highlight */}
-          <circle cx="200" cy="126" r="7.5" fill="#FFFFFF" />
-
-          {/* Round wire-rim glasses resting across lower half of eyes */}
-          <circle
-            cx="93"
-            cy="168"
-            r="23"
-            fill="rgba(255, 255, 255, 0.22)"
-            stroke="#14284B"
-            strokeWidth="4"
-          />
-          <circle
-            cx="167"
-            cy="168"
-            r="23"
-            fill="rgba(255, 255, 255, 0.22)"
-            stroke="#14284B"
-            strokeWidth="4"
-          />
-          <path
-            d="M116 166C124 156 136 156 144 166"
-            stroke="#14284B"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-        </svg>
+          {/* Round wire-rim glasses resting across the lower half of the eyes */}
+          <svg
+            viewBox="0 0 180 68"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="absolute left-1/2 -translate-x-1/2 -bottom-[4px] w-[65%] h-auto overflow-visible"
+          >
+            {/* Left lens */}
+            <circle
+              cx="49"
+              cy="35"
+              r="24"
+              fill="rgba(255, 255, 255, 0.22)"
+              stroke="#14284B"
+              strokeWidth="4.2"
+            />
+            {/* Right lens */}
+            <circle
+              cx="131"
+              cy="35"
+              r="24"
+              fill="rgba(255, 255, 255, 0.22)"
+              stroke="#14284B"
+              strokeWidth="4.2"
+            />
+            {/* Curved nose bridge */}
+            <path
+              d="M73 33C82 23 98 23 107 33"
+              stroke="#14284B"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </div>
       </div>
     </div>
   );

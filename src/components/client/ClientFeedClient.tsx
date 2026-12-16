@@ -1323,7 +1323,7 @@ export function ClientFeedClient({
 
                 {/* Okapi Mascot Sticker */}
                 <motion.img
-                  src="/okapi-mascot-sticker.png"
+                  src="/okapi-mascot-sticker.webp"
                   alt="Okapi"
                   draggable={false}
                   initial={{ scale: 0.9, y: 12 }}
