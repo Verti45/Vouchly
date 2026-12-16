@@ -12,10 +12,21 @@ export default async function ClientFeedPage() {
     redirect("/login/client");
   }
 
-  const { count } = await supabase
-    .from("content_items")
-    .select("id", { count: "exact", head: true })
-    .in("status", ["pending", "resubmitted"]);
+  let initialPendingCount = 0;
+  const { data: memberships } = await supabase
+    .from("client_members")
+    .select("client_id")
+    .eq("user_id", user.id);
 
-  return <ClientFeedClient initialPendingCount={count ?? 0} />;
+  const clientIds = (memberships ?? []).map((m) => m.client_id);
+  if (clientIds.length > 0) {
+    const { count } = await supabase
+      .from("content")
+      .select("id", { count: "exact", head: true })
+      .in("client_id", clientIds)
+      .in("status", ["pending", "resubmitted"]);
+    initialPendingCount = count ?? 0;
+  }
+
+  return <ClientFeedClient initialPendingCount={initialPendingCount} />;
 }
