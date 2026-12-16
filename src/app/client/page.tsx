@@ -12,5 +12,10 @@ export default async function ClientFeedPage() {
     redirect("/login/client");
   }
 
-  return <ClientFeedClient />;
+  const { count } = await supabase
+    .from("content_items")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["pending", "resubmitted"]);
+
+  return <ClientFeedClient initialPendingCount={count ?? 0} />;
 }

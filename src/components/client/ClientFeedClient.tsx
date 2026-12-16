@@ -301,7 +301,11 @@ const SWIPE_THRESHOLD = 110;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function ClientFeedClient() {
+export function ClientFeedClient({
+  initialPendingCount = null,
+}: {
+  initialPendingCount?: number | null;
+} = {}) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
   const [searchQuery, setSearchQuery] = useState("");
@@ -338,6 +342,9 @@ export function ClientFeedClient() {
   const [platformFilter, setPlatformFilter] = useState<PlatformFilter>("all");
   const [items, setItems] = useState<DemoFeedItem[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState(true);
+  const [knownPendingCount, setKnownPendingCount] = useState<number | null>(
+    initialPendingCount
+  );
   const [confirmApproveItem, setConfirmApproveItem] =
     useState<DemoFeedItem | null>(null);
   const [annotateItem, setAnnotateItem] = useState<DemoFeedItem | null>(null);
@@ -725,6 +732,11 @@ export function ClientFeedClient() {
           };
 
           if (active && Array.isArray(json.content)) {
+            setKnownPendingCount(
+              json.content.filter(
+                (r) => r.status === "pending" || r.status === "resubmitted"
+              ).length
+            );
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
                 const version = row.current_version;
@@ -1402,9 +1414,9 @@ export function ClientFeedClient() {
   return (
     <main
       className={`relative mx-auto flex h-[100dvh] max-w-md flex-col overflow-hidden transition-colors duration-200 [--nav-clearance:max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] ${
-        activeTab === "feed" || activeTab === "approved" || activeTab === "approved_posts"
+        activeTab === "feed" || activeTab === "approved" || activeTab === "approved_posts" || activeTab === "search"
           ? "px-0 pt-0 pb-0"
-          : `px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] ${activeTab === "search" ? "pb-0" : "pb-[max(1rem,env(safe-area-inset-bottom))]"}`
+          : `px-4 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] pb-[max(1rem,env(safe-area-inset-bottom))]`
       } ${
         isLight ? "bg-neutral-50 text-neutral-950" : "bg-black text-white"
       }`}
@@ -1418,55 +1430,99 @@ export function ClientFeedClient() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffad6b_0%,#ffd0a6_28%,#ffffff_56%,#ffffff_100%)] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            className="absolute inset-0 z-50 flex flex-col justify-between bg-[#1D3457] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
           >
             {/* Top Mascot + Floating Sparkles */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
               <div className="relative flex items-center justify-center">
-                {/* Twinkling 4-point white diamond sparkles */}
+                {/* Top-left medium 4-point white sparkle */}
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.35, 1, 0.35],
-                    scale: [0.78, 1.15, 0.78],
-                    rotate: [0, 10, 0],
+                    opacity: [0.45, 1, 0.45],
+                    scale: [0.82, 1.12, 0.82],
+                    rotate: [0, 8, 0],
                   }}
                   transition={{
-                    duration: 2.4,
+                    duration: 2.5,
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-10 left-3 h-5 w-5 text-white"
+                  className="pointer-events-none absolute top-[18%] left-[4%] h-5 w-5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
+
+                {/* Top-left tiny white sparkle */}
+                <motion.svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  animate={{
+                    opacity: [0.3, 0.9, 0.3],
+                    scale: [0.75, 1.15, 0.75],
+                  }}
+                  transition={{
+                    duration: 2.2,
+                    delay: 0.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="pointer-events-none absolute top-[30%] left-[12%] h-2.5 w-2.5 text-white"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </motion.svg>
+
+                {/* Top-center small 4-point white sparkle */}
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
                     opacity: [0.4, 1, 0.4],
-                    scale: [0.82, 1.18, 0.82],
-                    rotate: [0, -12, 0],
+                    scale: [0.8, 1.15, 0.8],
                   }}
                   transition={{
-                    duration: 2.8,
-                    delay: 0.7,
+                    duration: 2.3,
+                    delay: 0.9,
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-2 right-6 h-7 w-7 text-white"
+                  className="pointer-events-none absolute top-[5%] left-[38%] h-3.5 w-3.5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
+
+                {/* Top-right large 4-point white sparkle */}
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.3, 0.95, 0.3],
-                    scale: [0.75, 1.2, 0.75],
+                    opacity: [0.5, 1, 0.5],
+                    scale: [0.84, 1.16, 0.84],
+                    rotate: [0, -10, 0],
+                  }}
+                  transition={{
+                    duration: 2.8,
+                    delay: 0.6,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className="pointer-events-none absolute top-[7%] right-[16%] h-7 w-7 text-white"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </motion.svg>
+
+                {/* Far-right small 4-point white sparkle */}
+                <motion.svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  animate={{
+                    opacity: [0.35, 0.95, 0.35],
+                    scale: [0.78, 1.18, 0.78],
                   }}
                   transition={{
                     duration: 2.1,
@@ -1474,51 +1530,51 @@ export function ClientFeedClient() {
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-16 right-0 h-4 w-4 text-white"
+                  className="pointer-events-none absolute top-[20%] right-[4%] h-3.5 w-3.5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
 
-                {/* Waving Okapi Mascot */}
+                {/* Okapi Mascot Sticker */}
                 <motion.img
-                  src="/okapi-peek.png"
+                  src="/okapi-mascot-sticker.png"
                   alt="Okapi"
                   draggable={false}
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 h-[310px] w-[310px] object-contain select-none drop-shadow-[0_18px_24px_rgba(15,23,42,0.14)]"
+                  className="relative z-10 w-[290px] max-w-[82vw] h-auto object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
                 />
               </div>
 
               {/* Centered Copy */}
-              <div className="mt-4 text-center">
-                <p className="text-[19px] font-medium tracking-tight text-[#11131A]">
+              <div className="-mt-4 text-center">
+                <p className="text-[18px] font-medium tracking-tight text-white">
                   You have
                 </p>
-                {isLoadingFeed ? (
-                  <div className="mx-auto my-2 h-[84px] w-16 animate-pulse rounded-2xl bg-[#F96A13]/20" />
+                {isLoadingFeed && knownPendingCount === null ? (
+                  <div className="mx-auto my-3 h-[86px] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
                 ) : (
                   <motion.p
-                    key={allPendingItems.length}
+                    key={isLoadingFeed ? knownPendingCount : allPendingItems.length}
                     initial={{ scale: 0.85, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="my-2 text-[84px] leading-none font-extrabold tracking-tight text-[#F96A13] tabular-nums"
+                    className="my-3 text-[88px] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
                   >
-                    {allPendingItems.length}
+                    {isLoadingFeed ? knownPendingCount : allPendingItems.length}
                   </motion.p>
                 )}
-                <p className="text-[22px] leading-[1.3] font-semibold tracking-tight text-[#11131A]">
-                  creative{allPendingItems.length === 1 ? "" : "s"} needed
+                <p className="text-[21px] leading-[1.32] font-semibold tracking-tight text-white">
+                  creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
                   <br />
                   for approval
                 </p>
               </div>
             </div>
 
-            {/* Full-Width Orange Continue Button */}
+            {/* Full-Width Vibrant Orange Pill Continue Button */}
             <button
               type="button"
               onClick={() => {
@@ -1529,15 +1585,15 @@ export function ClientFeedClient() {
                 }
                 setShowWelcomeScreen(false);
               }}
-              className="w-full rounded-2xl bg-[#F96A13] py-4 text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,106,19,0.32)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
+              className="h-[52px] w-full rounded-full bg-[#F97216] text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
             >
               Continue
             </button>
           </motion.div>
         )}
       </AnimatePresence>
-      {/* Top Bar: hidden on Home & Approved calendar pages; Overlay on Feed; Standard on Search/Profile */}
-      {activeTab !== "approved" && activeTab !== "approved_posts" && (
+      {/* Top Bar: hidden on Home, Approved, and Search pages; Overlay on Feed; Standard on Profile */}
+      {activeTab !== "approved" && activeTab !== "approved_posts" && activeTab !== "search" && (
         <header
           className={`flex shrink-0 items-center justify-between ${
             activeTab === "feed"
@@ -1621,7 +1677,7 @@ export function ClientFeedClient() {
                 isLight ? "text-neutral-950" : "text-white"
               }`}
             >
-              {activeTab === "search" ? "Search" : "Profile"}
+              Profile
             </span>
           )}
 
@@ -3337,11 +3393,49 @@ export function ClientFeedClient() {
       )}
 
       {activeTab === "search" && (
-        <div className="screen-in -mx-4 flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className={`screen-in flex min-h-0 flex-1 flex-col overflow-hidden ${isLight ? "bg-white" : "bg-[#121316]"}`}>
+          {/* Deep Navy Okapi Search Hero Banner */}
+          <div className="relative isolate mb-4 flex min-h-[124px] shrink-0 transform-gpu items-center overflow-hidden rounded-b-[32px] bg-[linear-gradient(125deg,#15253E_0%,#1D3457_55%,#2B4B7C_100%)] px-5 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] pb-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_32%,rgba(92,140,212,0.28),transparent_58%)]"
+            />
+
+            <div className="relative z-10 flex items-center gap-3 pr-[132px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusedItemId(null);
+                  setActiveTab("approved");
+                }}
+                aria-label="Back"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition hover:bg-white/25 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4 stroke-[2.25]" />
+              </button>
+              <div className="text-left">
+                <h1 className="text-[22px] leading-[1.15] font-bold tracking-[-0.025em] text-white sm:text-[24px]">
+                  Search
+                </h1>
+                <p className="mt-0.5 text-[12px] font-medium text-white/75">
+                  Find pending &amp; approved creatives
+                </p>
+              </div>
+            </div>
+
+            {/* Peeking Okapi Mascot */}
+            <img
+              src="/okapi-banner-mascot.png"
+              alt="Okapi"
+              draggable={false}
+              className="pointer-events-none absolute right-0 bottom-0 z-10 h-[118px] w-auto select-none sm:h-[124px]"
+            />
+          </div>
+
           <div className="mb-3 shrink-0 px-4">
             <div
               className={`grid grid-cols-2 rounded-[16px] p-1 ${
-                isLight ? "bg-[#F4F4F5]" : "bg-white/[0.08]"
+                isLight ? "bg-[#F3F4F6]" : "bg-white/[0.08]"
               }`}
             >
               {(["pending", "approved"] as const).map((status) => (
@@ -3353,10 +3447,10 @@ export function ClientFeedClient() {
                   className={`rounded-[12px] py-[10px] text-[14px] font-medium capitalize transition cursor-pointer ${
                     searchStatus === status
                       ? isLight
-                        ? "bg-[#111521] text-white"
+                        ? "bg-[#1D3457] text-white"
                         : "bg-white text-black"
                       : isLight
-                        ? "text-[#4B5563] hover:text-[#11131A]"
+                        ? "text-[#4B5563] hover:text-[#1D3457]"
                         : "text-neutral-400 hover:text-white"
                   }`}
                 >
