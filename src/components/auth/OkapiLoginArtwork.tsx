@@ -18,7 +18,7 @@ export function OkapiMascotHeader() {
         src="/login/horn-left.png"
         alt=""
         draggable={false}
-        className="absolute left-0 top-0 h-auto w-[50%] max-w-[205px] object-contain object-left-top"
+        className="absolute left-0 top-0 h-auto w-[50%] max-w-[227px] object-contain object-left-top"
       />
 
       {/* Right Horn (horizontally mirrored from left horn) */}
@@ -27,7 +27,7 @@ export function OkapiMascotHeader() {
         alt=""
         draggable={false}
         style={{ transform: "scaleX(-1)" }}
-        className="absolute right-0 top-0 h-auto w-[50%] max-w-[205px] object-contain object-left-top"
+        className="absolute right-0 top-0 h-auto w-[50%] max-w-[227px] object-contain object-left-top"
       />
 
       {/* Eyebrows + Eyes + Glasses group */}
