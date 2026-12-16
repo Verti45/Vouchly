@@ -4,11 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
-  Plus,
   X,
   ArrowLeft,
   Search,
-  Loader2,
   RefreshCw,
 } from "lucide-react";
 import type { ClientWorkspace } from "@/types/database";
@@ -18,7 +16,6 @@ interface AgencyClientPickerProps {
   clients: ClientWorkspace[];
   content: SharedContentItem[];
   onSelectClient: (client: ClientWorkspace) => void;
-  onCreateClient?: (name: string) => Promise<ClientWorkspace | null>;
   /** Resolves to an error message, or null on success. */
   onSync?: () => Promise<string | null>;
 }
@@ -41,16 +38,11 @@ export function AgencyClientPicker({
   clients,
   content,
   onSelectClient,
-  onCreateClient,
   onSync,
 }: AgencyClientPickerProps) {
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const filteredClients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -76,28 +68,6 @@ export function AgencyClientPicker({
     }
     return map;
   }, [content]);
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = newName.trim();
-    if (!trimmed || !onCreateClient) return;
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const created = await onCreateClient(trimmed);
-      if (created) {
-        setNewName("");
-        setAdding(false);
-        onSelectClient(created);
-      }
-    } catch (err) {
-      setCreateError(
-        err instanceof Error ? err.message : "Failed to create client."
-      );
-    } finally {
-      setCreating(false);
-    }
-  }
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-zinc-50 dark:bg-zinc-950 px-4 py-12 text-zinc-900 dark:text-zinc-50 transition-colors">
@@ -184,19 +154,6 @@ export function AgencyClientPicker({
               >
                 Clear search
               </button>
-              {onCreateClient && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewName(searchQuery.trim());
-                    setAdding(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-700 dark:hover:bg-zinc-200 transition cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add &ldquo;{searchQuery.trim()}&rdquo;</span>
-                </button>
-              )}
             </div>
           </div>
         ) : (
@@ -262,97 +219,9 @@ export function AgencyClientPicker({
                 </div>
               );
             })}
-
-            {onCreateClient && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateError(null);
-                  setAdding(true);
-                }}
-                className="group flex w-full max-w-[160px] flex-col items-center gap-3 rounded-2xl p-3 transition hover:bg-zinc-200/60 dark:hover:bg-zinc-900/80 cursor-pointer"
-              >
-                <div className="flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 bg-white/60 dark:bg-zinc-900/40 text-zinc-500 dark:text-zinc-400 transition-all duration-150 group-hover:scale-105 group-hover:border-zinc-500 dark:group-hover:border-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-100">
-                  <Plus className="h-8 w-8" />
-                </div>
-                <div className="space-y-1 text-center">
-                  <p className="text-sm font-medium text-zinc-600 dark:text-zinc-400 group-hover:text-zinc-900 dark:group-hover:text-zinc-200">
-                    Add Client
-                  </p>
-                </div>
-              </button>
-            )}
           </div>
         )}
       </div>
-
-      {/* Add Client Modal */}
-      {adding && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 dark:bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => !creating && setAdding(false)}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-2xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-                New Client Workspace
-              </h2>
-              <button
-                type="button"
-                onClick={() => !creating && setAdding(false)}
-                className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreate} className="space-y-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Client Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="e.g. Lumina Skincare"
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
-                />
-              </div>
-
-              {createError && (
-                <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-                  {createError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => setAdding(false)}
-                  className="rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creating || !newName.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 px-4 py-1.5 text-xs font-semibold text-zinc-50 dark:text-zinc-950 hover:bg-zinc-700 dark:hover:bg-zinc-200 disabled:opacity-50 cursor-pointer"
-                >
-                  {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Create &amp; Open</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </main>
   );
 }

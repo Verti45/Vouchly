@@ -954,7 +954,6 @@ export function AgencyDashboardClient() {
               window.sessionStorage.setItem(ACTIVE_CLIENT_STORAGE_KEY, client.id);
             }
           }}
-          onCreateClient={createClientWorkspace}
           onSync={syncClients}
         />
         <EditAgencyProfileModal
