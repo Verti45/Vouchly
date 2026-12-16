@@ -46,11 +46,15 @@ export function AgencyClientPicker({
 
   const filteredClients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.slug && c.slug.toLowerCase().includes(q))
+    const list = !q
+      ? clients
+      : clients.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            (c.slug && c.slug.toLowerCase().includes(q))
+        );
+    return [...list].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
     );
   }, [clients, searchQuery]);
 
