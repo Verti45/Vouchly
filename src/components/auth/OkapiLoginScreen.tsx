@@ -62,27 +62,28 @@ export function OkapiLoginScreen({
             <OkapiPeekingTeeth />
           </div>
 
-          {/* Centered Brand Logo & Prompt Copy */}
-          <div className="mt-7 flex w-full flex-col items-center text-center sm:mt-8">
-            <OkapiStickerLogo className="w-[323px] max-w-[94%] h-auto drop-shadow-[0_4px_12px_rgba(12,24,44,0.24)]" />
+          {/* Centered Brand Logo, Prompt Copy, Buttons & Caption */}
+          <div className="my-auto flex w-full flex-col items-center py-4">
+            <div className="flex w-full flex-col items-center text-center">
+              <OkapiStickerLogo className="w-[323px] max-w-[94%] h-auto drop-shadow-[0_4px_12px_rgba(12,24,44,0.24)]" />
 
-            <p className="mt-6 max-w-[290px] text-balance text-[20px] font-medium leading-[1.42] tracking-[-0.01em] text-white">
-              {resolvedPrompt}
-            </p>
-          </div>
-
-          {/* Error Banner (if any) */}
-          {error && (
-            <div
-              role="alert"
-              className="mt-5 w-full rounded-2xl border border-red-300/35 bg-red-500/15 px-4 py-2.5 text-center text-xs leading-relaxed text-red-100"
-            >
-              {error}
+              <p className="mt-5 max-w-[290px] text-balance text-[20px] font-medium leading-[1.42] tracking-[-0.01em] text-white">
+                {resolvedPrompt}
+              </p>
             </div>
-          )}
 
-          {/* Auth Buttons & Helper Caption */}
-          <div className="mt-auto w-full pt-10">
+            {/* Error Banner (if any) */}
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 w-full rounded-2xl border border-red-300/35 bg-red-500/15 px-4 py-2.5 text-center text-xs leading-relaxed text-red-100"
+              >
+                {error}
+              </div>
+            )}
+
+            {/* Auth Buttons & Helper Caption */}
+            <div className="mt-8 w-full">
             <div className="flex w-full flex-col gap-3">
               {/* Primary: Continue with Google */}
               <button
@@ -129,6 +130,7 @@ export function OkapiLoginScreen({
             </p>
 
             {footerSlot && <div className="mt-4 text-center">{footerSlot}</div>}
+            </div>
           </div>
         </section>
       </div>
