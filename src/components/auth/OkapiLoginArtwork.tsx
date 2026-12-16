@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  EYES_BROWS_DATA_URI,
+  HORN_LEFT_DATA_URI,
+  OKAPI_WORDMARK_DATA_URI,
+} from "./okapiLoginAssets";
+
 /**
  * Peeking Okapi mascot header:
  * - Left & right brown branched horns anchored at top corners
@@ -15,7 +21,7 @@ export function OkapiMascotHeader() {
     >
       {/* Left Horn */}
       <img
-        src="/login/horn-left.png"
+        src={HORN_LEFT_DATA_URI}
         alt=""
         draggable={false}
         className="absolute left-0 top-0 h-auto w-[50%] max-w-[227px] object-contain object-left-top"
@@ -23,7 +29,7 @@ export function OkapiMascotHeader() {
 
       {/* Right Horn (horizontally mirrored from left horn) */}
       <img
-        src="/login/horn-left.png"
+        src={HORN_LEFT_DATA_URI}
         alt=""
         draggable={false}
         style={{ transform: "scaleX(-1)" }}
@@ -34,7 +40,7 @@ export function OkapiMascotHeader() {
       <div className="absolute inset-x-0 -bottom-[8px] flex justify-center">
         <div className="relative w-[57%] max-w-[228px]">
           <img
-            src="/login/eyes-brows.png"
+            src={EYES_BROWS_DATA_URI}
             alt=""
             draggable={false}
             className="block w-full h-auto"
@@ -116,7 +122,7 @@ export function OkapiPeekingTeeth() {
 export function OkapiStickerLogo({ className = "w-[248px] h-auto" }: { className?: string }) {
   return (
     <img
-      src="/login/okapi-wordmark.png"
+      src={OKAPI_WORDMARK_DATA_URI}
       alt="OKAPI"
       draggable={false}
       className={`select-none ${className}`}
