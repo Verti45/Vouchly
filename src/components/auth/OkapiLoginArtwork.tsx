@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * Peeking Okapi mascot header (100% inline vector SVG — renders in 0ms with zero image delay):
+ * Peeking Okapi mascot header:
  * - Left & right brown branched horns anchored at top corners
  * - Centered dark navy eyebrows & large white eyes with glossy navy pupils
- * - Round wire-rim glasses resting across the lower half of the eyes
+ * - Crisp vector round wire-rim glasses resting across the lower half of the eyes
  */
 export function OkapiMascotHeader() {
   return (
@@ -17,11 +17,6 @@ export function OkapiMascotHeader() {
       <img
         src="/login/horn-left.png"
         alt=""
-        width={381}
-        height={355}
-        loading="eager"
-        decoding="sync"
-        fetchPriority="high"
         draggable={false}
         className="absolute left-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-left-top"
       />
@@ -30,11 +25,6 @@ export function OkapiMascotHeader() {
       <img
         src="/login/horn-right.png"
         alt=""
-        width={372}
-        height={354}
-        loading="eager"
-        decoding="sync"
-        fetchPriority="high"
         draggable={false}
         className="absolute right-0 top-0 h-auto w-[44%] max-w-[176px] object-contain object-right-top"
       />
@@ -45,11 +35,6 @@ export function OkapiMascotHeader() {
           <img
             src="/login/eyes-brows.png"
             alt=""
-            width={486}
-            height={372}
-            loading="eager"
-            decoding="sync"
-            fetchPriority="high"
             draggable={false}
             className="block w-full h-auto"
           />
@@ -125,18 +110,13 @@ export function OkapiPeekingTeeth() {
 }
 
 /**
- * Official "OKAPI" white sticker badge logo (eager high-priority load + fixed aspect ratio).
+ * Official "OKAPI" white sticker badge logo.
  */
 export function OkapiStickerLogo({ className = "w-[248px] h-auto" }: { className?: string }) {
   return (
     <img
       src="/login/okapi-wordmark.png"
       alt="OKAPI"
-      width={584}
-      height={328}
-      loading="eager"
-      decoding="sync"
-      fetchPriority="high"
       draggable={false}
       className={`select-none ${className}`}
     />
