@@ -35,6 +35,8 @@ interface ApprovedCalendarProps {
   hideBanner?: boolean;
   hideDayStrip?: boolean;
   hideViewToggle?: boolean;
+  viewMode?: "cards" | "grid" | "month";
+  onViewModeChange?: (mode: "cards" | "grid" | "month") => void;
   onGoToFeed?: () => void;
   onSelectPost?: (post: CalendarPost) => void;
   onApprovePost?: (post: CalendarPost) => void;
@@ -444,12 +446,20 @@ export function ApprovedCalendar({
   hideBanner = false,
   hideDayStrip = false,
   hideViewToggle = false,
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  onGoToFeed,
   onSelectPost,
   onApprovePost,
   onDisapprovePost,
 }: ApprovedCalendarProps) {
   const todayKey = useMemo(() => toDateKey(new Date()), []);
-  const [viewMode, setViewMode] = useState<"cards" | "grid" | "month">("cards");
+  const [internalViewMode, setInternalViewMode] = useState<"cards" | "grid" | "month">("cards");
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: "cards" | "grid" | "month") => {
+    setInternalViewMode(mode);
+    onViewModeChange?.(mode);
+  };
   const [showAllMonthPosts, setShowAllMonthPosts] = useState(true);
   const [isMonthCollapsed, setIsMonthCollapsed] = useState(false);
 
@@ -621,14 +631,17 @@ export function ApprovedCalendar({
   const totalPendingCount = allPendingEntries.length;
 
   function jumpToFirstPendingCreative() {
+    if (viewMode === "grid") return;
     const first = allPendingEntries[0];
     if (!first) return;
     const dt = parseDateKey(first.dateKey);
     const targetMonth = new Date(dt.getFullYear(), dt.getMonth(), 1);
-    setViewMode("cards");
     setViewMonth(targetMonth);
     setStripAnchorMonth(targetMonth);
     setActiveDateKey(first.dateKey);
+    if (viewMode === "month") {
+      setShowAllMonthPosts(false);
+    }
     setTimeout(() => {
       scrollToDayCard(first.dateKey);
     }, 60);
@@ -802,9 +815,9 @@ export function ApprovedCalendar({
                 <motion.button
                   type="button"
                   onClick={jumpToFirstPendingCreative}
-                  disabled={totalPendingCount === 0}
+                  disabled={totalPendingCount === 0 || viewMode === "grid"}
                   animate={
-                    totalPendingCount > 0
+                    totalPendingCount > 0 && viewMode !== "grid"
                       ? {
                           rotate: [0, -2.5, 2.5, -1.5, 1.5, 0],
                           scale: [1, 1.03, 1.03, 1.01, 1, 1],
@@ -818,9 +831,9 @@ export function ApprovedCalendar({
                     ease: "easeInOut",
                   }}
                   className={`inline-block text-[#F97216] transition ${
-                    totalPendingCount > 0
+                    totalPendingCount > 0 && viewMode !== "grid"
                       ? "cursor-pointer hover:opacity-85 active:scale-95"
-                      : "cursor-default"
+                      : "cursor-default pointer-events-none"
                   }`}
                 >
                   {totalPendingCount} creative{totalPendingCount === 1 ? "" : "s"}

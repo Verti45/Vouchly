@@ -308,6 +308,27 @@ export function ClientFeedClient({
 } = {}) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ClientTab>("approved");
+  const [calendarViewMode, setCalendarViewMode] = useState<"cards" | "grid" | "month">("cards");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("okapi_home_view_mode");
+      if (saved === "cards" || saved === "grid" || saved === "month") {
+        setCalendarViewMode(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  function updateCalendarViewMode(mode: "cards" | "grid" | "month") {
+    setCalendarViewMode(mode);
+    try {
+      window.localStorage.setItem("okapi_home_view_mode", mode);
+    } catch {
+      // ignore
+    }
+  }
   const [searchQuery, setSearchQuery] = useState("");
   const [searchStatus, setSearchStatus] = useState<"approved" | "pending">(
     "pending",
@@ -1550,7 +1571,7 @@ export function ClientFeedClient({
 
               {/* Centered Copy */}
               <div className="-mt-4 text-center">
-                <p className="text-[18px] font-medium tracking-tight text-white">
+                <p className="text-[27px] font-medium tracking-tight text-white">
                   You have
                 </p>
                 {isLoadingFeed && knownPendingCount === null ? (
@@ -1566,7 +1587,7 @@ export function ClientFeedClient({
                     {isLoadingFeed ? knownPendingCount : allPendingItems.length}
                   </motion.p>
                 )}
-                <p className="text-[21px] leading-[1.32] font-semibold tracking-tight text-white">
+                <p className="text-[28px] leading-[1.32] font-semibold tracking-tight text-white">
                   creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
                   <br />
                   for approval
@@ -3657,6 +3678,9 @@ export function ClientFeedClient({
           <ApprovedCalendar
             items={items}
             isLight={isLight}
+            hideViewToggle
+            viewMode={calendarViewMode}
+            onViewModeChange={updateCalendarViewMode}
             onGoToFeed={() => {
               setFocusedItemId(null);
               setFeedViewMode("standard");
@@ -3734,6 +3758,53 @@ export function ClientFeedClient({
                 </p>
                 <p className={`text-[10px] ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>Approved</p>
               </div>
+            </div>
+          </div>
+
+          {/* Preferred Home View: Card / Grid / Month */}
+          <div
+            className={`rounded-2xl border p-4 ${
+              isLight
+                ? "border-black/[0.08] bg-white shadow-sm"
+                : "border-zinc-800 bg-zinc-900/70"
+            }`}
+          >
+            <p
+              className={`mb-2.5 text-xs font-semibold ${
+                isLight ? "text-[#1D3457]" : "text-zinc-200"
+              }`}
+            >
+              Preferred Home View
+            </p>
+            <div
+              className={`grid grid-cols-3 rounded-[14px] p-1 ${
+                isLight ? "bg-[#F3F4F6]" : "bg-white/[0.08]"
+              }`}
+            >
+              {(
+                [
+                  { id: "cards", label: "Card" },
+                  { id: "grid", label: "Grid" },
+                  { id: "month", label: "Month" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateCalendarViewMode(opt.id)}
+                  className={`rounded-[10px] py-[9px] text-[13px] font-medium transition cursor-pointer ${
+                    calendarViewMode === opt.id
+                      ? isLight
+                        ? "bg-[#1D3457] text-white"
+                        : "bg-white text-black"
+                      : isLight
+                        ? "bg-transparent text-[#4B5563] hover:text-[#1D3457]"
+                        : "bg-transparent text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
