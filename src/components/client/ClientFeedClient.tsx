@@ -3393,7 +3393,6 @@ export function ClientFeedClient({
           <ApprovedCalendar
             items={items}
             isLight={isLight}
-            hideViewToggle
             viewMode={calendarViewMode}
             onViewModeChange={updateCalendarViewMode}
             onGoToFeed={() => {
