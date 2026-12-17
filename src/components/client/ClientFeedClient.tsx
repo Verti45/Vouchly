@@ -1329,7 +1329,7 @@ export function ClientFeedClient({
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 w-[290px] max-w-[82vw] h-auto object-contain select-none"
+                  className="relative z-10 w-[345px] max-w-[92vw] h-auto object-contain select-none"
                 />
               </div>
 
