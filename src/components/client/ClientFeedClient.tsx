@@ -3370,7 +3370,6 @@ export function ClientFeedClient({
             setFocusedItemId(post.id);
             setFeedViewMode("standard");
             setActiveTab("feed");
-            setActiveTool("draw");
           }}
         />
       )}
@@ -3492,7 +3491,6 @@ export function ClientFeedClient({
               setFocusedItemId(post.id);
               setFeedViewMode("standard");
               setActiveTab("feed");
-              setActiveTool("draw");
             }}
           />
         ))}
