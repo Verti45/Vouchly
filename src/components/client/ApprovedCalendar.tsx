@@ -781,13 +781,13 @@ export function ApprovedCalendar({
             </p>
           </div>
 
-          {/* Small Peeking 3D Okapi Mascot (bottom-right corner) */}
+          {/* Small Peeking Okapi Head (bottom-right corner) */}
           <img
             src="/okapi-peek.png"
             alt="Okapi"
             draggable={false}
             style={{ transform: "rotate(-16deg)" }}
-            className="pointer-events-none absolute -right-2 -bottom-6 z-10 w-[72px] select-none"
+            className="pointer-events-none absolute -right-4 -bottom-[56px] z-10 w-[112px] select-none"
           />
         </div>
       )}
