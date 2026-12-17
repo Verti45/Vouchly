@@ -1215,148 +1215,96 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffad6b_0%,#ffd0a6_28%,#ffffff_56%,#ffffff_100%)] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_58%,#ffead6_100%)] px-6 pt-[max(3rem,calc(env(safe-area-inset-top)+2rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
           >
-            {/* Top Mascot + Floating Sparkles */}
+            {/* Top Sparkles + Heading + Waving Okapi Mascot */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
-              <div className="relative flex items-center justify-center">
-                {/* Top-left medium 4-point white sparkle */}
+              {/* Floating peach/orange 4-point sparkles above the heading */}
+              <div className="relative flex w-full max-w-[300px] flex-col items-center pt-12 text-center">
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.45, 1, 0.45],
-                    scale: [0.82, 1.12, 0.82],
-                    rotate: [0, 8, 0],
+                    y: [3, -6, 3],
+                    opacity: [0.55, 1, 0.55],
+                    scale: [0.85, 1.15, 0.85],
                   }}
-                  transition={{
-                    duration: 2.5,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-none absolute top-[18%] left-[4%] h-5 w-5 text-white"
+                  transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut" }}
+                  className="pointer-events-none absolute top-3 left-[24%] h-4 w-4 text-[#FFA366]"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
 
-                {/* Top-left tiny white sparkle */}
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.3, 0.9, 0.3],
-                    scale: [0.75, 1.15, 0.75],
-                  }}
-                  transition={{
-                    duration: 2.2,
-                    delay: 0.4,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-none absolute top-[30%] left-[12%] h-2.5 w-2.5 text-white"
-                  fill="currentColor"
-                >
-                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </motion.svg>
-
-                {/* Top-center small 4-point white sparkle */}
-                <motion.svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  animate={{
-                    opacity: [0.4, 1, 0.4],
-                    scale: [0.8, 1.15, 0.8],
-                  }}
-                  transition={{
-                    duration: 2.3,
-                    delay: 0.9,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-none absolute top-[5%] left-[38%] h-3.5 w-3.5 text-white"
-                  fill="currentColor"
-                >
-                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-                </motion.svg>
-
-                {/* Top-right large 4-point white sparkle */}
-                <motion.svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  animate={{
-                    opacity: [0.5, 1, 0.5],
-                    scale: [0.84, 1.16, 0.84],
+                    y: [4, -7, 4],
+                    opacity: [0.6, 1, 0.6],
+                    scale: [0.88, 1.16, 0.88],
                     rotate: [0, -10, 0],
                   }}
-                  transition={{
-                    duration: 2.8,
-                    delay: 0.6,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-none absolute top-[7%] right-[16%] h-7 w-7 text-white"
+                  transition={{ duration: 3, delay: 0.5, repeat: Infinity, ease: "easeInOut" }}
+                  className="pointer-events-none absolute top-0 right-[22%] h-6 w-6 text-[#FF9B57]"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
 
-                {/* Far-right small 4-point white sparkle */}
                 <motion.svg
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    opacity: [0.35, 0.95, 0.35],
-                    scale: [0.78, 1.18, 0.78],
+                    y: [2, -5, 2],
+                    opacity: [0.45, 0.95, 0.45],
+                    scale: [0.8, 1.15, 0.8],
                   }}
-                  transition={{
-                    duration: 2.1,
-                    delay: 1.3,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className="pointer-events-none absolute top-[20%] right-[4%] h-3.5 w-3.5 text-white"
+                  transition={{ duration: 2.4, delay: 0.9, repeat: Infinity, ease: "easeInOut" }}
+                  className="pointer-events-none absolute top-8 left-[14%] h-2.5 w-2.5 text-[#FFA366]"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
 
-                {/* Okapi Mascot */}
-                <motion.img
-                  src="/okapi-welcome-mascot.png"
-                  alt="Okapi"
-                  draggable={false}
-                  initial={{ scale: 0.9, y: 12 }}
-                  animate={{ scale: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 w-[345px] max-w-[92vw] h-auto object-contain select-none"
-                />
+                <motion.svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  animate={{
+                    y: [2, -5, 2],
+                    opacity: [0.45, 0.95, 0.45],
+                    scale: [0.8, 1.15, 0.8],
+                  }}
+                  transition={{ duration: 2.3, delay: 1.2, repeat: Infinity, ease: "easeInOut" }}
+                  className="pointer-events-none absolute top-9 right-[14%] h-3 w-3 text-[#FFA366]"
+                  fill="currentColor"
+                >
+                  <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
+                </motion.svg>
+
+                {/* Heading: You have N creatives needed for approval */}
+                <p className="relative z-10 text-[25px] leading-[1.24] font-bold tracking-[-0.02em] text-[#1C1917]">
+                  <span className="block whitespace-nowrap">
+                    You have{" "}
+                    <span className="text-[#F97216] tabular-nums">
+                      {isLoadingFeed ? knownPendingCount : allPendingItems.length}{" "}
+                      creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"}
+                    </span>
+                  </span>
+                  <span className="block whitespace-nowrap">needed for approval</span>
+                </p>
               </div>
 
-              {/* Centered Copy */}
-              <div className="-mt-4 text-center">
-                <p className="text-[20px] font-medium tracking-tight text-[#1C1917]">
-                  You have
-                </p>
-                {isLoadingFeed && knownPendingCount === null ? (
-                  <div className="mx-auto my-3 h-[86px] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
-                ) : (
-                  <motion.p
-                    key={isLoadingFeed ? knownPendingCount : allPendingItems.length}
-                    initial={{ scale: 0.85, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="my-3 text-[88px] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
-                  >
-                    {isLoadingFeed ? knownPendingCount : allPendingItems.length}
-                  </motion.p>
-                )}
-                <p className="text-[22px] leading-[1.32] font-semibold tracking-tight text-[#1C1917]">
-                  creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
-                  <br />
-                  for approval
-                </p>
-              </div>
+              {/* Waving 3D Okapi Mascot */}
+              <motion.img
+                src="/okapi-peek.png"
+                alt="Okapi"
+                draggable={false}
+                initial={{ scale: 0.92, y: 12 }}
+                animate={{ scale: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 280, damping: 22 }}
+                className="relative z-10 -mt-2 w-[320px] max-w-[88vw] h-auto object-contain select-none drop-shadow-[0_18px_24px_rgba(28,25,23,0.12)]"
+              />
             </div>
 
             {/* Full-Width Vibrant Orange Continue Button */}
