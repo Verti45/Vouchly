@@ -1,24 +1,20 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { guardApiRequest } from "@/lib/security/guard";
+import { requireAgencyRole } from "@/lib/security/rbac";
+import { updateContentSchema, uuidSchema } from "@/lib/validation/schemas";
 
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ contentId: string }> }
-) {
+type RouteContext = { params: Promise<{ contentId: string }> };
+
+export async function PATCH(request: NextRequest, context: RouteContext) {
+  const guard = await guardApiRequest(request, updateContentSchema);
+  if (!guard.ok) return guard.response;
+
   const { contentId } = await context.params;
-  if (!contentId) {
-    return NextResponse.json({ error: "Missing content id" }, { status: 400 });
+  if (!uuidSchema.safeParse(contentId).success) {
+    return NextResponse.json({ error: "Invalid contentId" }, { status: 400 });
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { supabase, user, data } = guard;
 
   const { data: item, error: fetchError } = await supabase
     .from("content")
@@ -34,17 +30,58 @@ export async function DELETE(
     return NextResponse.json({ error: "Content not found" }, { status: 404 });
   }
 
-  const { data: membership } = await supabase
-    .from("agency_members")
-    .select("id")
-    .eq("agency_id", item.agency_id)
-    .eq("user_id", user.id)
-    .limit(1)
+  const rbac = await requireAgencyRole(supabase, user.id, item.agency_id);
+  if (!rbac.ok) return rbac.response;
+
+  const updates: Record<string, string | null> = {};
+  if (data.title !== undefined) updates.title = data.title;
+  if (data.caption !== undefined) updates.caption = data.caption;
+  if (data.platform !== undefined) updates.platform = data.platform;
+  if (data.planned_post_date !== undefined) {
+    updates.planned_post_date = data.planned_post_date;
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from("content")
+    .update(updates)
+    .eq("id", contentId)
+    .select("*")
+    .single();
+
+  if (updateError) {
+    return NextResponse.json({ error: updateError.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ content: updated });
+}
+
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  const guard = await guardApiRequest(request);
+  if (!guard.ok) return guard.response;
+
+  const { contentId } = await context.params;
+  if (!uuidSchema.safeParse(contentId).success) {
+    return NextResponse.json({ error: "Invalid contentId" }, { status: 400 });
+  }
+
+  const { supabase, user } = guard;
+
+  const { data: item, error: fetchError } = await supabase
+    .from("content")
+    .select("id, agency_id")
+    .eq("id", contentId)
     .maybeSingle();
 
-  if (!membership) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (fetchError) {
+    return NextResponse.json({ error: fetchError.message }, { status: 500 });
   }
+
+  if (!item) {
+    return NextResponse.json({ error: "Content not found" }, { status: 404 });
+  }
+
+  const rbac = await requireAgencyRole(supabase, user.id, item.agency_id);
+  if (!rbac.ok) return rbac.response;
 
   const { data: deletedRows, error: deleteError } = await supabase
     .from("content")

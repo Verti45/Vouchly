@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   createContentSchema,
+  updateContentSchema,
   createUploadUrlSchema,
   createSignedReadUrlSchema,
   submitApprovalSchema,
@@ -124,6 +125,25 @@ describe("API Zod Validation Schemas", () => {
       media_type: "video/mp4",
     });
     assert.equal(invalid.success, false);
+  });
+
+  it("validates partial updates and rejects empty body on content PATCH", () => {
+    const validReschedule = updateContentSchema.safeParse({
+      planned_post_date: "2026-12-20T10:00:00.000Z",
+    });
+    const validClearCaption = updateContentSchema.safeParse({
+      caption: null,
+      title: "Updated Title",
+    });
+    const emptyBody = updateContentSchema.safeParse({});
+    const invalidDate = updateContentSchema.safeParse({
+      planned_post_date: "not-a-date",
+    });
+
+    assert.equal(validReschedule.success, true);
+    assert.equal(validClearCaption.success, true);
+    assert.equal(emptyBody.success, false);
+    assert.equal(invalidDate.success, false);
   });
 });
 

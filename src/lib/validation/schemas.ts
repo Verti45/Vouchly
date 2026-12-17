@@ -34,6 +34,22 @@ export const createContentSchema = z.object({
   music_start_time: z.number().int().min(0).max(36000).optional(),
 });
 
+export const updateContentSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    caption: z.string().trim().max(5000).nullable().optional(),
+    platform: z.string().trim().min(1).max(60).optional(),
+    planned_post_date: z.string().datetime().nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.title !== undefined ||
+      data.caption !== undefined ||
+      data.platform !== undefined ||
+      data.planned_post_date !== undefined,
+    { message: "At least one field must be provided" }
+  );
+
 export const createVersionSchema = z.object({
   media_path: z.string().trim().min(1).max(500),
   media_paths: z.array(z.string().trim().min(1).max(500)).max(20).optional(),

@@ -322,18 +322,27 @@ export function AgencyDashboardClient() {
         setActiveProfile(matched ?? loadedProfiles[0]);
       }
 
-      const hiddenClientIds = new Set<string>();
+      const activeClientIds = new Set<string>();
       if (clientsRes.ok) {
         const clientsJson = await clientsRes.json();
-        const loadedClients = (clientsJson.clients ?? []).map((c: ClientWorkspace) => ({
-          ...c,
-          slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-        }));
+        const loadedClients: ClientWorkspace[] = (clientsJson.clients ?? []).map(
+          (c: ClientWorkspace) => ({
+            ...c,
+            slug: c.slug ?? c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          })
+        );
         // Clients deactivated in the client map are hidden; their posts are kept
-        for (const c of loadedClients as ClientWorkspace[]) {
-          if (c.is_active === false) hiddenClientIds.add(c.id);
-        }
-        setClients(loadedClients.filter((c: ClientWorkspace) => !hiddenClientIds.has(c.id)));
+        const activeClients = loadedClients.filter((c) => c.is_active !== false);
+        for (const c of activeClients) activeClientIds.add(c.id);
+        setClients(activeClients);
+        setActiveClient((prev) => {
+          if (!prev) return null;
+          const updated = activeClients.find((c) => c.id === prev.id) ?? null;
+          if (!updated && typeof window !== "undefined") {
+            window.sessionStorage.removeItem(ACTIVE_CLIENT_STORAGE_KEY);
+          }
+          return updated;
+        });
       }
 
       if (contentRes.ok) {
@@ -389,7 +398,11 @@ export function AgencyDashboardClient() {
             } as SharedContentItem;
           })
         );
-        setContent(hydrated.filter((row) => !hiddenClientIds.has(row.client_id)));
+        setContent(
+          clientsRes.ok
+            ? hydrated.filter((row) => activeClientIds.has(row.client_id))
+            : hydrated
+        );
       }
       if (!firstAgency) {
         setErrorMsg(

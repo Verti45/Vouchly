@@ -8,10 +8,19 @@ export async function GET(request: NextRequest) {
   if (!guard.ok) return guard.response;
 
   const { supabase } = guard;
-  const { data, error } = await supabase
+  const includeInactive =
+    request.nextUrl.searchParams.get("include_inactive") === "true";
+
+  let query = supabase
     .from("clients")
     .select("*")
     .order("created_at", { ascending: false });
+
+  if (!includeInactive) {
+    query = query.eq("is_active", true);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
