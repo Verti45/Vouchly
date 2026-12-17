@@ -162,6 +162,24 @@ function SwipeableCalendarCard({
       style={tiltDeg ? { transform: `rotate(${tiltDeg}deg)` } : undefined}
       className="relative mx-[6px]"
     >
+      {/* Orange tape strip centered over top border (swipes & sways with the card) */}
+      <motion.span
+        aria-hidden="true"
+        style={{
+          x,
+          rotate,
+          position: "absolute",
+          top: "-9px",
+          left: "50%",
+          marginLeft: "-23px",
+          width: "46px",
+          height: "18px",
+          backgroundColor: "#F96A13",
+          borderRadius: "2px",
+          zIndex: 20,
+        }}
+        className="pointer-events-none"
+      />
       <div className="relative rounded-[24px]">
       {/* Background swipe reveal hints */}
       <div className={`${isApproved ? "hidden" : "flex"} pointer-events-none absolute inset-0 items-center justify-between px-6`}>
@@ -712,46 +730,21 @@ export function ApprovedCalendar({
 
   return (
     <section
-      className={`relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] ${
-        isLight ? "bg-white" : "bg-[#121316]"
-      }`}
+      className={`relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col overflow-hidden ${
+        hideBanner ? "pt-[20px]" : "pt-0"
+      } ${isLight ? "bg-white" : "bg-[#121316]"}`}
     >
-      {/* 1. Soft Peach Okapi Hero Banner + Integrated Card / Grid / Month Switcher */}
+      {/* 1. Deep Navy Okapi Hero Approval Count Banner */}
       {!hideBanner && (
-        <div className="relative isolate mx-4 mb-4 shrink-0 overflow-hidden rounded-[24px] bg-[#FFF2E8] px-4 pt-3.5 pb-6">
-          {/* Card / Grid / Month Segmented Control */}
-          {!hideViewToggle && (
-            <div className="mb-5 grid grid-cols-3 rounded-[14px] bg-[#F8E5D8] p-1">
-              {(
-                [
-                  { id: "cards", label: "Card" },
-                  { id: "grid", label: "Grid" },
-                  { id: "month", label: "Month" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setViewMode(opt.id)}
-                  className={`rounded-[11px] py-[9px] text-[13px] font-medium transition cursor-pointer ${
-                    viewMode === opt.id
-                      ? "bg-[#F97216] text-white shadow-[0_2px_8px_rgba(249,114,22,0.28)]"
-                      : "bg-transparent text-[#3F352E] hover:text-[#1C1917]"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Approval Count Copy (left-aligned in Grid mode, centered in Card/Month) */}
+        <div className="relative isolate mb-5 flex min-h-[124px] shrink-0 transform-gpu items-center overflow-hidden rounded-b-[32px] bg-[linear-gradient(125deg,#15253E_0%,#1D3457_55%,#2B4B7C_100%)] px-5 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] pb-7">
+          {/* Subtle atmospheric navy highlight */}
           <div
-            className={`relative z-10 ${
-              viewMode === "grid" ? "pl-1 pr-14 text-left" : "text-center"
-            }`}
-          >
-            <p className="text-[21px] leading-[1.28] font-semibold tracking-[-0.02em] text-[#1C1917]">
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_32%,rgba(92,140,212,0.28),transparent_58%)]"
+          />
+
+          <div className="relative z-10 pr-[132px] text-left">
+            <p className="text-[22px] leading-[1.2] font-bold tracking-[-0.025em] text-white sm:text-[24px]">
               <span className="block whitespace-nowrap">
                 You have{" "}
                 <motion.button
@@ -772,9 +765,7 @@ export function ApprovedCalendar({
                     repeatDelay: 3.5,
                     ease: "easeInOut",
                   }}
-                  className={`inline-block font-bold transition ${
-                    viewMode === "grid" ? "text-[#F97216]" : "text-[#C84308]"
-                  } ${
+                  className={`inline-block text-[#F97216] transition ${
                     totalPendingCount > 0 && viewMode !== "grid"
                       ? "cursor-pointer hover:opacity-85 active:scale-95"
                       : "cursor-default pointer-events-none"
@@ -787,14 +778,70 @@ export function ApprovedCalendar({
             </p>
           </div>
 
-          {/* Small Peeking Okapi Head (bottom-right corner) */}
+          {/* Peeking Okapi Mascot (static, flush bottom-right) */}
           <img
-            src="/okapi-head-peek.png"
+            src="/okapi-banner-mascot.png"
             alt="Okapi"
             draggable={false}
-            style={{ transform: "rotate(-18deg)" }}
-            className="pointer-events-none absolute -right-1 -bottom-3 z-10 w-[56px] select-none"
+            className="pointer-events-none absolute right-0 bottom-0 z-10 h-[118px] w-auto select-none sm:h-[124px]"
           />
+        </div>
+      )}
+
+      {/* 2. Full-Width Card / Grid / Month Segmented Control */}
+      {!hideViewToggle && (
+        <div className="mb-4 shrink-0 px-4">
+          <div
+            className={`grid grid-cols-3 rounded-[16px] p-1 ${
+              isLight ? "bg-[#F3F4F6]" : "bg-white/[0.08]"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("cards")}
+              className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+                viewMode === "cards"
+                  ? isLight
+                    ? "bg-[#1D3457] text-white"
+                    : "bg-white text-black"
+                  : isLight
+                    ? "bg-transparent text-[#4B5563] hover:text-[#1D3457]"
+                    : "bg-transparent text-neutral-400 hover:text-white"
+              }`}
+            >
+              Card
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+                viewMode === "grid"
+                  ? isLight
+                    ? "bg-[#1D3457] text-white"
+                    : "bg-white text-black"
+                  : isLight
+                    ? "bg-transparent text-[#4B5563] hover:text-[#1D3457]"
+                    : "bg-transparent text-neutral-400 hover:text-white"
+              }`}
+            >
+              Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("month")}
+              className={`rounded-[12px] py-[10px] text-[14px] font-medium transition cursor-pointer ${
+                viewMode === "month"
+                  ? isLight
+                    ? "bg-[#1D3457] text-white"
+                    : "bg-white text-black"
+                  : isLight
+                    ? "bg-transparent text-[#4B5563] hover:text-[#1D3457]"
+                    : "bg-transparent text-neutral-400 hover:text-white"
+              }`}
+            >
+              Month
+            </button>
+          </div>
         </div>
       )}
 
@@ -945,7 +992,7 @@ export function ApprovedCalendar({
                           damping: 32,
                         }}
                         className={`absolute inset-0 rounded-[14px] ${
-                          isLight ? "bg-[#F97216]" : "bg-white"
+                          isLight ? "bg-[#1D3457]" : "bg-white"
                         }`}
                       />
                     )}
