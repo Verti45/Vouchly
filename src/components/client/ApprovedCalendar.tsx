@@ -745,8 +745,12 @@ export function ApprovedCalendar({
             </div>
           )}
 
-          {/* Centered Approval Count Copy */}
-          <div className="relative z-10 text-center">
+          {/* Approval Count Copy (left-aligned in Grid mode, centered in Card/Month) */}
+          <div
+            className={`relative z-10 ${
+              viewMode === "grid" ? "pl-1 pr-14 text-left" : "text-center"
+            }`}
+          >
             <p className="text-[21px] leading-[1.28] font-semibold tracking-[-0.02em] text-[#1C1917]">
               <span className="block whitespace-nowrap">
                 You have{" "}
@@ -768,7 +772,9 @@ export function ApprovedCalendar({
                     repeatDelay: 3.5,
                     ease: "easeInOut",
                   }}
-                  className={`inline-block font-bold text-[#C84308] transition ${
+                  className={`inline-block font-bold transition ${
+                    viewMode === "grid" ? "text-[#F97216]" : "text-[#C84308]"
+                  } ${
                     totalPendingCount > 0 && viewMode !== "grid"
                       ? "cursor-pointer hover:opacity-85 active:scale-95"
                       : "cursor-default pointer-events-none"
