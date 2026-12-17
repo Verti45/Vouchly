@@ -1215,7 +1215,10 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffffff_0%,#ffffff_58%,#ffead6_100%)] px-6 pt-[max(3rem,calc(env(safe-area-inset-top)+2rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            style={{
+              backgroundImage: "url('/okapi-welcome-bg.jpg')",
+            }}
+            className="absolute inset-0 z-50 flex flex-col justify-between bg-[#fff9f3] bg-cover bg-bottom bg-no-repeat px-6 pt-[max(3rem,calc(env(safe-area-inset-top)+2rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
           >
             {/* Top Sparkles + Heading + Waving Okapi Mascot */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
