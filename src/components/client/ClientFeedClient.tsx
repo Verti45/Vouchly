@@ -35,6 +35,8 @@ import {
   ChevronLeft,
   Image as ImageIcon,
   MessageSquareText,
+  Sun,
+  Moon,
   Grip,
   GalleryVerticalEnd,
 } from "lucide-react";
@@ -302,15 +304,29 @@ export function ClientFeedClient({
     }
   }, []);
 
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
+
   useEffect(() => {
     try {
-      window.localStorage.removeItem("vouchly_theme");
+      const saved = window.localStorage.getItem("okapi_theme");
+      if (saved === "light" || saved === "dark") {
+        setThemeMode(saved);
+      }
     } catch {
       // ignore
     }
   }, []);
 
-  const isLight = true;
+  function updateThemeMode(mode: "light" | "dark") {
+    setThemeMode(mode);
+    try {
+      window.localStorage.setItem("okapi_theme", mode);
+    } catch {
+      // ignore
+    }
+  }
+
+  const isLight = themeMode === "light";
   const [undoToast, setUndoToast] = useState<{
     itemId: string;
     previousStatus: DemoFeedItem["status"];
@@ -3579,6 +3595,53 @@ export function ClientFeedClient({
                   }`}
                 >
                   {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Appearance: Light / Dark Theme */}
+          <div
+            className={`rounded-2xl border p-4 ${
+              isLight
+                ? "border-black/[0.08] bg-white shadow-sm"
+                : "border-zinc-800 bg-zinc-900/70"
+            }`}
+          >
+            <p
+              className={`mb-2.5 text-xs font-semibold ${
+                isLight ? "text-[#1D3457]" : "text-zinc-200"
+              }`}
+            >
+              Appearance
+            </p>
+            <div
+              className={`grid grid-cols-2 rounded-[14px] p-1 ${
+                isLight ? "bg-[#F3F4F6]" : "bg-white/[0.08]"
+              }`}
+            >
+              {(
+                [
+                  { id: "light", label: "Light", Icon: Sun },
+                  { id: "dark", label: "Dark", Icon: Moon },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => updateThemeMode(id)}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-[10px] py-[9px] text-[13px] font-medium transition cursor-pointer ${
+                    themeMode === id
+                      ? isLight
+                        ? "bg-[#1D3457] text-white"
+                        : "bg-white text-black"
+                      : isLight
+                        ? "bg-transparent text-[#4B5563] hover:text-[#1D3457]"
+                        : "bg-transparent text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
