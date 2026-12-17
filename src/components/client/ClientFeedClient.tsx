@@ -1215,7 +1215,7 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 z-50 flex flex-col justify-between bg-[#1D3457] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            className="absolute inset-0 z-50 flex flex-col justify-between bg-[linear-gradient(180deg,#ffad6b_0%,#ffd0a6_28%,#ffffff_56%,#ffffff_100%)] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
           >
             {/* Top Mascot + Floating Sparkles */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
@@ -1225,14 +1225,12 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    y: [6, -12, 6],
-                    x: [0, -4, 2, 0],
-                    opacity: [0.35, 1, 0.35],
-                    scale: [0.8, 1.15, 0.8],
-                    rotate: [-6, 10, -6],
+                    opacity: [0.45, 1, 0.45],
+                    scale: [0.82, 1.12, 0.82],
+                    rotate: [0, 8, 0],
                   }}
                   transition={{
-                    duration: 3.1,
+                    duration: 2.5,
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
@@ -1247,13 +1245,11 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    y: [4, -10, 4],
-                    x: [0, 3, -2, 0],
-                    opacity: [0.25, 0.95, 0.25],
-                    scale: [0.75, 1.2, 0.75],
+                    opacity: [0.3, 0.9, 0.3],
+                    scale: [0.75, 1.15, 0.75],
                   }}
                   transition={{
-                    duration: 2.6,
+                    duration: 2.2,
                     delay: 0.4,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1269,14 +1265,11 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    y: [5, -14, 5],
-                    x: [0, -3, 3, 0],
-                    opacity: [0.35, 1, 0.35],
-                    scale: [0.8, 1.18, 0.8],
-                    rotate: [0, 12, 0],
+                    opacity: [0.4, 1, 0.4],
+                    scale: [0.8, 1.15, 0.8],
                   }}
                   transition={{
-                    duration: 2.9,
+                    duration: 2.3,
                     delay: 0.9,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1292,14 +1285,12 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    y: [8, -14, 8],
-                    x: [0, 4, -3, 0],
-                    opacity: [0.45, 1, 0.45],
-                    scale: [0.84, 1.18, 0.84],
-                    rotate: [6, -12, 6],
+                    opacity: [0.5, 1, 0.5],
+                    scale: [0.84, 1.16, 0.84],
+                    rotate: [0, -10, 0],
                   }}
                   transition={{
-                    duration: 3.4,
+                    duration: 2.8,
                     delay: 0.6,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1315,14 +1306,11 @@ export function ClientFeedClient({
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                   animate={{
-                    y: [5, -11, 5],
-                    x: [0, -3, 2, 0],
-                    opacity: [0.3, 0.95, 0.3],
-                    scale: [0.78, 1.2, 0.78],
-                    rotate: [-8, 8, -8],
+                    opacity: [0.35, 0.95, 0.35],
+                    scale: [0.78, 1.18, 0.78],
                   }}
                   transition={{
-                    duration: 2.7,
+                    duration: 2.1,
                     delay: 1.3,
                     repeat: Infinity,
                     ease: "easeInOut",
@@ -1333,21 +1321,21 @@ export function ClientFeedClient({
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
                 </motion.svg>
 
-                {/* Okapi Mascot Sticker */}
+                {/* Okapi Mascot */}
                 <motion.img
-                  src="/okapi-mascot-sticker.webp"
+                  src="/okapi-welcome-mascot.png"
                   alt="Okapi"
                   draggable={false}
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 w-[290px] max-w-[82vw] h-auto object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
+                  className="relative z-10 w-[290px] max-w-[82vw] h-auto object-contain select-none"
                 />
               </div>
 
               {/* Centered Copy */}
               <div className="-mt-4 text-center">
-                <p className="text-[27px] font-medium tracking-tight text-white">
+                <p className="text-[20px] font-medium tracking-tight text-[#1C1917]">
                   You have
                 </p>
                 {isLoadingFeed && knownPendingCount === null ? (
@@ -1363,7 +1351,7 @@ export function ClientFeedClient({
                     {isLoadingFeed ? knownPendingCount : allPendingItems.length}
                   </motion.p>
                 )}
-                <p className="text-[28px] leading-[1.32] font-semibold tracking-tight text-white">
+                <p className="text-[22px] leading-[1.32] font-semibold tracking-tight text-[#1C1917]">
                   creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
                   <br />
                   for approval
@@ -1371,7 +1359,7 @@ export function ClientFeedClient({
               </div>
             </div>
 
-            {/* Full-Width Vibrant Orange Pill Continue Button */}
+            {/* Full-Width Vibrant Orange Continue Button */}
             <button
               type="button"
               onClick={() => {
@@ -1382,7 +1370,7 @@ export function ClientFeedClient({
                 }
                 setShowWelcomeScreen(false);
               }}
-              className="h-[52px] w-full rounded-full bg-[#F97216] text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
+              className="h-[52px] w-full rounded-2xl bg-[#F97216] text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,114,22,0.28)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
             >
               Continue
             </button>
