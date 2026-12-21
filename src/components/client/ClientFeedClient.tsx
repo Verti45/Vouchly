@@ -554,11 +554,31 @@ export function ClientFeedClient({
           };
 
           if (active && Array.isArray(json.content)) {
-            setKnownPendingCount(
-              json.content.filter(
-                (r) => r.status === "pending" || r.status === "resubmitted"
-              ).length
-            );
+            const pendingCount = json.content.filter(
+              (r) => r.status === "pending" || r.status === "resubmitted"
+            ).length;
+            setKnownPendingCount(pendingCount);
+
+            // Render metadata immediately so Home/Calendar don't stall on signing URLs
+            const metadataItems: DemoFeedItem[] = json.content.map((row) => {
+              const version = row.current_version;
+              return {
+                ...row,
+                media_type: version?.media_type?.startsWith("video")
+                  ? ("video" as const)
+                  : ("image" as const),
+                media_url: "",
+                music_title: version?.music_title ?? undefined,
+                music_start_time: version?.music_start_time ?? 0,
+                version_number: version?.version_number ?? 1,
+              };
+            });
+
+            if (active && !background && seq === saveSeqRef.current) {
+              setItems((prev) => (prev.length === 0 ? metadataItems : prev));
+              setIsLoadingFeed(false);
+            }
+
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
                 const version = row.current_version;
@@ -1231,7 +1251,7 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute inset-0 z-50 flex flex-col justify-between bg-[#1D3457] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
           >
             {/* Top Mascot + Floating Sparkles */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
@@ -1366,7 +1386,7 @@ export function ClientFeedClient({
                 <p className="text-[27px] font-medium tracking-tight text-white">
                   You have
                 </p>
-                {isLoadingFeed && knownPendingCount === null ? (
+                {isLoadingFeed && (knownPendingCount === null || knownPendingCount === 0) ? (
                   <div className="mx-auto my-3 h-[86px] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
                 ) : (
                   <motion.p
@@ -3877,8 +3897,8 @@ export function ClientFeedClient({
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Instagram-style floating pill navigation (hidden in full-screen feed, comments, or active tool) */}
-      {(activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
+      {/* Instagram-style floating pill navigation (hidden on welcome screen, full-screen feed, comments, or active tool) */}
+      {!showWelcomeScreen && (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
         <nav
           aria-label="Primary navigation"
           className="pointer-events-none fixed right-0 bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
