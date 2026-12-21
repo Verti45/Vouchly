@@ -98,6 +98,8 @@ function formatPostTime(plannedPostDate?: string | null): string {
   return "12:00 PM";
 }
 
+const websiteCaptureCache = new Map<string, string>();
+
 function WebsiteCardThumbnail({
   postId,
   url,
@@ -109,30 +111,57 @@ function WebsiteCardThumbnail({
   title: string;
   scale?: number;
 }) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    () => websiteCaptureCache.get(postId) ?? null
+  );
 
   useEffect(() => {
+    const cached = websiteCaptureCache.get(postId);
+    if (cached) {
+      setImageUrl(cached);
+      return;
+    }
     let active = true;
     fetch(`/api/website-capture?postId=${encodeURIComponent(postId)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then(
-        (
+        async (
           json: {
             capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
           } | null
         ) => {
           if (!active) return;
-          const img =
+          let img =
             json?.capture?.mobile_image_url ||
-            json?.capture?.desktop_image_url;
-          if (img) setImageUrl(img);
+            json?.capture?.desktop_image_url ||
+            null;
+          if (!img) {
+            const capRes = await fetch("/api/website-capture", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url, postId }),
+            });
+            if (capRes.ok) {
+              const capJson = (await capRes.json()) as {
+                capture?: { mobile_image_url?: string; desktop_image_url?: string };
+              };
+              img =
+                capJson.capture?.mobile_image_url ||
+                capJson.capture?.desktop_image_url ||
+                null;
+            }
+          }
+          if (active && img) {
+            websiteCaptureCache.set(postId, img);
+            setImageUrl(img);
+          }
         }
       )
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [postId]);
+  }, [postId, url]);
 
   if (imageUrl) {
     return (
@@ -140,29 +169,17 @@ function WebsiteCardThumbnail({
       <img
         src={imageUrl}
         alt={title}
+        loading="eager"
+        decoding="async"
         draggable={false}
         className="pointer-events-none h-full w-full object-cover object-top"
       />
     );
   }
 
-  const inv = `${Math.round(100 / scale)}%`;
   return (
-    <div className="relative h-full w-full overflow-hidden bg-white">
-      <iframe
-        src={url}
-        title={title}
-        sandbox="allow-scripts allow-same-origin allow-forms"
-        loading="lazy"
-        tabIndex={-1}
-        style={{
-          width: inv,
-          height: inv,
-          transform: `scale(${scale})`,
-          transformOrigin: "top left",
-        }}
-        className="pointer-events-none border-0 bg-white"
-      />
+    <div className="flex h-full w-full items-center justify-center bg-[#1D3457]">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/25 border-t-[#F97216]" />
     </div>
   );
 }
