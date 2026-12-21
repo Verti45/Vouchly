@@ -114,11 +114,15 @@ function WebsiteCardThumbnail({
   const [imageUrl, setImageUrl] = useState<string | null>(
     () => websiteCaptureCache.get(postId) ?? null
   );
+  const [checked, setChecked] = useState<boolean>(() =>
+    websiteCaptureCache.has(postId)
+  );
 
   useEffect(() => {
     const cached = websiteCaptureCache.get(postId);
     if (cached) {
       setImageUrl(cached);
+      setChecked(true);
       return;
     }
     let active = true;
@@ -139,13 +143,16 @@ function WebsiteCardThumbnail({
             websiteCaptureCache.set(postId, img);
             setImageUrl(img);
           }
+          setChecked(true);
         }
       )
-      .catch(() => {});
+      .catch(() => {
+        if (active) setChecked(true);
+      });
     return () => {
       active = false;
     };
-  }, [postId, url]);
+  }, [postId]);
 
   if (imageUrl) {
     return (
@@ -158,6 +165,28 @@ function WebsiteCardThumbnail({
         draggable={false}
         className="pointer-events-none h-full w-full object-cover object-top"
       />
+    );
+  }
+
+  if (checked) {
+    const inv = `${Math.round(100 / scale)}%`;
+    return (
+      <div className="relative h-full w-full overflow-hidden bg-white">
+        <iframe
+          src={url}
+          title={title}
+          sandbox="allow-scripts allow-same-origin allow-forms"
+          loading="lazy"
+          tabIndex={-1}
+          style={{
+            width: inv,
+            height: inv,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+          }}
+          className="pointer-events-none border-0 bg-white"
+        />
+      </div>
     );
   }
 
