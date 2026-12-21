@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock, Play, Pause } from "lucide-react";
+import { X, Upload, Loader2, Plus, Image as ImageIcon, Film, Lock, Play, Pause, Globe } from "lucide-react";
 import type { ClientWorkspace, SocialPlatform } from "@/types/database";
 import { compressImageForUpload } from "@/lib/compressImage";
 import { compressVideoForUpload } from "@/lib/compressVideo";
@@ -23,6 +23,7 @@ interface UploadContentModalProps {
     plannedPostTime: string;
     file: File | null;
     files?: File[];
+    websiteUrl?: string;
     musicFile?: File | null;
     musicStartTime?: number;
   }) => Promise<void> | void;
@@ -30,6 +31,7 @@ interface UploadContentModalProps {
 
 const PLATFORMS: { value: SocialPlatform; label: string }[] = [
   { value: "instagram", label: "Instagram" },
+  { value: "website", label: "Website" },
   { value: "blog", label: "Blog" },
   { value: "youtube", label: "YouTube" },
   { value: "tiktok", label: "TikTok" },
@@ -68,6 +70,7 @@ export function UploadContentModal({
   const [plannedPostTime, setPlannedPostTime] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [websiteUrl, setWebsiteUrl] = useState("");
   const [musicFile, setMusicFile] = useState<File | null>(null);
   const [musicDuration, setMusicDuration] = useState(0);
   const [musicStartTime, setMusicStartTime] = useState(0);
@@ -198,6 +201,52 @@ export function UploadContentModal({
       setErrorMsg("Please select or create a client workspace first.");
       return;
     }
+
+    if (platform === "website") {
+      const rawUrl = websiteUrl.trim();
+      const normalizedUrl = /^https?:\/\//i.test(rawUrl)
+        ? rawUrl
+        : rawUrl
+          ? `https://${rawUrl}`
+          : "";
+      let parsed: URL | null = null;
+      try {
+        if (normalizedUrl) parsed = new URL(normalizedUrl);
+      } catch {
+        parsed = null;
+      }
+      if (!parsed || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+        setErrorMsg("Please enter a valid website URL (e.g. https://example.com).");
+        return;
+      }
+      const finalTitle = title.trim() || parsed.hostname.replace(/^www\./, "");
+      setSubmitting(true);
+      setErrorMsg(null);
+      try {
+        await onSubmit({
+          clientId,
+          title: finalTitle,
+          caption: caption.trim(),
+          platform,
+          plannedPostDate,
+          plannedPostTime,
+          file: null,
+          websiteUrl: parsed.toString(),
+        });
+        setTitle("");
+        setCaption("");
+        setPlannedPostDate("");
+        setPlannedPostTime("");
+        setWebsiteUrl("");
+        onClose();
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Failed to save website link.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!file) {
       setErrorMsg("Please drop or select an image or video file.");
       return;
@@ -286,7 +335,60 @@ export function UploadContentModal({
             </div>
           )}
 
-          {/* Drag-and-Drop Media Zone with Live Preview */}
+          {/* Mode Switcher: Upload Media vs Website URL */}
+          <div className="grid grid-cols-2 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setPlatform("instagram");
+                setErrorMsg(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                platform !== "website"
+                  ? "bg-amber-400 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>Upload Media</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPlatform("website");
+                setErrorMsg(null);
+              }}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
+                platform === "website"
+                  ? "bg-amber-400 text-zinc-950"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>Website URL</span>
+            </button>
+          </div>
+
+          {/* Drag-and-Drop Media Zone with Live Preview (or Website URL Input) */}
+          {platform === "website" ? (
+            <div className="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
+              <label
+                htmlFor="website-url-input"
+                className="flex items-center gap-2 text-xs font-medium text-zinc-200"
+              >
+                <Globe className="h-4 w-4 text-amber-400" />
+                <span>Website URL</span>
+              </label>
+              <input
+                id="website-url-input"
+                type="url"
+                value={websiteUrl}
+                onChange={(e) => setWebsiteUrl(e.target.value)}
+                placeholder="https://example.com"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-amber-400/60 focus:outline-none"
+              />
+            </div>
+          ) : (
           <div>
             <label
               onDragOver={(e) => {
@@ -489,6 +591,7 @@ export function UploadContentModal({
               </div>
             )}
           </div>
+          )}
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">

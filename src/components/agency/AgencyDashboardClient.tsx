@@ -610,9 +610,53 @@ export function AgencyDashboardClient() {
     plannedPostTime: string;
     file: File | null;
     files?: File[];
+    websiteUrl?: string;
     musicFile?: File | null;
     musicStartTime?: number;
   }) {
+    if (!agencyId) {
+      throw new Error(
+        "No agency membership found in Supabase (public.agency_members). Add your user as an agency owner before uploading."
+      );
+    }
+
+    const plannedIso = payload.plannedPostDate
+      ? new Date(
+          `${payload.plannedPostDate}T${payload.plannedPostTime || "12:00"}${AGENCY_UTC_OFFSET}`,
+        ).toISOString()
+      : null;
+
+    if (payload.platform === "website" && payload.websiteUrl) {
+      const res = await fetch("/api/content", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: payload.clientId,
+          title: payload.title,
+          caption: payload.caption || null,
+          platform: payload.platform,
+          planned_post_date: plannedIso,
+          media_path: payload.websiteUrl,
+          media_type: "website",
+          music_path: null,
+          music_title: null,
+          music_start_time: 0,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Failed to save website link");
+      }
+      const createdItem = {
+        ...json.content,
+        media_type: "website",
+        media_url: payload.websiteUrl,
+        version_number: 1,
+      } as SharedContentItem;
+      setContent((prev) => [createdItem, ...prev]);
+      return;
+    }
+
     const uploadFiles =
       payload.files && payload.files.length > 0
         ? payload.files
@@ -622,11 +666,6 @@ export function AgencyDashboardClient() {
     if (uploadFiles.length === 0) {
       throw new Error("Please select an image, video, or audio file.");
     }
-    if (!agencyId) {
-      throw new Error(
-        "No agency membership found in Supabase (public.agency_members). Add your user as an agency owner before uploading."
-      );
-    }
     const uploaded = await Promise.all(
       uploadFiles.map((f) => uploadFileToStorage(payload.clientId, f))
     );
@@ -634,12 +673,6 @@ export function AgencyDashboardClient() {
       ? await uploadFileToStorage(payload.clientId, payload.musicFile)
       : null;
     const { media_path, media_type } = uploaded[0];
-
-    const plannedIso = payload.plannedPostDate
-      ? new Date(
-          `${payload.plannedPostDate}T${payload.plannedPostTime || "12:00"}${AGENCY_UTC_OFFSET}`,
-        ).toISOString()
-      : null;
 
     const res = await fetch("/api/content", {
       method: "POST",

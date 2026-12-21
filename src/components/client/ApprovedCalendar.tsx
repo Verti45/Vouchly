@@ -22,7 +22,7 @@ import {
 import type { ContentItem } from "@/types/database";
 
 export type CalendarPost = ContentItem & {
-  media_type?: "video" | "image";
+  media_type?: "video" | "image" | "website";
   media_url?: string;
   poster_url?: string;
 };
@@ -314,7 +314,24 @@ function SwipeableCalendarCard({
             }`}
           >
             {post.media_url ? (
-              isVideo ? (
+              post.media_type === "website" ? (
+                <div className="relative h-full w-full overflow-hidden bg-white">
+                  <iframe
+                    src={post.media_url}
+                    title={post.title}
+                    sandbox="allow-scripts allow-same-origin allow-forms"
+                    loading="lazy"
+                    tabIndex={-1}
+                    style={{
+                      width: "286%",
+                      height: "286%",
+                      transform: "scale(0.35)",
+                      transformOrigin: "top left",
+                    }}
+                    className="pointer-events-none border-0 bg-white"
+                  />
+                </div>
+              ) : isVideo ? (
                 <video
                   src={post.media_url}
                   poster={
@@ -1153,7 +1170,24 @@ export function ApprovedCalendar({
                         isLight ? "bg-neutral-200" : "bg-neutral-900"
                       }`}
                     >
-                      {isVid && post.media_url ? (
+                      {post.media_type === "website" && post.media_url ? (
+                        <div className="relative h-full w-full overflow-hidden bg-white">
+                          <iframe
+                            src={post.media_url}
+                            title={post.title}
+                            sandbox="allow-scripts allow-same-origin allow-forms"
+                            loading="lazy"
+                            tabIndex={-1}
+                            style={{
+                              width: "400%",
+                              height: "400%",
+                              transform: "scale(0.25)",
+                              transformOrigin: "top left",
+                            }}
+                            className="pointer-events-none border-0 bg-white"
+                          />
+                        </div>
+                      ) : isVid && post.media_url ? (
                         <video
                           src={post.media_url}
                           poster={

@@ -15,7 +15,8 @@ export type SocialPlatform =
   | "facebook"
   | "x"
   | "youtube"
-  | "blog";
+  | "blog"
+  | "website";
 
 export interface Profile {
   id: string;

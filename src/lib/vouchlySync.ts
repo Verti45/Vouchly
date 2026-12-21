@@ -5,7 +5,7 @@ import type {
 } from "@/components/client/PreviewAnnotationCanvas";
 
 export interface SharedContentItem extends ContentItem {
-  media_type?: "video" | "image";
+  media_type?: "video" | "image" | "website";
   media_url?: string;
   poster_url?: string;
   version_number?: number;

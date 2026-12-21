@@ -151,6 +151,15 @@ export const createSignedReadUrlSchema = z.object({
   expires_in: z.number().int().min(60).max(3600).default(900),
 });
 
+export function isSafeWebsiteUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function isValidWorkspaceMediaPath(
   mediaPath: string,
   agencyId: string,

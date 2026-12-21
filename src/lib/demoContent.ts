@@ -1,7 +1,7 @@
 import type { SharedContentItem } from "@/lib/vouchlySync";
 
 export interface DemoFeedItem extends SharedContentItem {
-  media_type: "video" | "image";
+  media_type: "video" | "image" | "website";
   media_url: string;
   media_urls?: string[];
   music_url?: string;

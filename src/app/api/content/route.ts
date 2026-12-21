@@ -3,6 +3,7 @@ import { guardApiRequest } from "@/lib/security/guard";
 import { requireAgencyRole } from "@/lib/security/rbac";
 import {
   createContentSchema,
+  isSafeWebsiteUrl,
   isValidWorkspaceMediaPath,
   uuidSchema,
 } from "@/lib/validation/schemas";
@@ -94,7 +95,16 @@ export async function POST(request: NextRequest) {
   const rbac = await requireAgencyRole(supabase, user.id, client.agency_id);
   if (!rbac.ok) return rbac.response;
 
-  if (!isValidWorkspaceMediaPath(data.media_path, client.agency_id, client.id)) {
+  if (data.media_type === "website") {
+    if (!isSafeWebsiteUrl(data.media_path)) {
+      return NextResponse.json(
+        { error: "Invalid website URL. Use http:// or https://." },
+        { status: 400 }
+      );
+    }
+  } else if (
+    !isValidWorkspaceMediaPath(data.media_path, client.agency_id, client.id)
+  ) {
     return NextResponse.json(
       { error: "Invalid media_path for this workspace" },
       { status: 400 }

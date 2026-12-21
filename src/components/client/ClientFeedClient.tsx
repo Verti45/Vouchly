@@ -85,6 +85,7 @@ type PlatformFilter = "all" | SocialPlatform;
 
 const PLATFORM_LABELS: Record<string, string> = {
   instagram: "Instagram",
+  website: "Website",
   blog: "Blog",
   youtube: "YouTube",
   tiktok: "TikTok",
@@ -96,6 +97,66 @@ const PLATFORM_LABELS: Record<string, string> = {
 const SWIPE_THRESHOLD = 110;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function WebsiteScrollAnnotator({
+  url,
+  title,
+  activeTool,
+  color,
+  lines,
+  texts,
+  onLinesChange,
+  onTextsChange,
+  onTextDragStateChange,
+}: {
+  url: string;
+  title: string;
+  activeTool: AnnotationTool;
+  color: string;
+  lines: AnnotationLine[];
+  texts: AnnotationText[];
+  onLinesChange: React.Dispatch<React.SetStateAction<AnnotationLine[]>>;
+  onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
+  onTextDragStateChange: (dragging: boolean) => void;
+}) {
+  return (
+    <div className="relative h-full w-full flex-1 bg-white">
+      <iframe
+        key={url}
+        src={url}
+        title={title}
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        className={`absolute inset-0 h-full w-full border-0 bg-white ${
+          activeTool ? "pointer-events-none" : "pointer-events-auto"
+        }`}
+      />
+      {activeTool && (
+        <PreviewAnnotationCanvas
+          activeTool={activeTool}
+          color={color}
+          lines={lines}
+          texts={texts}
+          onLinesChange={onLinesChange}
+          onTextsChange={onTextsChange}
+          onTextDragStateChange={onTextDragStateChange}
+        />
+      )}
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        className="absolute top-[max(4.5rem,calc(env(safe-area-inset-top)+4rem))] left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#1D3457]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow backdrop-blur-md transition hover:bg-[#1D3457]"
+      >
+        <span className="max-w-[180px] truncate">
+          {url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}
+        </span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  );
+}
 
 export function ClientFeedClient({
   initialPendingCount = null,
@@ -562,12 +623,16 @@ export function ClientFeedClient({
             // Render metadata immediately so Home/Calendar don't stall on signing URLs
             const metadataItems: DemoFeedItem[] = json.content.map((row) => {
               const version = row.current_version;
+              const isWebsite =
+                version?.media_type === "website" || row.platform === "website";
               return {
                 ...row,
-                media_type: version?.media_type?.startsWith("video")
-                  ? ("video" as const)
-                  : ("image" as const),
-                media_url: "",
+                media_type: isWebsite
+                  ? ("website" as const)
+                  : version?.media_type?.startsWith("video")
+                    ? ("video" as const)
+                    : ("image" as const),
+                media_url: isWebsite ? (version?.media_path ?? "") : "",
                 music_title: version?.music_title ?? undefined,
                 music_start_time: version?.music_start_time ?? 0,
                 version_number: version?.version_number ?? 1,
@@ -582,6 +647,18 @@ export function ClientFeedClient({
             const hydrated = await Promise.all(
               json.content.map(async (row) => {
                 const version = row.current_version;
+                const isWebsite =
+                  version?.media_type === "website" || row.platform === "website";
+                if (isWebsite) {
+                  return {
+                    ...row,
+                    media_type: "website" as const,
+                    media_url: version?.media_path ?? "",
+                    music_title: version?.music_title ?? undefined,
+                    music_start_time: version?.music_start_time ?? 0,
+                    version_number: version?.version_number ?? 1,
+                  };
+                }
                 const paths =
                   version?.media_paths && version.media_paths.length > 0
                     ? version.media_paths
@@ -1675,7 +1752,19 @@ export function ClientFeedClient({
                       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                       className="relative h-full w-full flex-1"
                     >
-                  {currentItem.media_type === "video" && currentItem.media_url ? (
+                  {currentItem.media_type === "website" && currentItem.media_url ? (
+                    <WebsiteScrollAnnotator
+                      url={currentItem.media_url}
+                      title={currentItem.title}
+                      activeTool={activeTool}
+                      color={inkColor}
+                      lines={lines}
+                      texts={texts}
+                      onLinesChange={setLines}
+                      onTextsChange={setTexts}
+                      onTextDragStateChange={setIsDraggingText}
+                    />
+                  ) : currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
                       <video
                         ref={videoRef}
@@ -2150,6 +2239,7 @@ export function ClientFeedClient({
                     />
                   )}
 
+                  {currentItem.media_type !== "website" && (
                   <PreviewAnnotationCanvas
                     activeTool={
                       currentItem.media_type === "video" &&
@@ -2176,6 +2266,7 @@ export function ClientFeedClient({
                       }
                     }}
                   />
+                  )}
 
                   {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded or in grid view) */}
                   {!isLocked && !captionExpanded && feedViewMode !== "grid" && (
@@ -3888,7 +3979,7 @@ export function ClientFeedClient({
         caption={annotateItem?.caption ?? undefined}
         brandName={annotateItem?.brand_name}
         mediaUrl={annotateItem?.media_url}
-        mediaType={annotateItem?.media_type}
+        mediaType={annotateItem?.media_type === "video" ? "video" : "image"}
         posterUrl={annotateItem?.poster_url}
         inkColor={inkColor}
         initialComment={voice.fullText}
@@ -3897,8 +3988,13 @@ export function ClientFeedClient({
         onClose={() => setAnnotateItem(null)}
         onSubmit={handleFeedbackSubmit}
       />
-      {/* Instagram-style floating pill navigation (hidden on welcome screen, full-screen feed, comments, or active tool) */}
-      {!showWelcomeScreen && (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool && (
+      {/* Instagram-style floating pill navigation (hidden on welcome screen, or full-screen feed with active overlay) */}
+      {!showWelcomeScreen &&
+        (activeTab !== "feed" ||
+          (feedViewMode === "grid" &&
+            !showCommentInput &&
+            !captionExpanded &&
+            !activeTool)) && (
         <nav
           aria-label="Primary navigation"
           className="pointer-events-none fixed right-0 bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-0 z-40 mx-auto w-full max-w-md px-4 transition-transform duration-200 ease-out"
