@@ -1014,7 +1014,7 @@ export function AgencyDashboardClient() {
   // 1. Loading state
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
+      <main className="flex min-h-dvh items-center justify-center bg-zinc-950 text-zinc-400">
         <div className="flex items-center gap-2.5 text-xs">
           <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
           <span>Loading agency workspace...</span>
@@ -1058,7 +1058,7 @@ export function AgencyDashboardClient() {
   return (
     <>
       {/* ── Web-Only Guard for Mobile Screens ── */}
-      <main className="flex md:hidden min-h-screen flex-col items-center justify-center bg-zinc-950 px-6 py-12 text-center text-zinc-50">
+      <main className="flex md:hidden min-h-dvh flex-col items-center justify-center bg-zinc-950 px-6 py-12 text-center text-zinc-50">
         <div className="max-w-xs space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-950 text-zinc-200">
             <Monitor weight="duotone" className="h-6 w-6" />
@@ -1081,7 +1081,7 @@ export function AgencyDashboardClient() {
         </div>
       </main>
 
-      <div className="hidden md:flex min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 transition-colors">
+      <div className="hidden md:flex min-h-dvh bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-50 transition-colors">
       <Sidebar
         theme={theme}
         onToggleTheme={toggleTheme}

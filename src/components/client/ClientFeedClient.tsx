@@ -134,7 +134,7 @@ function WebsiteScrollAnnotator({
   return (
     <div className="relative h-full w-full flex-1 bg-white">
       {imageUrl ? (
-        <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div className="relative w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
