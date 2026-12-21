@@ -20,6 +20,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
+  // Shrink the app above the Android keyboard instead of sliding it up
+  interactiveWidget: "resizes-content",
   themeColor: "#000000",
 };
 
