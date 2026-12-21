@@ -99,6 +99,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function WebsiteScrollAnnotator({
+  postId,
   url,
   title,
   activeTool,
@@ -109,6 +110,7 @@ function WebsiteScrollAnnotator({
   onTextsChange,
   onTextDragStateChange,
 }: {
+  postId: string;
   url: string;
   title: string;
   activeTool: AnnotationTool;
@@ -119,27 +121,125 @@ function WebsiteScrollAnnotator({
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
   onTextDragStateChange: (dragging: boolean) => void;
 }) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setImageUrl(null);
+    setLoading(true);
+    setErrorMsg(null);
+
+    async function loadOrCapture() {
+      try {
+        const getRes = await fetch(
+          `/api/website-capture?postId=${encodeURIComponent(postId)}`
+        );
+        if (getRes.ok) {
+          const getJson = (await getRes.json()) as {
+            capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
+          };
+          const existing =
+            getJson.capture?.mobile_image_url ||
+            getJson.capture?.desktop_image_url;
+          if (existing) {
+            if (active) {
+              setImageUrl(existing);
+              setLoading(false);
+            }
+            return;
+          }
+        }
+
+        const postRes = await fetch("/api/website-capture", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, postId }),
+        });
+        const postJson = (await postRes.json()) as {
+          capture?: { mobile_image_url?: string; desktop_image_url?: string };
+          error?: string;
+        };
+        if (!active) return;
+
+        const captured =
+          postJson.capture?.mobile_image_url ||
+          postJson.capture?.desktop_image_url;
+        if (postRes.ok && captured) {
+          setImageUrl(captured);
+        } else {
+          setErrorMsg(postJson.error || "Unable to capture website");
+        }
+      } catch {
+        if (active) setErrorMsg("Unable to capture website");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void loadOrCapture();
+    return () => {
+      active = false;
+    };
+  }, [postId, url]);
+
   return (
     <div className="relative h-full w-full flex-1 bg-white">
-      <iframe
-        key={url}
-        src={url}
-        title={title}
-        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-        className={`absolute inset-0 h-full w-full border-0 bg-white ${
-          activeTool ? "pointer-events-none" : "pointer-events-auto"
-        }`}
-      />
-      {activeTool && (
-        <PreviewAnnotationCanvas
-          activeTool={activeTool}
-          color={color}
-          lines={lines}
-          texts={texts}
-          onLinesChange={onLinesChange}
-          onTextsChange={onTextsChange}
-          onTextDragStateChange={onTextDragStateChange}
-        />
+      {imageUrl ? (
+        <div className="absolute inset-0 overflow-y-auto overflow-x-hidden bg-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="relative w-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={imageUrl}
+              alt={title}
+              draggable={false}
+              className="block h-auto w-full select-none"
+            />
+            <PreviewAnnotationCanvas
+              activeTool={activeTool}
+              color={color}
+              lines={lines}
+              texts={texts}
+              onLinesChange={onLinesChange}
+              onTextsChange={onTextsChange}
+              onTextDragStateChange={onTextDragStateChange}
+            />
+          </div>
+        </div>
+      ) : loading ? (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#1D3457] text-white">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/25 border-t-[#F97216]" />
+          <p className="text-xs font-medium text-white/80">
+            Capturing full website...
+          </p>
+        </div>
+      ) : (
+        <div className="absolute inset-0">
+          <iframe
+            key={url}
+            src={url}
+            title={title}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            className={`h-full w-full border-0 bg-white ${
+              activeTool ? "pointer-events-none" : "pointer-events-auto"
+            }`}
+          />
+          <PreviewAnnotationCanvas
+            activeTool={activeTool}
+            color={color}
+            lines={lines}
+            texts={texts}
+            onLinesChange={onLinesChange}
+            onTextsChange={onTextsChange}
+            onTextDragStateChange={onTextDragStateChange}
+          />
+          {errorMsg && (
+            <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/80 px-3 py-1 text-[11px] text-white">
+              {errorMsg}
+            </div>
+          )}
+        </div>
       )}
       <a
         href={url}
@@ -1754,6 +1854,7 @@ export function ClientFeedClient({
                     >
                   {currentItem.media_type === "website" && currentItem.media_url ? (
                     <WebsiteScrollAnnotator
+                      postId={currentItem.id}
                       url={currentItem.media_url}
                       title={currentItem.title}
                       activeTool={activeTool}

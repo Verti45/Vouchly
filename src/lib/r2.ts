@@ -60,3 +60,25 @@ export function getR2PublicUrl(mediaPathOrKey: string): string {
   const base = (process.env.R2_PUBLIC_URL ?? "").replace(/\/+$/, "");
   return `${base}/${key}`;
 }
+
+export async function uploadBufferToR2(
+  objectKey: string,
+  body: Buffer | Uint8Array,
+  contentType: string,
+  cacheControl = "public, max-age=31536000, immutable"
+): Promise<{ mediaPath: string; publicUrl: string }> {
+  const client = getR2Client();
+  const command = new PutObjectCommand({
+    Bucket: process.env.R2_BUCKET_NAME!,
+    Key: objectKey,
+    Body: body,
+    ContentType: contentType,
+    CacheControl: cacheControl,
+  });
+
+  await client.send(command);
+  return {
+    mediaPath: `${R2_PREFIX}${objectKey}`,
+    publicUrl: getR2PublicUrl(objectKey),
+  };
+}

@@ -73,7 +73,24 @@ export function ApprovedGridView({
               isLight ? "bg-neutral-200" : "bg-neutral-900"
             }`}
           >
-            {item.media_type === "video" && item.media_url ? (
+            {item.media_type === "website" && item.media_url ? (
+              <div className="relative h-full w-full overflow-hidden bg-white">
+                <iframe
+                  src={item.media_url}
+                  title={item.title}
+                  sandbox="allow-scripts allow-same-origin allow-forms"
+                  loading="lazy"
+                  tabIndex={-1}
+                  style={{
+                    width: "400%",
+                    height: "400%",
+                    transform: "scale(0.25)",
+                    transformOrigin: "top left",
+                  }}
+                  className="pointer-events-none border-0 bg-white"
+                />
+              </div>
+            ) : item.media_type === "video" && item.media_url ? (
               <>
                 <video
                   src={item.media_url}

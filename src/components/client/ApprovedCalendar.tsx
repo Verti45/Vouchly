@@ -98,6 +98,75 @@ function formatPostTime(plannedPostDate?: string | null): string {
   return "12:00 PM";
 }
 
+function WebsiteCardThumbnail({
+  postId,
+  url,
+  title,
+  scale = 0.35,
+}: {
+  postId: string;
+  url: string;
+  title: string;
+  scale?: number;
+}) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/website-capture?postId=${encodeURIComponent(postId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
+          } | null
+        ) => {
+          if (!active) return;
+          const img =
+            json?.capture?.mobile_image_url ||
+            json?.capture?.desktop_image_url;
+          if (img) setImageUrl(img);
+        }
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [postId]);
+
+  if (imageUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={imageUrl}
+        alt={title}
+        draggable={false}
+        className="pointer-events-none h-full w-full object-cover object-top"
+      />
+    );
+  }
+
+  const inv = `${Math.round(100 / scale)}%`;
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-white">
+      <iframe
+        src={url}
+        title={title}
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        loading="lazy"
+        tabIndex={-1}
+        style={{
+          width: inv,
+          height: inv,
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+        className="pointer-events-none border-0 bg-white"
+      />
+    </div>
+  );
+}
+
 interface SwipeableCalendarCardProps {
   post: CalendarPost;
   dateKey: string;
@@ -315,22 +384,12 @@ function SwipeableCalendarCard({
           >
             {post.media_url ? (
               post.media_type === "website" ? (
-                <div className="relative h-full w-full overflow-hidden bg-white">
-                  <iframe
-                    src={post.media_url}
-                    title={post.title}
-                    sandbox="allow-scripts allow-same-origin allow-forms"
-                    loading="lazy"
-                    tabIndex={-1}
-                    style={{
-                      width: "286%",
-                      height: "286%",
-                      transform: "scale(0.35)",
-                      transformOrigin: "top left",
-                    }}
-                    className="pointer-events-none border-0 bg-white"
-                  />
-                </div>
+                <WebsiteCardThumbnail
+                  postId={post.id}
+                  url={post.media_url}
+                  title={post.title}
+                  scale={0.35}
+                />
               ) : isVideo ? (
                 <video
                   src={post.media_url}
@@ -1171,22 +1230,12 @@ export function ApprovedCalendar({
                       }`}
                     >
                       {post.media_type === "website" && post.media_url ? (
-                        <div className="relative h-full w-full overflow-hidden bg-white">
-                          <iframe
-                            src={post.media_url}
-                            title={post.title}
-                            sandbox="allow-scripts allow-same-origin allow-forms"
-                            loading="lazy"
-                            tabIndex={-1}
-                            style={{
-                              width: "400%",
-                              height: "400%",
-                              transform: "scale(0.25)",
-                              transformOrigin: "top left",
-                            }}
-                            className="pointer-events-none border-0 bg-white"
-                          />
-                        </div>
+                        <WebsiteCardThumbnail
+                          postId={post.id}
+                          url={post.media_url}
+                          title={post.title}
+                          scale={0.25}
+                        />
                       ) : isVid && post.media_url ? (
                         <video
                           src={post.media_url}
