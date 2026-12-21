@@ -11,15 +11,18 @@ interface LoginCardProps {
   role: "client" | "agency";
   senderName?: string;
   promptMessage?: string;
+  /** Where to go after sign-in, when it isn't in the page address */
+  nextPath?: string;
 }
 
 export function LoginCard({
   role,
   senderName: defaultSenderName = "Jenesia",
   promptMessage: customPromptMessage,
+  nextPath,
 }: LoginCardProps) {
   const searchParams = useSearchParams();
-  const rawNext = searchParams.get("next");
+  const rawNext = nextPath ?? searchParams.get("next");
   const isNativeApp = Capacitor.isNativePlatform();
 
   const effectiveRole: "client" | "agency" = isNativeApp ? "client" : role;

@@ -8,9 +8,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  ArrowRight,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { LoginCard } from "@/components/auth/LoginCard";
 
 function InviteAcceptContent() {
   const router = useRouter();
@@ -21,7 +21,10 @@ function InviteAcceptContent() {
     "checking" | "needs_login" | "accepting" | "accepted" | "error"
   >("checking");
   const [message, setMessage] = useState<string>("");
-  const [signingIn, setSigningIn] = useState(false);
+  const [summary, setSummary] = useState<{
+    sender_name: string;
+    pending_count: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -41,6 +44,11 @@ function InviteAcceptContent() {
       if (!active) return;
 
       if (!user) {
+        const { data } = await supabase.rpc("invite_summary", {
+          invite_token: token,
+        });
+        if (!active) return;
+        setSummary(data?.[0] ?? null);
         setStatus("needs_login");
         return;
       }
@@ -57,6 +65,17 @@ function InviteAcceptContent() {
         if (!active) return;
 
         if (!res.ok) {
+          // Opening an already used link again should go to the feed
+          if (data.error === "Invalid or expired invitation") {
+            const { count } = await supabase
+              .from("client_members")
+              .select("id", { count: "exact", head: true })
+              .eq("user_id", user!.id);
+            if (count) {
+              router.push("/client");
+              return;
+            }
+          }
           setStatus("error");
           setMessage(
             data.error ?? "This invitation may have expired or already been used."
@@ -81,24 +100,22 @@ function InviteAcceptContent() {
     };
   }, [token, router]);
 
-  async function handleGoogleSignIn() {
-    setSigningIn(true);
-    const supabase = createClient();
-    const nextPath = `/invite?token=${encodeURIComponent(token)}`;
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(nextPath)}`,
-        skipBrowserRedirect: true,
-      },
-    });
-    if (error || !data?.url) {
-      setSigningIn(false);
-      setStatus("error");
-      setMessage(error?.message ?? "Unable to start Google sign-in.");
-      return;
-    }
-    window.location.assign(data.url);
+  if (status === "needs_login") {
+    const count = summary?.pending_count;
+    const prompt = !summary
+      ? "You're invited to review creatives"
+      : count === 0
+        ? `${summary.sender_name} invited you. You're all caught up.`
+        : `${summary.sender_name} has sent you ${count} ${
+            count === 1 ? "creative" : "creatives"
+          } pending for approval`;
+    return (
+      <LoginCard
+        role="client"
+        promptMessage={prompt}
+        nextPath={`/invite?token=${encodeURIComponent(token)}`}
+      />
+    );
   }
 
   return (
@@ -117,37 +134,6 @@ function InviteAcceptContent() {
                 ? "Checking your invitation..."
                 : "Joining your client workspace..."}
             </p>
-          </div>
-        )}
-
-        {status === "needs_login" && (
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <h1 className="text-xl font-bold text-zinc-50">
-                You&apos;re invited!
-              </h1>
-              <p className="text-xs leading-relaxed text-zinc-400">
-                Sign in with the Google account that received this invite to
-                review and approve posts.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={signingIn}
-              onClick={() => void handleGoogleSignIn()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-zinc-50 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-60"
-            >
-              {signingIn ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ArrowRight className="h-4 w-4" />
-              )}
-              <span>
-                {signingIn
-                  ? "Redirecting to Google..."
-                  : "Continue with Google to Accept"}
-              </span>
-            </button>
           </div>
         )}
 
