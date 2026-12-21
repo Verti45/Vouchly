@@ -98,6 +98,50 @@ const SWIPE_THRESHOLD = 110;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const websiteCaptureInFlight = new Map<string, Promise<string | null>>();
+
+function getOrCaptureWebsite(postId: string, url: string): Promise<string | null> {
+  const existing = websiteCaptureInFlight.get(postId);
+  if (existing) return existing;
+
+  const task = (async () => {
+    try {
+      const getRes = await fetch(
+        `/api/website-capture?postId=${encodeURIComponent(postId)}`
+      );
+      if (getRes.ok) {
+        const getJson = (await getRes.json()) as {
+          capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
+        };
+        const found =
+          getJson.capture?.mobile_image_url ||
+          getJson.capture?.desktop_image_url;
+        if (found) return found;
+      }
+
+      const postRes = await fetch("/api/website-capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, postId }),
+      });
+      const postJson = (await postRes.json()) as {
+        capture?: { mobile_image_url?: string; desktop_image_url?: string };
+        error?: string;
+      };
+      const captured =
+        postJson.capture?.mobile_image_url ||
+        postJson.capture?.desktop_image_url;
+      if (postRes.ok && captured) return captured;
+      throw new Error(postJson.error || "Unable to capture website");
+    } finally {
+      websiteCaptureInFlight.delete(postId);
+    }
+  })();
+
+  websiteCaptureInFlight.set(postId, task);
+  return task;
+}
+
 function WebsiteScrollAnnotator({
   postId,
   url,
@@ -131,54 +175,21 @@ function WebsiteScrollAnnotator({
     setLoading(true);
     setErrorMsg(null);
 
-    async function loadOrCapture() {
-      try {
-        const getRes = await fetch(
-          `/api/website-capture?postId=${encodeURIComponent(postId)}`
-        );
-        if (getRes.ok) {
-          const getJson = (await getRes.json()) as {
-            capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
-          };
-          const existing =
-            getJson.capture?.mobile_image_url ||
-            getJson.capture?.desktop_image_url;
-          if (existing) {
-            if (active) {
-              setImageUrl(existing);
-              setLoading(false);
-            }
-            return;
-          }
-        }
-
-        const postRes = await fetch("/api/website-capture", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url, postId }),
-        });
-        const postJson = (await postRes.json()) as {
-          capture?: { mobile_image_url?: string; desktop_image_url?: string };
-          error?: string;
-        };
+    getOrCaptureWebsite(postId, url)
+      .then((captured) => {
         if (!active) return;
-
-        const captured =
-          postJson.capture?.mobile_image_url ||
-          postJson.capture?.desktop_image_url;
-        if (postRes.ok && captured) {
-          setImageUrl(captured);
-        } else {
-          setErrorMsg(postJson.error || "Unable to capture website");
-        }
-      } catch {
-        if (active) setErrorMsg("Unable to capture website");
-      } finally {
+        if (captured) setImageUrl(captured);
+        else setErrorMsg("Unable to capture website");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : "Unable to capture website"
+        );
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
-
-    void loadOrCapture();
+      });
     return () => {
       active = false;
     };
