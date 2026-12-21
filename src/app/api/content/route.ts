@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest, after } from "next/server";
 import { guardApiRequest } from "@/lib/security/guard";
 import { requireAgencyRole } from "@/lib/security/rbac";
 import {
@@ -7,6 +7,10 @@ import {
   isValidWorkspaceMediaPath,
   uuidSchema,
 } from "@/lib/validation/schemas";
+import {
+  isBlockedHostname,
+  saveWebsiteCapture,
+} from "@/lib/websiteCaptureServer";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -185,6 +189,14 @@ export async function POST(request: NextRequest) {
 
   if (updateError) {
     return NextResponse.json({ error: updateError.message }, { status: 500 });
+  }
+
+  // Runs after the response, so it finishes even if the agency closes the tab
+  if (data.media_type === "website") {
+    const url = new URL(data.media_path);
+    if (!isBlockedHostname(url.hostname)) {
+      after(() => saveWebsiteCapture(supabase, contentRow.id, url.toString()));
+    }
   }
 
   return NextResponse.json(

@@ -56,6 +56,19 @@ export async function preloadWebsiteCapture(postId: string) {
 }
 
 /**
+ * Waits for the capture the server is already making. Costs no credits.
+ * Resolves false if it still isn't saved after about a minute.
+ */
+export async function waitForWebsiteCapture(postId: string): Promise<boolean> {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => window.setTimeout(resolve, 2000));
+    if (await fetchSavedCapture(postId).catch(() => null)) return true;
+  }
+  return false;
+}
+
+/**
  * Takes and saves the capture (agency only). The server returns the saved one
  * if it already exists, so calling this again costs nothing.
  */

@@ -72,7 +72,10 @@ import type {
   AnnotationLine,
   AnnotationText,
 } from "@/components/client/PreviewAnnotationCanvas";
-import { requestWebsiteCapture } from "@/components/client/WebsiteCapture";
+import {
+  requestWebsiteCapture,
+  waitForWebsiteCapture,
+} from "@/components/client/WebsiteCapture";
 
 const PreviewAnnotationCanvas = dynamic(
   () =>
@@ -679,9 +682,16 @@ export function AgencyDashboardClient() {
         media_url: payload.websiteUrl,
         version_number: 1,
       } as SharedContentItem;
+      // The server is already capturing this one
+      attemptedCaptures.current.add(createdItem.id);
       setContent((prev) => [createdItem, ...prev]);
-      // Not awaited: the upload closes now and the capture finishes in the background
-      void requestWebsiteCapture(createdItem.id, payload.websiteUrl);
+      // Keep the upload window loading until the client can see the page.
+      // Don't throw: the post is saved, and submitting again would duplicate it.
+      if (!(await waitForWebsiteCapture(createdItem.id))) {
+        window.alert(
+          "The post was saved, but its preview isn't ready. Open the post to retry."
+        );
+      }
       return;
     }
 

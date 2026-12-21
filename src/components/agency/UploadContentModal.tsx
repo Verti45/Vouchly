@@ -777,7 +777,9 @@ export function UploadContentModal({
                   <span>
                     {videoProgress !== null
                       ? `Compressing video (${videoProgress}%)...`
-                      : "Uploading..."}
+                      : platform === "website"
+                        ? "Preparing preview..."
+                        : "Uploading..."}
                   </span>
                 </>
               ) : (
