@@ -99,8 +99,12 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const websiteCaptureInFlight = new Map<string, Promise<string | null>>();
+const websiteCaptureResultCache = new Map<string, string>();
 
 function getOrCaptureWebsite(postId: string, url: string): Promise<string | null> {
+  const cached = websiteCaptureResultCache.get(postId);
+  if (cached) return Promise.resolve(cached);
+
   const existing = websiteCaptureInFlight.get(postId);
   if (existing) return existing;
 
@@ -116,7 +120,10 @@ function getOrCaptureWebsite(postId: string, url: string): Promise<string | null
         const found =
           getJson.capture?.mobile_image_url ||
           getJson.capture?.desktop_image_url;
-        if (found) return found;
+        if (found) {
+          websiteCaptureResultCache.set(postId, found);
+          return found;
+        }
       }
 
       const postRes = await fetch("/api/website-capture", {
@@ -131,7 +138,10 @@ function getOrCaptureWebsite(postId: string, url: string): Promise<string | null
       const captured =
         postJson.capture?.mobile_image_url ||
         postJson.capture?.desktop_image_url;
-      if (postRes.ok && captured) return captured;
+      if (postRes.ok && captured) {
+        websiteCaptureResultCache.set(postId, captured);
+        return captured;
+      }
       throw new Error(postJson.error || "Unable to capture website");
     } finally {
       websiteCaptureInFlight.delete(postId);
@@ -165,11 +175,22 @@ function WebsiteScrollAnnotator({
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
   onTextDragStateChange: (dragging: boolean) => void;
 }) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [imageUrl, setImageUrl] = useState<string | null>(
+    () => websiteCaptureResultCache.get(postId) ?? null
+  );
+  const [loading, setLoading] = useState(
+    () => !websiteCaptureResultCache.has(postId)
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    const cached = websiteCaptureResultCache.get(postId);
+    if (cached) {
+      setImageUrl(cached);
+      setLoading(false);
+      setErrorMsg(null);
+      return;
+    }
     let active = true;
     setImageUrl(null);
     setLoading(true);
