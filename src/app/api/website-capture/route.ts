@@ -63,17 +63,16 @@ async function fetchScreenshotOne(
     viewport === "desktop" ? "1440" : "390"
   );
   apiUrl.searchParams.set("full_page", "true");
-  apiUrl.searchParams.set("full_page_scroll", "true");
-  apiUrl.searchParams.set("full_page_max_height", "15000");
+  apiUrl.searchParams.set("full_page_max_height", "10000");
   apiUrl.searchParams.set("format", "webp");
-  apiUrl.searchParams.set("image_quality", "80");
+  apiUrl.searchParams.set("image_quality", "75");
   apiUrl.searchParams.set(
     "device_scale_factor",
     viewport === "desktop" ? "1" : "2"
   );
   apiUrl.searchParams.set("block_ads", "true");
   apiUrl.searchParams.set("block_cookie_banners", "true");
-  apiUrl.searchParams.set("delay", "2");
+  apiUrl.searchParams.set("delay", "0");
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 35_000);
