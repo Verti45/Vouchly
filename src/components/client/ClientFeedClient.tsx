@@ -28,7 +28,6 @@ import {
   VolumeX,
   RotateCcw,
   RotateCw,
-  ShieldCheck,
   X,
   Play,
   Pause,
@@ -3672,10 +3671,6 @@ export function ClientFeedClient({
                   <p className={`truncate text-sm font-semibold ${isLight ? "text-neutral-900" : "text-zinc-100"}`}>
                     {userProfile.name}
                   </p>
-                  <span className={`inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium ${isLight ? "text-emerald-700" : "text-emerald-300"}`}>
-                    <ShieldCheck className="h-3 w-3" />
-                    Approver
-                  </span>
                 </div>
                 <p className={`truncate text-xs ${isLight ? "text-neutral-500" : "text-zinc-400"}`}>
                   {userProfile.email}
