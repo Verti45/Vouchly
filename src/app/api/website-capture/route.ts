@@ -66,12 +66,15 @@ async function fetchScreenshotOne(
   apiUrl.searchParams.set("full_page_max_height", "10000");
   apiUrl.searchParams.set("format", "webp");
   apiUrl.searchParams.set("image_quality", "75");
+  // 2x would make a 10,000px page 20,000px tall, past WebP's 16,383px limit
   apiUrl.searchParams.set(
     "device_scale_factor",
-    viewport === "desktop" ? "1" : "2"
+    viewport === "desktop" ? "1" : "1.5"
   );
   apiUrl.searchParams.set("block_ads", "true");
   apiUrl.searchParams.set("block_cookie_banners", "true");
+  apiUrl.searchParams.set("block_trackers", "true");
+  apiUrl.searchParams.set("block_chats", "true");
   apiUrl.searchParams.set("delay", "0");
 
   const controller = new AbortController();
@@ -86,8 +89,8 @@ async function fetchScreenshotOne(
     const dims = parseWebpDimensions(buffer);
     return {
       buffer,
-      width: dims?.width ?? (viewport === "desktop" ? 1440 : 780),
-      height: dims?.height ?? (viewport === "desktop" ? 2400 : 1688),
+      width: dims?.width ?? (viewport === "desktop" ? 1440 : 585),
+      height: dims?.height ?? (viewport === "desktop" ? 2400 : 1266),
     };
   } finally {
     clearTimeout(timeout);
@@ -125,7 +128,8 @@ export async function POST(request: NextRequest) {
   });
   if (!guard.ok) return guard.response;
 
-  const { supabase, data } = guard;
+  const { supabase, user, data } = guard;
+  console.log(`[website-capture] requested ${data.postId} ${data.url}`);
 
   if (!isSafeWebsiteUrl(data.url)) {
     return NextResponse.json(
@@ -151,12 +155,28 @@ export async function POST(request: NextRequest) {
   // Verify caller has RLS access to the post
   const { data: postRow, error: postError } = await supabase
     .from("content")
-    .select("id")
+    .select("id, agency_id")
     .eq("id", data.postId)
     .maybeSingle();
 
   if (postError || !postRow) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
+  }
+
+  // Only the agency can save a capture (RLS), so don't spend a credit for anyone else
+  const { data: member } = await supabase
+    .from("agency_members")
+    .select("user_id")
+    .eq("agency_id", postRow.agency_id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member) {
+    console.warn(`[website-capture] ${data.postId}: caller is not agency`);
+    return NextResponse.json(
+      { error: "Only the agency can capture a website" },
+      { status: 403 }
+    );
   }
 
   // One-time capture guard: if already saved in R2/Supabase, return it permanently (0 API credits)
@@ -223,14 +243,17 @@ export async function POST(request: NextRequest) {
       .upsert(payload, { onConflict: "post_id" });
 
     if (dbError) {
+      console.error(`[website-capture] ${data.postId} save failed: ${dbError.message}`);
       return NextResponse.json(
         { error: dbError.message, capture: payload },
         { status: 500 }
       );
     }
 
+    console.log(`[website-capture] ${data.postId} saved`);
     return NextResponse.json({ capture: payload }, { status: 201 });
   } catch (err) {
+    console.error(`[website-capture] ${data.postId} failed: ${String(err)}`);
     return NextResponse.json(
       {
         error:

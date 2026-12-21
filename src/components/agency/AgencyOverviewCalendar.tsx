@@ -534,7 +534,8 @@ export function AgencyOverviewCalendar({
                         post.platform.toLowerCase() === "tiktok" ||
                         post.platform.toLowerCase() === "youtube";
                       const previewImg =
-                        post.poster_url || (!isVideo ? post.media_url : "");
+                        post.poster_url ||
+                        (!isVideo && post.media_type !== "website" ? post.media_url : "");
 
                       return (
                         <button

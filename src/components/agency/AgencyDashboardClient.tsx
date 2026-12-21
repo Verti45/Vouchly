@@ -1,7 +1,7 @@
 "use client";
 
 import { AGENCY_UTC_OFFSET, formatPostDateTime } from "@/lib/utils";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -72,6 +72,7 @@ import type {
   AnnotationLine,
   AnnotationText,
 } from "@/components/client/PreviewAnnotationCanvas";
+import { requestWebsiteCapture } from "@/components/client/WebsiteCapture";
 
 const PreviewAnnotationCanvas = dynamic(
   () =>
@@ -363,6 +364,15 @@ export function AgencyDashboardClient() {
               | (typeof row.current_version & { media_paths?: string[] | null })
               | null
               | undefined;
+            // A website's media_path is its address, not a stored file to sign
+            if (version?.media_type === "website" || row.platform === "website") {
+              return {
+                ...row,
+                media_type: "website" as const,
+                media_url: version?.media_path || undefined,
+                version_number: version?.version_number ?? row.version_number ?? 1,
+              } as SharedContentItem;
+            }
             let localPaths: string[] = [];
             if (typeof window !== "undefined") {
               try {
@@ -601,6 +611,22 @@ export function AgencyDashboardClient() {
     }
   }
 
+  // Capture pending website posts that have no preview yet, so clients don't wait
+  const attemptedCaptures = useRef(new Set<string>());
+  useEffect(() => {
+    const waiting = content.filter(
+      (c) =>
+        c.media_type === "website" &&
+        c.media_url &&
+        (c.status === "pending" || c.status === "resubmitted") &&
+        !attemptedCaptures.current.has(c.id)
+    );
+    waiting.forEach((c) => attemptedCaptures.current.add(c.id));
+    void (async () => {
+      for (const c of waiting) await requestWebsiteCapture(c.id, c.media_url!);
+    })();
+  }, [content]);
+
   async function handleUploadSubmit(payload: {
     clientId: string;
     title: string;
@@ -654,6 +680,8 @@ export function AgencyDashboardClient() {
         version_number: 1,
       } as SharedContentItem;
       setContent((prev) => [createdItem, ...prev]);
+      // Not awaited: the upload closes now and the capture finishes in the background
+      void requestWebsiteCapture(createdItem.id, payload.websiteUrl);
       return;
     }
 

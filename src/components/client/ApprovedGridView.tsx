@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Image as ImageIcon, Play } from "lucide-react";
 import type { DemoFeedItem } from "@/lib/demoContent";
+import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
 
 interface ApprovedGridViewProps {
   items: DemoFeedItem[];
@@ -74,22 +75,11 @@ export function ApprovedGridView({
             }`}
           >
             {item.media_type === "website" && item.media_url ? (
-              <div className="relative h-full w-full overflow-hidden bg-white">
-                <iframe
-                  src={item.media_url}
-                  title={item.title}
-                  sandbox="allow-scripts allow-same-origin allow-forms"
-                  loading="lazy"
-                  tabIndex={-1}
-                  style={{
-                    width: "400%",
-                    height: "400%",
-                    transform: "scale(0.25)",
-                    transformOrigin: "top left",
-                  }}
-                  className="pointer-events-none border-0 bg-white"
-                />
-              </div>
+              <WebsiteThumbnail
+                postId={item.id}
+                url={item.media_url}
+                title={item.title}
+              />
             ) : item.media_type === "video" && item.media_url ? (
               <>
                 <video

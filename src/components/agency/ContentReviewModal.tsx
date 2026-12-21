@@ -40,6 +40,10 @@ import type {
   AnnotationLine,
   AnnotationText,
 } from "@/components/client/PreviewAnnotationCanvas";
+import {
+  requestWebsiteCapture,
+  useWebsiteCapture,
+} from "@/components/client/WebsiteCapture";
 
 const PreviewAnnotationCanvas = dynamic(
   () =>
@@ -107,6 +111,69 @@ interface ContentReviewModalProps {
   ) => Promise<void> | void;
 }
 
+/** The saved capture with the client's marks, scrolling together. */
+function WebsiteReview({
+  postId,
+  url,
+  title,
+  lines,
+  texts,
+  sourceWidth,
+  sourceHeight,
+}: {
+  postId: string;
+  url: string;
+  title: string;
+  lines: AnnotationLine[];
+  texts: AnnotationText[];
+  sourceWidth?: number;
+  sourceHeight?: number;
+}) {
+  const { imageUrl } = useWebsiteCapture(postId, true);
+
+  const [failed, setFailed] = useState(false);
+
+  // Captures posts that don't have one yet, and retries failed ones
+  useEffect(() => {
+    void requestWebsiteCapture(postId, url).then((image) => setFailed(!image));
+  }, [postId, url]);
+
+  if (!imageUrl) {
+    return (
+      <div className="flex h-[440px] w-full flex-col items-center justify-center gap-3 text-zinc-300">
+        <p className="text-xs">
+          {failed
+            ? "Couldn't capture this site. Close and reopen to retry."
+            : "Preparing preview..."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-[440px] w-full overflow-y-auto">
+      <div className="relative mx-auto w-full max-w-[390px]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={imageUrl} alt={title} className="block h-auto w-full" />
+        {(lines.length > 0 || texts.length > 0) && (
+          <div className="pointer-events-none absolute inset-0 z-20">
+            <PreviewAnnotationCanvas
+              activeTool={null}
+              color="#f59e0b"
+              lines={lines}
+              texts={texts}
+              sourceWidth={sourceWidth}
+              sourceHeight={sourceHeight}
+              onLinesChange={() => {}}
+              onTextsChange={() => {}}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function getNoteTimestamp(note: ReviewFeedbackNote): number | null {
   const ts =
     note.timestamp_seconds ??
@@ -154,6 +221,7 @@ export function ContentReviewModal({
   const [sendingTeamComment, setSendingTeamComment] = useState(false);
   const [copiedPostLink, setCopiedPostLink] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isWebsite = detail?.media_type === "website";
   const mediaViewportRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -270,7 +338,8 @@ export function ContentReviewModal({
 
   useEffect(() => {
     const el = mediaViewportRef.current;
-    if (!el || !detail?.media_url) return;
+    // The website capture scrolls with the wheel instead of zooming
+    if (!el || !detail?.media_url || detail.media_type === "website") return;
 
     function handleWheel(e: WheelEvent) {
       e.preventDefault();
@@ -489,7 +558,7 @@ export function ContentReviewModal({
             {detail.media_url && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1">
+                  <div className={`${isWebsite ? "hidden" : "inline-flex"} items-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-1`}>
                     <button
                       type="button"
                       onClick={() =>
@@ -585,11 +654,22 @@ export function ContentReviewModal({
                       transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                       transformOrigin: "center center",
                     }}
-                    className={`relative inline-block ${
+                    className={`relative ${isWebsite ? "block w-full" : "inline-block"} ${
                       isPanning ? "" : "transition-transform duration-150 ease-out"
                     }`}
                   >
-                    {detail.media_type === "video" ? (
+                    {isWebsite ? (
+                      <WebsiteReview
+                        key={detail.id}
+                        postId={detail.id}
+                        url={detail.media_url ?? ""}
+                        title={detail.title}
+                        lines={showAnnotations ? detailLines : []}
+                        texts={showAnnotations ? detailTexts : []}
+                        sourceWidth={syncedNote?.stage_width}
+                        sourceHeight={syncedNote?.stage_height}
+                      />
+                    ) : detail.media_type === "video" ? (
                       <video
                         ref={videoRef}
                         src={detail.media_url}
@@ -640,7 +720,7 @@ export function ContentReviewModal({
                       />
                     )}
 
-                    {hasMarks && showAnnotations && (detailLines.length > 0 || detailTexts.length > 0) && (
+                    {!isWebsite && hasMarks && showAnnotations && (detailLines.length > 0 || detailTexts.length > 0) && (
                       <div className="pointer-events-none absolute inset-0 z-20">
                         <PreviewAnnotationCanvas
                           activeTool={null}

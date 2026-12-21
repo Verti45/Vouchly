@@ -2,6 +2,7 @@
 
 import { useRef, useState, useEffect } from "react";
 import { Stage, Layer, Line, Text as KonvaText } from "react-konva";
+import type Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 
 export type AnnotationTool = "draw" | "text" | "eraser" | null;
@@ -37,6 +38,8 @@ interface PreviewAnnotationCanvasProps {
   onDrawStart?: () => void;
   sourceWidth?: number;
   sourceHeight?: number;
+  /** Put new text where the user taps (tall scrolling pages) instead of the centre. */
+  placeTextAtTap?: boolean;
 }
 
 export function PreviewAnnotationCanvas({
@@ -51,6 +54,7 @@ export function PreviewAnnotationCanvas({
   onDrawStart,
   sourceWidth,
   sourceHeight,
+  placeTextAtTap,
 }: PreviewAnnotationCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
@@ -86,9 +90,38 @@ export function PreviewAnnotationCanvas({
     return () => observer.disconnect();
   }, []);
 
+  // iOS blanks canvases over ~16M pixels, so lower the sharpness on very tall pages
+  const layerRef = useRef<Konva.Layer>(null);
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    layer
+      .getCanvas()
+      .setPixelRatio(
+        Math.min(
+          window.devicePixelRatio || 1,
+          Math.sqrt(12_000_000 / (size.width * size.height))
+        )
+      );
+    layer.batchDraw();
+  }, [size]);
+
+  const uniformScale =
+    sourceWidth && sourceWidth > 0 && sourceHeight && sourceHeight > 0
+      ? Math.min(size.width / sourceWidth, size.height / sourceHeight)
+      : sourceWidth && sourceWidth > 0
+      ? size.width / sourceWidth
+      : 1;
+
+  /** Pointer position in the coordinates the marks are stored in. */
+  function pointerPos(e: KonvaEventObject<MouseEvent | TouchEvent>) {
+    const pos = e.target.getStage()?.getPointerPosition();
+    return pos ? { x: pos.x / uniformScale, y: pos.y / uniformScale } : null;
+  }
+
   function handlePointerDown(e: KonvaEventObject<MouseEvent | TouchEvent>) {
     if (!activeTool || activeTool === "text") return;
-    const pos = e.target.getStage()?.getPointerPosition();
+    const pos = pointerPos(e);
     if (!pos) return;
 
     if (activeTool === "eraser") {
@@ -117,14 +150,17 @@ export function PreviewAnnotationCanvas({
     ]);
   }
 
-  function handleStageClick() {
+  function handleStageClick(e: KonvaEventObject<MouseEvent | TouchEvent>) {
     if (activeTool !== "text") return;
     onDrawStart?.();
     setEditingTextId(null);
-    setPendingTextPos({
-      x: Math.max(16, Math.round(size.width / 2 - 40)),
-      y: Math.round(size.height * 0.42),
-    });
+    const tap = placeTextAtTap ? pointerPos(e) : null;
+    setPendingTextPos(
+      tap ?? {
+        x: Math.max(16, Math.round(size.width / 2 - 40)),
+        y: Math.round(size.height * 0.42),
+      }
+    );
     setDraftText("");
   }
 
@@ -137,7 +173,7 @@ export function PreviewAnnotationCanvas({
 
   function handlePointerMove(e: KonvaEventObject<MouseEvent | TouchEvent>) {
     if (!isDrawing.current || !activeTool || activeTool === "text") return;
-    const pos = e.target.getStage()?.getPointerPosition();
+    const pos = pointerPos(e);
     if (!pos) return;
     onLinesChange((prev) => {
       const last = prev[prev.length - 1];
@@ -206,13 +242,6 @@ export function PreviewAnnotationCanvas({
               currentVideoTime <= t.timestamp + 1.0)
         );
 
-  const uniformScale =
-    sourceWidth && sourceWidth > 0 && sourceHeight && sourceHeight > 0
-      ? Math.min(size.width / sourceWidth, size.height / sourceHeight)
-      : sourceWidth && sourceWidth > 0
-      ? size.width / sourceWidth
-      : 1;
-
   return (
     <div
       ref={containerRef}
@@ -240,6 +269,7 @@ export function PreviewAnnotationCanvas({
         }
       >
         <Layer
+          ref={layerRef}
           scaleX={uniformScale}
           scaleY={uniformScale}
         >
@@ -374,11 +404,21 @@ export function PreviewAnnotationCanvas({
             onMouseDown={(e) => e.stopPropagation()}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
-            style={{
-              left: "50%",
-              top: "42%",
-              transform: "translate(-50%, -50%)",
-            }}
+            style={
+              placeTextAtTap
+                ? {
+                    left: Math.max(
+                      0,
+                      Math.min(pendingTextPos.x * uniformScale, size.width - 130)
+                    ),
+                    top: pendingTextPos.y * uniformScale,
+                  }
+                : {
+                    left: "50%",
+                    top: "42%",
+                    transform: "translate(-50%, -50%)",
+                  }
+            }
             className="absolute z-20"
           >
             <div className="relative inline-grid min-w-[120px] max-w-[260px] items-center">

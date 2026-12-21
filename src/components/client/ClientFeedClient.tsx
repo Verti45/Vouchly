@@ -62,6 +62,12 @@ import type {
   AnnotationText,
   AnnotationTool,
 } from "@/components/client/PreviewAnnotationCanvas";
+import {
+  WEBSITE_PAGE_WIDTH,
+  WebsiteThumbnail,
+  preloadWebsiteCapture,
+  useWebsiteCapture,
+} from "@/components/client/WebsiteCapture";
 import { useVoiceDictation } from "@/hooks/useVoiceDictation";
 
 const ImageAnnotatorModal = dynamic(
@@ -98,63 +104,8 @@ const SWIPE_THRESHOLD = 110;
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const websiteCaptureInFlight = new Map<string, Promise<string | null>>();
-const websiteCaptureResultCache = new Map<string, string>();
-
-function getOrCaptureWebsite(postId: string, url: string): Promise<string | null> {
-  const cached = websiteCaptureResultCache.get(postId);
-  if (cached) return Promise.resolve(cached);
-
-  const existing = websiteCaptureInFlight.get(postId);
-  if (existing) return existing;
-
-  const task = (async () => {
-    try {
-      const getRes = await fetch(
-        `/api/website-capture?postId=${encodeURIComponent(postId)}`
-      );
-      if (getRes.ok) {
-        const getJson = (await getRes.json()) as {
-          capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
-        };
-        const found =
-          getJson.capture?.mobile_image_url ||
-          getJson.capture?.desktop_image_url;
-        if (found) {
-          websiteCaptureResultCache.set(postId, found);
-          return found;
-        }
-      }
-
-      const postRes = await fetch("/api/website-capture", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, postId }),
-      });
-      const postJson = (await postRes.json()) as {
-        capture?: { mobile_image_url?: string; desktop_image_url?: string };
-        error?: string;
-      };
-      const captured =
-        postJson.capture?.mobile_image_url ||
-        postJson.capture?.desktop_image_url;
-      if (postRes.ok && captured) {
-        websiteCaptureResultCache.set(postId, captured);
-        return captured;
-      }
-      throw new Error(postJson.error || "Unable to capture website");
-    } finally {
-      websiteCaptureInFlight.delete(postId);
-    }
-  })();
-
-  websiteCaptureInFlight.set(postId, task);
-  return task;
-}
-
 function WebsiteScrollAnnotator({
   postId,
-  url,
   title,
   activeTool,
   color,
@@ -163,9 +114,9 @@ function WebsiteScrollAnnotator({
   onLinesChange,
   onTextsChange,
   onTextDragStateChange,
+  onPageSizeChange,
 }: {
   postId: string;
-  url: string;
   title: string;
   activeTool: AnnotationTool;
   color: string;
@@ -174,47 +125,11 @@ function WebsiteScrollAnnotator({
   onLinesChange: React.Dispatch<React.SetStateAction<AnnotationLine[]>>;
   onTextsChange: React.Dispatch<React.SetStateAction<AnnotationText[]>>;
   onTextDragStateChange: (dragging: boolean) => void;
+  onPageSizeChange: (size: { width: number; height: number }) => void;
 }) {
-  const [imageUrl, setImageUrl] = useState<string | null>(
-    () => websiteCaptureResultCache.get(postId) ?? null
-  );
-  const [loading, setLoading] = useState(
-    () => !websiteCaptureResultCache.has(postId)
-  );
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    const cached = websiteCaptureResultCache.get(postId);
-    if (cached) {
-      setImageUrl(cached);
-      setLoading(false);
-      setErrorMsg(null);
-      return;
-    }
-    let active = true;
-    setImageUrl(null);
-    setLoading(true);
-    setErrorMsg(null);
-
-    getOrCaptureWebsite(postId, url)
-      .then((captured) => {
-        if (!active) return;
-        if (captured) setImageUrl(captured);
-        else setErrorMsg("Unable to capture website");
-      })
-      .catch((err) => {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error ? err.message : "Unable to capture website"
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [postId, url]);
+  const { imageUrl, checked } = useWebsiteCapture(postId, true);
+  const [page, setPage] = useState<{ src: string; height: number } | null>(null);
+  const pageHeight = page && page.src === imageUrl ? page.height : null;
 
   return (
     <div className="relative h-full w-full flex-1 bg-white">
@@ -226,66 +141,40 @@ function WebsiteScrollAnnotator({
               src={imageUrl}
               alt={title}
               draggable={false}
+              onLoad={(e) => {
+                const img = e.currentTarget;
+                const height = Math.round(
+                  (WEBSITE_PAGE_WIDTH * img.naturalHeight) / img.naturalWidth
+                );
+                setPage({ src: imageUrl, height });
+                onPageSizeChange({ width: WEBSITE_PAGE_WIDTH, height });
+              }}
               className="block h-auto w-full select-none"
             />
-            <PreviewAnnotationCanvas
-              activeTool={activeTool}
-              color={color}
-              lines={lines}
-              texts={texts}
-              onLinesChange={onLinesChange}
-              onTextsChange={onTextsChange}
-              onTextDragStateChange={onTextDragStateChange}
-            />
+            {pageHeight && (
+              <PreviewAnnotationCanvas
+                activeTool={activeTool}
+                color={color}
+                lines={lines}
+                texts={texts}
+                onLinesChange={onLinesChange}
+                onTextsChange={onTextsChange}
+                onTextDragStateChange={onTextDragStateChange}
+                sourceWidth={WEBSITE_PAGE_WIDTH}
+                sourceHeight={pageHeight}
+                placeTextAtTap
+              />
+            )}
           </div>
         </div>
-      ) : loading ? (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#1D3457] text-white">
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#1D3457] px-6 text-center text-white">
           <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/25 border-t-[#F97216]" />
           <p className="text-xs font-medium text-white/80">
-            Capturing full website...
+            {checked ? "Preparing preview..." : "Loading preview..."}
           </p>
         </div>
-      ) : (
-        <div className="absolute inset-0">
-          <iframe
-            key={url}
-            src={url}
-            title={title}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-            className={`absolute inset-0 h-full w-full border-0 bg-white ${
-              activeTool ? "pointer-events-none" : "pointer-events-auto"
-            }`}
-          />
-          <PreviewAnnotationCanvas
-            activeTool={activeTool}
-            color={color}
-            lines={lines}
-            texts={texts}
-            onLinesChange={onLinesChange}
-            onTextsChange={onTextsChange}
-            onTextDragStateChange={onTextDragStateChange}
-          />
-          {errorMsg && (
-            <div className="pointer-events-none fixed bottom-20 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/80 px-3 py-1 text-[11px] text-white">
-              {errorMsg}
-            </div>
-          )}
-        </div>
       )}
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => e.stopPropagation()}
-        className="absolute top-[max(4.5rem,calc(env(safe-area-inset-top)+4rem))] left-4 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#1D3457]/90 px-3 py-1.5 text-[11px] font-medium text-white shadow backdrop-blur-md transition hover:bg-[#1D3457]"
-      >
-        <span className="max-w-[180px] truncate">
-          {url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}
-        </span>
-        <span aria-hidden="true">↗</span>
-      </a>
     </div>
   );
 }
@@ -581,6 +470,9 @@ export function ClientFeedClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carouselSlideIdx]);
   const previewRef = useRef<HTMLDivElement>(null);
+  const websitePageSizeRef = useRef<{ width: number; height: number } | null>(
+    null
+  );
   const micControlsRef = useRef<HTMLDivElement>(null);
 
   const voice = useVoiceDictation();
@@ -856,6 +748,14 @@ export function ClientFeedClient({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, []);
+
+  useEffect(() => {
+    for (const item of items) {
+      if (item.media_type === "website" && UUID_RE.test(item.id)) {
+        void preloadWebsiteCapture(item.id);
+      }
+    }
+  }, [items]);
 
   useEffect(() => {
     setCaptionExpanded(false);
@@ -1264,6 +1164,9 @@ export function ClientFeedClient({
     if (!target) return false;
 
     const prevStatus = target.status;
+    // Website marks live in page coordinates, not the visible card's
+    const websiteSize =
+      target.media_type === "website" ? websitePageSizeRef.current : null;
 
     const bySlide = {
       ...slideAnnotationsRef.current,
@@ -1329,8 +1232,8 @@ export function ClientFeedClient({
       annotation_count: totalMarks,
       lines: allLines,
       texts: allTexts,
-      stage_width: previewRef.current?.clientWidth || 360,
-      stage_height: previewRef.current?.clientHeight || 400,
+      stage_width: websiteSize?.width ?? (previewRef.current?.clientWidth || 360),
+      stage_height: websiteSize?.height ?? (previewRef.current?.clientHeight || 400),
       author_name: userProfile.name,
       created_at: new Date().toISOString(),
     });
@@ -1388,8 +1291,8 @@ export function ClientFeedClient({
           annotation_data:
             hasAnyAnnotation
               ? {
-                stageWidth: previewRef.current?.clientWidth || 360,
-                stageHeight: previewRef.current?.clientHeight || 450,
+                stageWidth: websiteSize?.width ?? (previewRef.current?.clientWidth || 360),
+                stageHeight: websiteSize?.height ?? (previewRef.current?.clientHeight || 450),
                 slide_index: carouselSlideIdx,
                 timestamp_seconds: ts,
                 shapes: [
@@ -1416,8 +1319,8 @@ export function ClientFeedClient({
               }
               : ts !== null
                 ? {
-                    stageWidth: previewRef.current?.clientWidth || 360,
-                    stageHeight: previewRef.current?.clientHeight || 450,
+                    stageWidth: websiteSize?.width ?? (previewRef.current?.clientWidth || 360),
+                    stageHeight: websiteSize?.height ?? (previewRef.current?.clientHeight || 450),
                     slide_index: carouselSlideIdx,
                     timestamp_seconds: ts,
                     shapes: [],
@@ -1887,7 +1790,6 @@ export function ClientFeedClient({
                   {currentItem.media_type === "website" && currentItem.media_url ? (
                     <WebsiteScrollAnnotator
                       postId={currentItem.id}
-                      url={currentItem.media_url}
                       title={currentItem.title}
                       activeTool={activeTool}
                       color={inkColor}
@@ -1896,6 +1798,9 @@ export function ClientFeedClient({
                       onLinesChange={setLines}
                       onTextsChange={setTexts}
                       onTextDragStateChange={setIsDraggingText}
+                      onPageSizeChange={(size) => {
+                        websitePageSizeRef.current = size;
+                      }}
                     />
                   ) : currentItem.media_type === "video" && currentItem.media_url ? (
                     <>
@@ -3558,6 +3463,12 @@ export function ClientFeedClient({
                       playsInline
                       preload="auto"
                       className="h-full w-full object-cover"
+                    />
+                  ) : it.media_type === "website" && it.media_url ? (
+                    <WebsiteThumbnail
+                      postId={it.id}
+                      url={it.media_url}
+                      title={it.title}
                     />
                   ) : it.media_url ? (
                     // eslint-disable-next-line @next/next/no-img-element

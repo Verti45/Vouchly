@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
+import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
 
 export type CalendarPost = ContentItem & {
   media_type?: "video" | "image" | "website";
@@ -96,105 +97,6 @@ function formatPostTime(plannedPostDate?: string | null): string {
     }
   }
   return "12:00 PM";
-}
-
-const websiteCaptureCache = new Map<string, string>();
-
-function WebsiteCardThumbnail({
-  postId,
-  url,
-  title,
-  scale = 0.35,
-}: {
-  postId: string;
-  url: string;
-  title: string;
-  scale?: number;
-}) {
-  const [imageUrl, setImageUrl] = useState<string | null>(
-    () => websiteCaptureCache.get(postId) ?? null
-  );
-  const [checked, setChecked] = useState<boolean>(() =>
-    websiteCaptureCache.has(postId)
-  );
-
-  useEffect(() => {
-    const cached = websiteCaptureCache.get(postId);
-    if (cached) {
-      setImageUrl(cached);
-      setChecked(true);
-      return;
-    }
-    let active = true;
-    fetch(`/api/website-capture?postId=${encodeURIComponent(postId)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          json: {
-            capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
-          } | null
-        ) => {
-          if (!active) return;
-          const img =
-            json?.capture?.mobile_image_url ||
-            json?.capture?.desktop_image_url ||
-            null;
-          if (img) {
-            websiteCaptureCache.set(postId, img);
-            setImageUrl(img);
-          }
-          setChecked(true);
-        }
-      )
-      .catch(() => {
-        if (active) setChecked(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [postId]);
-
-  if (imageUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={imageUrl}
-        alt={title}
-        loading="eager"
-        decoding="async"
-        draggable={false}
-        className="pointer-events-none h-full w-full object-cover object-top"
-      />
-    );
-  }
-
-  if (checked) {
-    const inv = `${Math.round(100 / scale)}%`;
-    return (
-      <div className="relative h-full w-full overflow-hidden bg-white">
-        <iframe
-          src={url}
-          title={title}
-          sandbox="allow-scripts allow-same-origin allow-forms"
-          loading="lazy"
-          tabIndex={-1}
-          style={{
-            width: inv,
-            height: inv,
-            transform: `scale(${scale})`,
-            transformOrigin: "top left",
-          }}
-          className="pointer-events-none border-0 bg-white"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex h-full w-full items-center justify-center bg-[#1D3457]">
-      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/25 border-t-[#F97216]" />
-    </div>
-  );
 }
 
 interface SwipeableCalendarCardProps {
@@ -414,11 +316,10 @@ function SwipeableCalendarCard({
           >
             {post.media_url ? (
               post.media_type === "website" ? (
-                <WebsiteCardThumbnail
+                <WebsiteThumbnail
                   postId={post.id}
                   url={post.media_url}
                   title={post.title}
-                  scale={0.35}
                 />
               ) : isVideo ? (
                 <video
@@ -1260,11 +1161,10 @@ export function ApprovedCalendar({
                       }`}
                     >
                       {post.media_type === "website" && post.media_url ? (
-                        <WebsiteCardThumbnail
+                        <WebsiteThumbnail
                           postId={post.id}
                           url={post.media_url}
                           title={post.title}
-                          scale={0.25}
                         />
                       ) : isVid && post.media_url ? (
                         <video
