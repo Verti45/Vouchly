@@ -232,7 +232,7 @@ function WebsiteScrollAnnotator({
             src={url}
             title={title}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-            className={`h-full w-full border-0 bg-white ${
+            className={`absolute inset-0 h-full w-full border-0 bg-white ${
               activeTool ? "pointer-events-none" : "pointer-events-auto"
             }`}
           />

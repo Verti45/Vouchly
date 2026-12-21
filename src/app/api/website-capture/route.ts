@@ -159,6 +159,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Post not found" }, { status: 404 });
   }
 
+  // One-time capture guard: if already saved in R2/Supabase, return it permanently (0 API credits)
+  const { data: existingCapture } = await supabase
+    .from("website_captures")
+    .select("*")
+    .eq("post_id", data.postId)
+    .maybeSingle();
+
+  if (
+    existingCapture?.mobile_image_url ||
+    existingCapture?.desktop_image_url
+  ) {
+    return NextResponse.json({ capture: existingCapture, cached: true });
+  }
+
   const accessKey = process.env.SCREENSHOTONE_ACCESS_KEY;
   if (!accessKey) {
     return NextResponse.json(
@@ -179,30 +193,25 @@ export async function POST(request: NextRequest) {
 
   try {
     const ts = Date.now();
-    const [desktop, mobile] = await Promise.all([
-      fetchScreenshotOne(accessKey, parsed.toString(), "desktop"),
-      fetchScreenshotOne(accessKey, parsed.toString(), "mobile"),
-    ]);
+    // Capture mobile only (1 credit instead of 2) and persist permanently in R2
+    const mobile = await fetchScreenshotOne(
+      accessKey,
+      parsed.toString(),
+      "mobile"
+    );
 
-    const [desktopUpload, mobileUpload] = await Promise.all([
-      uploadBufferToR2(
-        `website-captures/${data.postId}/desktop-${ts}.webp`,
-        desktop.buffer,
-        "image/webp"
-      ),
-      uploadBufferToR2(
-        `website-captures/${data.postId}/mobile-${ts}.webp`,
-        mobile.buffer,
-        "image/webp"
-      ),
-    ]);
+    const mobileUpload = await uploadBufferToR2(
+      `website-captures/${data.postId}/mobile-${ts}.webp`,
+      mobile.buffer,
+      "image/webp"
+    );
 
     const payload = {
       post_id: data.postId,
       source_url: parsed.toString(),
-      desktop_image_url: desktopUpload.publicUrl,
-      desktop_width: desktop.width,
-      desktop_height: desktop.height,
+      desktop_image_url: null,
+      desktop_width: null,
+      desktop_height: null,
       mobile_image_url: mobileUpload.publicUrl,
       mobile_width: mobile.width,
       mobile_height: mobile.height,

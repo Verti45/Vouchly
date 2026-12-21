@@ -125,33 +125,17 @@ function WebsiteCardThumbnail({
     fetch(`/api/website-capture?postId=${encodeURIComponent(postId)}`)
       .then((res) => (res.ok ? res.json() : null))
       .then(
-        async (
+        (
           json: {
             capture?: { mobile_image_url?: string; desktop_image_url?: string } | null;
           } | null
         ) => {
           if (!active) return;
-          let img =
+          const img =
             json?.capture?.mobile_image_url ||
             json?.capture?.desktop_image_url ||
             null;
-          if (!img) {
-            const capRes = await fetch("/api/website-capture", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ url, postId }),
-            });
-            if (capRes.ok) {
-              const capJson = (await capRes.json()) as {
-                capture?: { mobile_image_url?: string; desktop_image_url?: string };
-              };
-              img =
-                capJson.capture?.mobile_image_url ||
-                capJson.capture?.desktop_image_url ||
-                null;
-            }
-          }
-          if (active && img) {
+          if (img) {
             websiteCaptureCache.set(postId, img);
             setImageUrl(img);
           }
