@@ -1367,10 +1367,10 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-6 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))]"
+            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[calc(clamp(2rem,7.5dvh,4rem)+env(safe-area-inset-bottom,0px))] font-[family-name:var(--font-quicksand)]"
           >
             {/* Top Mascot + Floating Sparkles */}
-            <div className="relative flex flex-1 flex-col items-center justify-center pb-8">
+            <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
               <div className="relative flex items-center justify-center">
                 {/* Top-left medium 4-point white sparkle */}
                 <motion.svg
@@ -1388,7 +1388,7 @@ export function ClientFeedClient({
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-[18%] left-[4%] h-5 w-5 text-white"
+                  className="pointer-events-none absolute top-[27.8%] left-[19%] -mt-[7px] -ml-[7px] h-3.5 w-3.5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
@@ -1410,7 +1410,7 @@ export function ClientFeedClient({
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-[30%] left-[12%] h-2.5 w-2.5 text-white"
+                  className="pointer-events-none absolute top-[34.8%] left-[23.8%] -mt-[3px] -ml-[3px] h-1.5 w-1.5 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
@@ -1433,7 +1433,7 @@ export function ClientFeedClient({
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-[5%] left-[38%] h-3.5 w-3.5 text-white"
+                  className="pointer-events-none absolute top-[16.1%] left-[42.6%] -mt-[6px] -ml-[6px] h-3 w-3 text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
@@ -1456,7 +1456,7 @@ export function ClientFeedClient({
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-[7%] right-[16%] h-7 w-7 text-white"
+                  className="pointer-events-none absolute top-[18.5%] left-[73.6%] -mt-[11px] -ml-[11px] h-[22px] w-[22px] text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
@@ -1479,7 +1479,7 @@ export function ClientFeedClient({
                     repeat: Infinity,
                     ease: "easeInOut",
                   }}
-                  className="pointer-events-none absolute top-[20%] right-[4%] h-3.5 w-3.5 text-white"
+                  className="pointer-events-none absolute top-[27.8%] left-[83.9%] -mt-[5px] -ml-[5px] h-[11px] w-[11px] text-white"
                   fill="currentColor"
                 >
                   <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
@@ -1493,29 +1493,33 @@ export function ClientFeedClient({
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  className="relative z-10 w-[290px] max-w-[82vw] h-auto object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
+                  style={{ width: "min(100vw, 28rem, 46dvh)" }}
+                  className="relative z-10 h-auto max-w-none object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
                 />
               </div>
 
               {/* Centered Copy */}
-              <div className="-mt-4 text-center">
-                <p className="text-[27px] font-medium tracking-tight text-white">
+              <div
+                className="text-center"
+                style={{ marginTop: "calc(min(100vw, 28rem, 46dvh) * -0.092)" }}
+              >
+                <p className="text-[clamp(18px,2.6dvh,22px)] font-medium tracking-tight text-white">
                   You have
                 </p>
                 {isLoadingFeed && (knownPendingCount === null || knownPendingCount === 0) ? (
-                  <div className="mx-auto my-3 h-[86px] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
+                  <div className="mx-auto my-[clamp(10px,2.4dvh,20px)] h-[clamp(64px,13.3dvh,112px)] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
                 ) : (
                   <motion.p
                     key={isLoadingFeed ? knownPendingCount : allPendingItems.length}
                     initial={{ scale: 0.85, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="my-3 text-[88px] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
+                    className="my-[clamp(10px,2.4dvh,20px)] text-[clamp(64px,13.3dvh,112px)] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
                   >
                     {isLoadingFeed ? knownPendingCount : allPendingItems.length}
                   </motion.p>
                 )}
-                <p className="text-[28px] leading-[1.32] font-semibold tracking-tight text-white">
+                <p className="text-[clamp(19px,2.85dvh,24px)] leading-[1.25] font-semibold tracking-tight text-white">
                   creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
                   <br />
                   for approval
@@ -1534,7 +1538,7 @@ export function ClientFeedClient({
                 }
                 setShowWelcomeScreen(false);
               }}
-              className="h-[52px] w-full rounded-full bg-[#F97216] text-[16px] font-semibold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
+              className="h-[clamp(48px,6.9dvh,58px)] w-full shrink-0 rounded-full bg-[#F97216] text-[clamp(16px,2.2dvh,18px)] font-bold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
             >
               Continue
             </button>

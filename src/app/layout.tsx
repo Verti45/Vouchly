@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Quicksand } from "next/font/google";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { CapacitorAuthListener } from "@/components/providers/CapacitorAuthListener";
 import "./globals.css";
+
+// Rounded brand font from the Figma designs; used where a screen opts in
+const quicksand = Quicksand({
+  subsets: ["latin"],
+  variable: "--font-quicksand",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Okapi — Upload. Review. Swipe. Approve.",
@@ -31,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${quicksand.variable}`}>
       <body className="min-h-dvh bg-zinc-950 text-zinc-50 antialiased selection:bg-amber-500/30 selection:text-amber-200">
         <QueryProvider>
           <CapacitorAuthListener />
