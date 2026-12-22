@@ -16,7 +16,7 @@ export function OkapiMascotHeader() {
   return (
     <div
       className="relative w-full select-none"
-      style={{ height: "clamp(195px, 27dvh, 232px)" }}
+      style={{ height: "clamp(150px, 26dvh, 232px)" }}
       aria-hidden="true"
     >
       {/* Left Horn */}
