@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
+import { StatusBadge } from "@/components/client/ApprovedGridView";
 
 export type CalendarPost = ContentItem & {
   media_type?: "video" | "image" | "website";
@@ -1096,7 +1097,7 @@ export function ApprovedCalendar({
       {viewMode === "grid" && (
         <div className="screen-in min-h-0 flex-1 overflow-y-auto pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {(() => {
-            const approvedList = items.filter((p) => p.status === "approved");
+            const approvedList = items;
             if (approvedList.length === 0) {
               return (
                 <div
@@ -1116,10 +1117,10 @@ export function ApprovedCalendar({
                       isLight ? "text-[#1D3457]" : "text-neutral-200"
                     }`}
                   >
-                    No approved posts yet
+                    No posts yet
                   </p>
                   <p className="mt-1 text-xs text-[#6B7280]">
-                    Swipe right on a card to approve it and see it here.
+                    Posts shared with you will show up here.
                   </p>
                 </div>
               );
@@ -1140,6 +1141,7 @@ export function ApprovedCalendar({
                         isLight ? "bg-neutral-200" : "bg-neutral-900"
                       }`}
                     >
+                      <StatusBadge status={post.status} />
                       {post.media_type === "website" && post.media_url ? (
                         <WebsiteThumbnail
                           postId={post.id}

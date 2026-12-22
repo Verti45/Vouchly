@@ -1767,7 +1767,7 @@ export function ClientFeedClient({
                       }`}
                     >
                       <ApprovedGridView
-                        items={approvedItems}
+                        items={items}
                         isLight={isLight}
                         isLoading={isLoadingFeed}
                         onSelectItem={(item) => {
@@ -3303,7 +3303,7 @@ export function ClientFeedClient({
               </div>
             ) : feedViewMode === "grid" ? (
               <ApprovedGridView
-                items={approvedItems}
+                items={items}
                 isLight={isLight}
                 isLoading={isLoadingFeed}
                 onSelectItem={(item) => {

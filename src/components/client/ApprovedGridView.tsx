@@ -5,6 +5,27 @@ import { Image as ImageIcon, Play } from "lucide-react";
 import type { DemoFeedItem } from "@/lib/demoContent";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
 
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  approved: { label: "Approved", className: "bg-emerald-500 text-white" },
+  pending: { label: "Pending", className: "bg-amber-400 text-neutral-900" },
+  resubmitted: { label: "Pending", className: "bg-amber-400 text-neutral-900" },
+  changes_requested: { label: "Changes", className: "bg-rose-500 text-white" },
+};
+
+/** Small status pill for a grid tile. */
+export function StatusBadge({ status }: { status: string }) {
+  const badge = STATUS_BADGE[status];
+  if (!badge) return null;
+  return (
+    <span
+      aria-label={`Status: ${badge.label}`}
+      className={`pointer-events-none absolute top-1.5 left-1.5 z-10 rounded-full px-1.5 py-0.5 text-[9px] leading-none font-bold shadow ${badge.className}`}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
 interface ApprovedGridViewProps {
   items: DemoFeedItem[];
   isLight: boolean;
@@ -19,8 +40,7 @@ export function ApprovedGridView({
   onSelectItem,
 }: ApprovedGridViewProps) {
   const approvedItems = useMemo(() => {
-    return items
-      .filter((item) => item.status === "approved")
+    return [...items]
       .sort((a, b) => {
         const timeA = new Date(a.updated_at || a.created_at).getTime() || 0;
         const timeB = new Date(b.updated_at || b.created_at).getTime() || 0;
@@ -32,7 +52,7 @@ export function ApprovedGridView({
     return (
       <div
         aria-busy="true"
-        aria-label="Loading approved content gallery"
+        aria-label="Loading content gallery"
         className="grid min-h-0 flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {Array.from({ length: 9 }).map((_, idx) => (
@@ -55,7 +75,7 @@ export function ApprovedGridView({
             isLight ? "text-neutral-500" : "text-neutral-400"
           }`}
         >
-          No approved contents yet.
+          No contents yet.
         </p>
       </div>
     );
@@ -74,6 +94,7 @@ export function ApprovedGridView({
               isLight ? "bg-neutral-200" : "bg-neutral-900"
             }`}
           >
+            <StatusBadge status={item.status} />
             {item.media_type === "website" && item.media_url ? (
               <WebsiteThumbnail
                 postId={item.id}
