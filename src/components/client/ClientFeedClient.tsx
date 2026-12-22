@@ -776,6 +776,12 @@ export function ClientFeedClient({
     dragX.set(0);
   }, [currentItem?.id, dragX]);
 
+  // A zoomed slide shouldn't carry its zoom over to the next one
+  useEffect(() => {
+    setZoomScale(1);
+    setPanOffset({ x: 0, y: 0 });
+  }, [carouselSlideIdx]);
+
   useEffect(() => {
     if (zoomScale <= 1) {
       setPanOffset({ x: 0, y: 0 });
@@ -2154,6 +2160,7 @@ export function ClientFeedClient({
                                     <button
                                       type="button"
                                       onPointerDown={(e) => e.stopPropagation()}
+                                      onDoubleClick={(e) => e.stopPropagation()}
                                       onClick={() => setCarouselSlideIdx((i) => Math.max(0, i - 1))}
                                       className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
                                       aria-label="Previous slide"
@@ -2165,6 +2172,7 @@ export function ClientFeedClient({
                                     <button
                                       type="button"
                                       onPointerDown={(e) => e.stopPropagation()}
+                                      onDoubleClick={(e) => e.stopPropagation()}
                                       onClick={() =>
                                         setCarouselSlideIdx((i) => Math.min(slides.length - 1, i + 1))
                                       }
@@ -2180,6 +2188,7 @@ export function ClientFeedClient({
                                         key={idx}
                                         type="button"
                                         onPointerDown={(e) => e.stopPropagation()}
+                                        onDoubleClick={(e) => e.stopPropagation()}
                                         onClick={() => setCarouselSlideIdx(idx)}
                                         aria-label={`Slide ${idx + 1}`}
                                         className={`h-1.5 rounded-full transition-all cursor-pointer ${
