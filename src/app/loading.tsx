@@ -37,7 +37,7 @@ export default function Loading() {
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/icon.png"
+          src="/okapi-mascot-clean.png"
           alt="Okapi"
           className="h-12 w-12 object-contain animate-[spin_2.4s_linear_infinite]"
         />
