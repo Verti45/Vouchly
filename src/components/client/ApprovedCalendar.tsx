@@ -835,12 +835,12 @@ export function ApprovedCalendar({
       )}
 
       {/* Month Header: <  December 2026  > (right above the day strip) */}
-      <div className="relative z-10 mb-3 flex shrink-0 items-center justify-between px-4">
+      <div className="relative z-10 mb-1.5 flex shrink-0 items-center justify-between px-4">
         <button
           type="button"
           onClick={() => shiftMonth(-1)}
           aria-label="Previous month"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+          className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
             isLight
               ? "bg-[#F3F4F6] text-[#1D3457] hover:bg-[#E5E7EB]"
               : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
@@ -853,7 +853,7 @@ export function ApprovedCalendar({
           type="button"
           onClick={jumpToFirstOfMonth}
           title="Jump to 1st of month"
-          className={`rounded-full px-3 py-1 text-[17px] font-semibold tracking-tight transition cursor-pointer ${
+          className={`rounded-full px-2.5 py-0.5 text-[15px] font-semibold tracking-tight transition cursor-pointer ${
             isLight
               ? "text-[#1D3457] hover:bg-black/[0.04]"
               : "text-white hover:bg-white/[0.08]"
@@ -866,7 +866,7 @@ export function ApprovedCalendar({
           type="button"
           onClick={() => shiftMonth(1)}
           aria-label="Next month"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition cursor-pointer ${
+          className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
             isLight
               ? "bg-[#F3F4F6] text-[#1D3457] hover:bg-[#E5E7EB]"
               : "bg-white/[0.08] text-neutral-200 hover:bg-white/[0.14]"
@@ -881,7 +881,7 @@ export function ApprovedCalendar({
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
           {!hideDayStrip && (
-          <div className="mx-4 mb-3 shrink-0">
+          <div className="mx-4 mb-1.5 shrink-0">
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -970,7 +970,7 @@ export function ApprovedCalendar({
                       }
                       scrollToDayCard(d.dateKey);
                     }}
-                    className="relative flex w-[48px] shrink-0 flex-col items-center justify-center rounded-[16px] px-1 py-[10px] transition cursor-pointer"
+                    className="relative flex w-[44px] shrink-0 flex-col items-center justify-center rounded-[12px] px-1 py-[6px] transition cursor-pointer"
                   >
                     {isActive && (
                       <motion.span

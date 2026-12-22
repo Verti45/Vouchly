@@ -1367,10 +1367,10 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
+            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-6 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[max(2rem,calc(env(safe-area-inset-bottom)+1.25rem))]"
           >
             {/* Top Mascot + Floating Sparkles */}
-            <div className="relative flex flex-1 flex-col items-center justify-center">
+            <div className="relative flex flex-1 flex-col items-center justify-center pb-8">
               <div className="relative flex items-center justify-center">
                 {/* Top-left medium 4-point white sparkle */}
                 <motion.svg
@@ -4082,10 +4082,10 @@ export function ClientFeedClient({
             </div>
           ) : (
           <div
-            className={`pointer-events-auto mx-auto flex h-[48px] w-full max-w-[250px] items-center gap-1 rounded-full p-1 transition-colors ${
+            className={`pointer-events-auto mx-auto flex h-[56px] w-full max-w-[260px] items-center gap-1 rounded-full p-1.5 transition-colors ${
               isLight
-                ? "bg-white/65 shadow-[0_12px_32px_rgba(15,23,42,0.18)] backdrop-blur-2xl"
-                : "bg-[#16161A]/90 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl"
+                ? "bg-white/95 shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-black/[0.04] backdrop-blur-xl"
+                : "bg-[#16161A]/95 shadow-[0_10px_30px_rgba(0,0,0,0.45)] ring-1 ring-white/[0.06] backdrop-blur-xl"
             }`}
           >
             {[
@@ -4112,8 +4112,8 @@ export function ClientFeedClient({
                   className={`relative flex h-full flex-1 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                     active
                       ? isLight
-                        ? "bg-white/55 shadow-[inset_0_1px_3px_rgba(124,45,18,0.12)]"
-                        : "bg-white/[0.14]"
+                        ? "bg-[#F97216]/15"
+                        : "bg-[#F97216]/25"
                       : isLight
                         ? "hover:bg-black/[0.04]"
                         : "hover:bg-white/[0.06]"
@@ -4121,8 +4121,12 @@ export function ClientFeedClient({
                 >
                   {tab.id === "approved" && (
                     <Home
-                      className={`h-6 w-6 ${
-                        isLight ? "text-neutral-950" : "text-white"
+                      className={`h-6 w-6 transition-colors ${
+                        active
+                          ? "text-[#F97216]"
+                          : isLight
+                            ? "text-neutral-700"
+                            : "text-neutral-300"
                       }`}
                       fill={active ? "currentColor" : "none"}
                       strokeWidth={active ? 2 : 1.9}
@@ -4130,18 +4134,26 @@ export function ClientFeedClient({
                   )}
                   {tab.id === "search" && (
                     <Search
-                      className={`h-6 w-6 ${
-                        isLight ? "text-neutral-950" : "text-white"
+                      className={`h-6 w-6 transition-colors ${
+                        active
+                          ? "text-[#F97216]"
+                          : isLight
+                            ? "text-neutral-700"
+                            : "text-neutral-300"
                       }`}
-                      strokeWidth={active ? 2.75 : 1.9}
+                      strokeWidth={active ? 2.5 : 1.9}
                     />
                   )}
                   {tab.id === "profile" && (
                     <svg
                       viewBox="0 0 24 24"
                       aria-hidden="true"
-                      className={`h-6 w-6 ${
-                        isLight ? "text-neutral-950" : "text-white"
+                      className={`h-6 w-6 transition-colors ${
+                        active
+                          ? "text-[#F97216]"
+                          : isLight
+                            ? "text-neutral-700"
+                            : "text-neutral-300"
                       }`}
                       fill={active ? "currentColor" : "none"}
                       stroke="currentColor"
