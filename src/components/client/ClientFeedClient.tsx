@@ -1,6 +1,5 @@
 "use client";
 
-import { formatPostDateTime } from "@/lib/utils";
 import { useState, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -42,7 +41,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { ContentItem, SocialPlatform } from "@/types/database";
 import { ApprovedCalendar } from "@/components/client/ApprovedCalendar";
-import { ApprovedGridView } from "@/components/client/ApprovedGridView";
+import { ApprovedGridView, GridTileBadge } from "@/components/client/ApprovedGridView";
 import { VideoDrawingOverlay } from "@/components/client/VideoDrawingOverlay";
 import {
   formatTimestamp,
@@ -3428,7 +3427,7 @@ export function ClientFeedClient({
               ))}
             </div>
           </div>
-          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-3 content-start gap-px overflow-y-auto pb-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {items
               .filter((it) => {
                 const matchesStatus =
@@ -3486,19 +3485,10 @@ export function ClientFeedClient({
                     />
                   ) : null}
                   </div>
-                  {(it.planned_post_date ?? it.created_at) && (
-                    <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-                      {formatPostDateTime(it.planned_post_date ?? it.created_at)}
-                    </p>
-                  )}
-                  {it.media_type === "video" && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white text-neutral-900 shadow"
-                    >
-                      <Play className="h-3 w-3 fill-current" />
-                    </span>
-                  )}
+                  <GridTileBadge
+                    isVideo={it.media_type === "video"}
+                    isCarousel={(it.media_urls?.length ?? 0) > 1}
+                  />
                 </button>
               ))}
           </div>
