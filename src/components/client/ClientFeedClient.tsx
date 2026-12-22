@@ -3913,7 +3913,7 @@ export function ClientFeedClient({
       {/* Forgiving 5-second Undo toast after swiping */}
       {undoToast && (
         <div
-          className={`fixed right-4 left-4 z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-4 py-2.5 text-xs shadow-2xl backdrop-blur-md ${
+          className={`fixed right-0 left-0 z-40 mx-auto flex w-[calc(100%-2rem)] max-w-[26rem] items-center justify-between gap-3 rounded-2xl border border-zinc-700 bg-zinc-900/95 py-2.5 pr-2.5 pl-4 text-xs shadow-2xl backdrop-blur-md ${
             (activeTab !== "feed" || feedViewMode === "grid") && !showCommentInput && !captionExpanded && !activeTool
               ? "bottom-[calc(max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))+48px+0.75rem)]"
               : "bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))]"

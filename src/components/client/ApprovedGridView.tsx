@@ -5,27 +5,6 @@ import { Image as ImageIcon, Play } from "lucide-react";
 import type { DemoFeedItem } from "@/lib/demoContent";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
 
-const STATUS_BADGE: Record<string, { label: string; className: string }> = {
-  approved: { label: "Approved", className: "bg-emerald-500 text-white" },
-  pending: { label: "Pending", className: "bg-amber-400 text-neutral-900" },
-  resubmitted: { label: "Pending", className: "bg-amber-400 text-neutral-900" },
-  changes_requested: { label: "Changes", className: "bg-rose-500 text-white" },
-};
-
-/** Small status pill for a grid tile. */
-export function StatusBadge({ status }: { status: string }) {
-  const badge = STATUS_BADGE[status];
-  if (!badge) return null;
-  return (
-    <span
-      aria-label={`Status: ${badge.label}`}
-      className={`pointer-events-none absolute top-1.5 left-1.5 z-10 rounded-full px-1.5 py-0.5 text-[9px] leading-none font-bold shadow ${badge.className}`}
-    >
-      {badge.label}
-    </span>
-  );
-}
-
 interface ApprovedGridViewProps {
   items: DemoFeedItem[];
   isLight: boolean;
@@ -94,7 +73,6 @@ export function ApprovedGridView({
               isLight ? "bg-neutral-200" : "bg-neutral-900"
             }`}
           >
-            <StatusBadge status={item.status} />
             {item.media_type === "website" && item.media_url ? (
               <WebsiteThumbnail
                 postId={item.id}

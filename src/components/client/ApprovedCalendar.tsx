@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
-import { StatusBadge } from "@/components/client/ApprovedGridView";
 
 export type CalendarPost = ContentItem & {
   media_type?: "video" | "image" | "website";
@@ -1141,7 +1140,6 @@ export function ApprovedCalendar({
                         isLight ? "bg-neutral-200" : "bg-neutral-900"
                       }`}
                     >
-                      <StatusBadge status={post.status} />
                       {post.media_type === "website" && post.media_url ? (
                         <WebsiteThumbnail
                           postId={post.id}
