@@ -1079,7 +1079,7 @@ export function ApprovedCalendar({
                       dateKey={dateKey}
                       todayKey={todayKey}
                       isLight={isLight}
-                      tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
+                      tiltDeg={idx % 2 === 0 ? -0.6 : 0.6}
                       onSelect={onSelectPost}
                       onApprove={onApprovePost}
                       onDisapprove={onDisapprovePost}
@@ -1371,7 +1371,7 @@ export function ApprovedCalendar({
                     dateKey={dateKey}
                     todayKey={todayKey}
                     isLight={isLight}
-                    tiltDeg={idx % 2 === 0 ? -1.8 : 1.8}
+                    tiltDeg={idx % 2 === 0 ? -0.6 : 0.6}
                     onSelect={onSelectPost}
                     onApprove={onApprovePost}
                     onDisapprove={onDisapprovePost}
