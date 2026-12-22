@@ -1368,7 +1368,7 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-6 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1.5rem))] pb-[max(2.25rem,calc(env(safe-area-inset-bottom)+1.5rem))]"
+            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))]"
           >
             {/* Top Mascot + Floating Sparkles */}
             <div className="relative flex flex-1 flex-col items-center justify-center">
