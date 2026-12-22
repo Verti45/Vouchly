@@ -66,6 +66,9 @@ export function PreviewAnnotationCanvas({
   } | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
+  // True once the current text box has been saved or dropped, so a late blur
+  // from its input can't save it a second time
+  const draftHandledRef = useRef(true);
 
   useEffect(() => {
     if (!pendingTextPos) return;
@@ -152,7 +155,14 @@ export function PreviewAnnotationCanvas({
 
   function handleStageClick(e: KonvaEventObject<MouseEvent | TouchEvent>) {
     if (activeTool !== "text") return;
+    // On touch screens the tap arrives before the open input blurs, so a tap
+    // while typing saves what was typed instead of replacing it with a new box
+    if (pendingTextPos) {
+      commitText();
+      return;
+    }
     onDrawStart?.();
+    draftHandledRef.current = false;
     setEditingTextId(null);
     const tap = placeTextAtTap ? pointerPos(e) : null;
     setPendingTextPos(
@@ -166,6 +176,7 @@ export function PreviewAnnotationCanvas({
 
   function startEditingText(item: AnnotationText) {
     onDrawStart?.();
+    draftHandledRef.current = false;
     setEditingTextId(item.id);
     setPendingTextPos({ x: item.x, y: item.y });
     setDraftText(item.text);
@@ -190,6 +201,8 @@ export function PreviewAnnotationCanvas({
   }
 
   function commitText() {
+    if (draftHandledRef.current) return;
+    draftHandledRef.current = true;
     const trimmed = draftText.trim();
     if (editingTextId) {
       if (trimmed) {
@@ -454,6 +467,7 @@ export function PreviewAnnotationCanvas({
                     e.preventDefault();
                     commitText();
                   } else if (e.key === "Escape") {
+                    draftHandledRef.current = true;
                     setPendingTextPos(null);
                   }
                 }}
