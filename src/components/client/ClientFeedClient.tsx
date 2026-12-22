@@ -2318,7 +2318,7 @@ export function ClientFeedClient({
                   )}
 
                   {/* Messenger-style floating icon buttons on the right (hidden while caption is expanded or in grid view) */}
-                  {!isLocked && !captionExpanded && feedViewMode !== "grid" && (
+                  {!captionExpanded && feedViewMode !== "grid" && (
                   <div
                     ref={micControlsRef}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -2748,7 +2748,7 @@ export function ClientFeedClient({
                         </div>
                       )}
                       {/* Bottom-center floating Mic + Send buttons (matching feedback modal) */}
-                      <div className={`${isLocked ? "hidden" : "flex"} items-center gap-3`}>
+                      <div className="flex items-center gap-3">
                         <motion.button
                           type="button"
                           onClick={handleMicButtonClick}
