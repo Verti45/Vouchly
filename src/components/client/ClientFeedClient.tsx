@@ -1728,7 +1728,7 @@ export function ClientFeedClient({
                 {/* Full-bleed media preview (smoothly shrinks & expands with layout spring) */}
                 <motion.div
                   layout
-                  transition={{ type: "spring", stiffness: 280, damping: 30, mass: 0.9 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 42, mass: 0.8 }}
                   ref={previewRef}
                   onClick={() => {
                     if (captionExpanded) {
@@ -3226,11 +3226,10 @@ export function ClientFeedClient({
                 ) : (
                   <motion.div
                     key="caption-expanded"
-                    layout
-                    initial={{ opacity: 0, y: 36 }}
+                    initial={{ opacity: 0, y: 24 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 36 }}
-                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                    exit={{ opacity: 0, y: 24 }}
+                    transition={{ type: "spring", stiffness: 520, damping: 42, mass: 0.8 }}
                     onPointerDown={(e) => e.stopPropagation()}
                     className={`flex min-h-0 flex-1 flex-col rounded-t-3xl border-t px-5 pt-3 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] text-left ${
                       isLight
