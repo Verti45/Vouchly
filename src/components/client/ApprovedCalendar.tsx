@@ -161,7 +161,7 @@ function SwipeableCalendarCard({
   return (
     <div
       style={tiltDeg ? { transform: `rotate(${tiltDeg}deg)` } : undefined}
-      className="relative mx-[6px]"
+      className="relative mx-[2px]"
     >
       {/* Orange tape strip centered over top border (swipes & sways with the card) */}
       <motion.span
