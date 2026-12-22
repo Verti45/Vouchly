@@ -21,10 +21,12 @@ import {
 } from "lucide-react";
 import type { ContentItem } from "@/types/database";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
+import { GridTileBadge } from "@/components/client/ApprovedGridView";
 
 export type CalendarPost = ContentItem & {
   media_type?: "video" | "image" | "website";
   media_url?: string;
+  media_urls?: string[];
   poster_url?: string;
 };
 
@@ -1125,12 +1127,11 @@ export function ApprovedCalendar({
               );
             }
             return (
-              <div className="grid grid-cols-3 gap-0.5">
+              <div className="grid grid-cols-3 gap-px">
                 {approvedList.map((post) => {
                   const isVid =
                     post.media_type === "video" ||
                     /\.(mp4|mov|webm)(\?|$)/i.test(post.media_url ?? "");
-                  const timeLabel = formatPostTime(post.planned_post_date);
                   return (
                     <button
                       key={post.id}
@@ -1177,24 +1178,10 @@ export function ApprovedCalendar({
                           {post.title}
                         </div>
                       )}
-                      {/* Subtle bottom gradient for time readability */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/55 to-transparent"
+                      <GridTileBadge
+                        isVideo={isVid}
+                        isCarousel={(post.media_urls?.length ?? 0) > 1}
                       />
-                      {isVid && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-md bg-white/95 text-[#1D3457] shadow"
-                        >
-                          <Play className="h-3 w-3 fill-current" />
-                        </span>
-                      )}
-                      {timeLabel && (
-                        <p className="pointer-events-none absolute bottom-1 left-1.5 text-[10px] font-medium tracking-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
-                          {timeLabel}
-                        </p>
-                      )}
                     </button>
                   );
                 })}

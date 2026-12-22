@@ -1,9 +1,71 @@
 "use client";
 
-import { useMemo } from "react";
-import { Image as ImageIcon, Play } from "lucide-react";
+import { useId, useMemo } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import type { DemoFeedItem } from "@/lib/demoContent";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
+
+/** Instagram's grid corner icons: a reel for videos, stacked squares for carousels. */
+export function GridTileBadge({
+  isVideo,
+  isCarousel,
+}: {
+  isVideo: boolean;
+  isCarousel: boolean;
+}) {
+  const maskId = useId();
+  if (!isVideo && !isCarousel) return null;
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="pointer-events-none absolute top-2 right-2 z-10 h-[22px] w-[22px] drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
+    >
+      {isVideo ? (
+        <>
+          <mask id={maskId}>
+            <rect width="24" height="24" fill="white" />
+            <path
+              d="M10 8.2 16.2 12 10 15.8Z"
+              fill="black"
+              stroke="black"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
+          </mask>
+          <rect
+            x="2.5"
+            y="2.5"
+            width="19"
+            height="19"
+            rx="5.5"
+            fill="white"
+            mask={`url(#${maskId})`}
+          />
+        </>
+      ) : (
+        <>
+          <mask id={maskId}>
+            <rect width="24" height="24" fill="white" />
+            <rect x="1" y="6.5" width="16.5" height="16.5" rx="4.5" fill="black" />
+          </mask>
+          <rect
+            x="7.5"
+            y="1.5"
+            width="15"
+            height="15"
+            rx="4"
+            fill="none"
+            stroke="white"
+            strokeWidth="2"
+            mask={`url(#${maskId})`}
+          />
+          <rect x="2" y="7.5" width="14.5" height="14.5" rx="3.5" fill="white" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 interface ApprovedGridViewProps {
   items: DemoFeedItem[];
@@ -32,7 +94,7 @@ export function ApprovedGridView({
       <div
         aria-busy="true"
         aria-label="Loading content gallery"
-        className="grid min-h-0 flex-1 grid-cols-3 content-start gap-0.5 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="grid min-h-0 flex-1 grid-cols-3 content-start gap-px overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {Array.from({ length: 9 }).map((_, idx) => (
           <div
@@ -62,7 +124,7 @@ export function ApprovedGridView({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-[max(6.25rem,calc(env(safe-area-inset-bottom)+5.75rem))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div className="grid grid-cols-3 gap-0.5">
+      <div className="grid grid-cols-3 gap-px">
         {approvedItems.map((item) => (
           <button
             key={item.id}
@@ -98,12 +160,6 @@ export function ApprovedGridView({
                   }}
                   className="pointer-events-none h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                 />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-md bg-white text-neutral-900 shadow"
-                >
-                  <Play className="h-3 w-3 translate-x-[0.5px] fill-current" />
-                </span>
               </>
             ) : item.media_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -119,23 +175,10 @@ export function ApprovedGridView({
                 <ImageIcon className="h-6 w-6 opacity-60" />
               </div>
             )}
-            {(() => {
-              const rawDate = item.planned_post_date ?? item.created_at;
-              if (!rawDate) return null;
-              const dt = new Date(rawDate);
-              if (Number.isNaN(dt.getTime())) return null;
-              const month = dt.toLocaleDateString("en-US", { month: "short" });
-              const day = dt.getDate();
-              const time = dt.toLocaleTimeString("en-US", {
-                hour: "numeric",
-                minute: "2-digit",
-              });
-              return (
-                <p className="pointer-events-none absolute bottom-1 left-1 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-                  {`${month}, ${day} ${time}`}
-                </p>
-              );
-            })()}
+            <GridTileBadge
+              isVideo={item.media_type === "video"}
+              isCarousel={(item.media_urls?.length ?? 0) > 1}
+            />
           </button>
         ))}
       </div>
