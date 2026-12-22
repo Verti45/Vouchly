@@ -3082,7 +3082,7 @@ export function ClientFeedClient({
                       </div>
 
                       {/* Pinned Bottom Pill Input */}
-                      <div className="shrink-0 border-t border-neutral-100 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                      <div className="shrink-0 border-t border-neutral-100 bg-white px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
                         <div className="flex items-center gap-2.5">
                           {userProfile.avatarUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
