@@ -578,9 +578,9 @@ export function ClientFeedClient({
         }>)
           .map((f) => {
             const raw = (f.comment ?? "").trim();
-            // Strip auto-generated "Voice note (0:03) Â· " prefix and skip pure annotation/voice-only entries
+            // Strip auto-generated "Voice note (0:03) · " prefix and skip pure annotation/voice-only entries
             const cleaned = raw
-              .replace(/^Voice note \(\d+:\d{2}\)\s*Â·\s*/i, "")
+              .replace(/^Voice note \(\d+:\d{2}\)\s*(?:\u00c2\u00b7|\u00b7)\s*/i, "")
               .trim();
             if (
               !cleaned ||
@@ -1065,7 +1065,7 @@ export function ClientFeedClient({
               : "";
           const combined = [voiceLabel, typedComment.trim()]
             .filter(Boolean)
-            .join(" Â· ");
+            .join(" · ");
           const sent = await handleFeedbackSubmit({
             comment: combined,
             lines,
@@ -1953,11 +1953,11 @@ export function ClientFeedClient({
                       <div className="flex flex-1 flex-col gap-2 overflow-hidden p-4 pr-16">
                         <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
                           <span>Blog Article</span>
-                          <span className="text-zinc-600">Â·</span>
+                          <span className="text-zinc-600">·</span>
                           <span className="text-zinc-400">
                             {currentItem.read_time ?? "3 min read"}
                           </span>
-                          <span className="text-zinc-600">Â·</span>
+                          <span className="text-zinc-600">·</span>
                           <span className="text-zinc-400">
                             v{currentItem.version_number}
                           </span>
@@ -1988,7 +1988,7 @@ export function ClientFeedClient({
                             {currentItem.brand_name ?? "Brand Page"}
                           </p>
                           <p className="text-[10px] text-zinc-400">
-                            Company Update Â· v{currentItem.version_number} Â· Public
+                            Company Update · v{currentItem.version_number} · Public
                           </p>
                         </div>
                       </div>
@@ -2158,7 +2158,7 @@ export function ClientFeedClient({
                                       className="absolute left-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
                                       aria-label="Previous slide"
                                     >
-                                      â€¹
+                                      ‹
                                     </button>
                                   )}
                                   {safeIdx < slides.length - 1 && (
@@ -2171,7 +2171,7 @@ export function ClientFeedClient({
                                       className="absolute right-2.5 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm transition hover:bg-black/80 cursor-pointer"
                                       aria-label="Next slide"
                                     >
-                                      â€º
+                                      ›
                                     </button>
                                   )}
                                   <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 backdrop-blur-sm">
@@ -2207,7 +2207,7 @@ export function ClientFeedClient({
                             onClick={() => setZoomScale(1)}
                             className="absolute bottom-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md transition hover:bg-black cursor-pointer"
                           >
-                            {Math.round(zoomScale * 100)}% Â· Reset
+                            {Math.round(zoomScale * 100)}% · Reset
                           </button>
                         )}
                         {currentItem.music_url && (
@@ -2242,7 +2242,7 @@ export function ClientFeedClient({
                               title={currentItem.music_title ? `Play / Pause: ${currentItem.music_title}` : "Play / Pause music"}
                               aria-label="Toggle music"
                             >
-                              â™ª
+                              ♪
                             </button>
                           </div>
                         )}
@@ -2661,7 +2661,7 @@ export function ClientFeedClient({
                                 aria-label="Delete voice note"
                                 className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
                               >
-                                Ã—
+                                ×
                               </button>
                             </motion.div>
                           );
@@ -2806,7 +2806,7 @@ export function ClientFeedClient({
                               typedComment.trim(),
                             ]
                               .filter(Boolean)
-                              .join(" Â· ");
+                              .join(" · ");
                             const sent = await handleFeedbackSubmit({
                               comment: combined,
                               lines,
@@ -2851,7 +2851,7 @@ export function ClientFeedClient({
                                   </p>
                                   {currentItem.audio_label && (
                                     <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] leading-tight text-white/80">
-                                      <span aria-hidden="true">â™ª</span>
+                                      <span aria-hidden="true">♪</span>
                                       <span>{currentItem.audio_label}</span>
                                     </p>
                                   )}
@@ -3064,7 +3064,7 @@ export function ClientFeedClient({
                                   aria-label="Remove draft comment"
                                   className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 cursor-pointer"
                                 >
-                                  Ã—
+                                  ×
                                 </button>
                               </div>
                             ))}
@@ -3183,7 +3183,7 @@ export function ClientFeedClient({
                               isLight ? "text-neutral-500" : "text-neutral-400"
                             }`}
                           >
-                            <span aria-hidden="true">â™ª</span>
+                            <span aria-hidden="true">♪</span>
                             <span>{currentItem.audio_label}</span>
                           </p>
                         )}
@@ -3265,7 +3265,7 @@ export function ClientFeedClient({
                         </p>
                         {currentItem.audio_label && (
                           <p className="truncate text-[11px] text-neutral-500">
-                            â™ª {currentItem.audio_label}
+                            ♪ {currentItem.audio_label}
                           </p>
                         )}
                       </div>
