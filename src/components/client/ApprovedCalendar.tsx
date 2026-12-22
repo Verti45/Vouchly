@@ -170,11 +170,11 @@ function SwipeableCalendarCard({
           x,
           rotate,
           position: "absolute",
-          top: "-9px",
+          top: "-8px",
           left: "50%",
-          marginLeft: "-23px",
-          width: "46px",
-          height: "18px",
+          marginLeft: "-18px",
+          width: "36px",
+          height: "16px",
           backgroundColor: "#F96A13",
           borderRadius: "2px",
           zIndex: 20,
@@ -236,7 +236,7 @@ function SwipeableCalendarCard({
           if (didDrag.current) return;
           onSelect?.(post);
         }}
-        className={`relative cursor-pointer overflow-hidden rounded-[24px] p-[18px] transition-colors select-none ${
+        className={`relative cursor-pointer overflow-hidden rounded-[24px] p-2 transition-colors select-none ${
           isLight
             ? "bg-white/30 shadow-[0_18px_42px_rgba(15,23,42,0.22),0_4px_12px_rgba(15,23,42,0.12)] backdrop-blur-2xl"
             : "bg-[#121214] ring-1 ring-white/[0.09] hover:ring-white/[0.18]"
@@ -269,48 +269,48 @@ function SwipeableCalendarCard({
             />
           )}
         </AnimatePresence>
-        {/* Top Date + Status Row */}
-        <div className="mb-[14px] flex items-baseline justify-between gap-2">
-          <div className="flex min-w-0 items-baseline">
-            <h3
-              className={`text-[16px] font-bold tracking-tight ${
-                isLight ? "text-[#11131A]" : "text-white"
+        {/* Title, date line and caption sit above the media, as in the design */}
+        <div className="px-[14px] pt-[10px] pb-[10px]">
+          <p
+            className={`truncate text-[15px] leading-tight font-semibold tracking-tight ${
+              isLight ? "text-[#11131A]" : "text-white"
+            }`}
+          >
+            {post.title}
+          </p>
+          <p
+            className={`mt-[3px] truncate text-[10px] ${
+              isLight ? "text-[#6B7280]" : "text-neutral-400"
+            }`}
+          >
+            {formatShortDate(dateKey)} • {formatWeekday(dateKey)}
+            {relTag ? ` • ${relTag}` : isApproved ? " • Completed" : ""}
+            {postTime ? ` • ${postTime}` : ""}
+          </p>
+          {post.caption && (
+            <p
+              className={`mt-[6px] flex text-[12px] leading-snug ${
+                isLight ? "text-[#374151]" : "text-neutral-300"
               }`}
             >
-              {formatShortDate(dateKey)}
-            </h3>
-            <span
-              className={`ml-[10px] truncate text-[13px] ${
-                isLight ? "text-[#6B7280]" : "text-neutral-400"
-              }`}
-            >
-              {formatWeekday(dateKey)}
-              {relTag ? ` · ${relTag}` : isApproved ? " · Completed" : ""}
-            </span>
-          </div>
-
-          {postTime && (
-            <span
-              className={`shrink-0 text-[12px] font-medium tabular-nums ${
-                isLight ? "text-[#11131A]" : "text-neutral-300"
-              }`}
-            >
-              {postTime}
-            </span>
+              <span className="truncate">{post.caption}</span>
+              {post.caption.length > 36 && (
+                <span
+                  className={`ml-1 shrink-0 text-[11px] ${
+                    isLight ? "text-[#6B7280]" : "text-neutral-500"
+                  }`}
+                >
+                  more
+                </span>
+              )}
+            </p>
           )}
         </div>
 
-        {/* Inner Media + Details Card */}
-        <div
-          className={`overflow-hidden ${
-            isLight
-              ? "bg-transparent p-0 ring-0"
-              : "rounded-[20px] bg-black/50 p-3 ring-1 ring-white/[0.07]"
-          }`}
-        >
+        <div className="overflow-hidden">
           {/* Media Preview */}
           <div
-            className={`relative mb-4 aspect-[16/9] w-full overflow-hidden rounded-[16px] ${
+            className={`relative aspect-[14/15] w-full overflow-hidden rounded-[16px] ${
               isLight ? "bg-neutral-200/70" : "bg-black"
             }`}
           >
@@ -357,26 +357,6 @@ function SwipeableCalendarCard({
                   <ImageIcon className="h-7 w-7" />
                 )}
               </div>
-            )}
-          </div>
-
-          {/* Title + Caption */}
-          <div>
-            <p
-              className={`mb-1 truncate text-[16px] font-semibold tracking-tight ${
-                isLight ? "text-[#11131A]" : "text-white"
-              }`}
-            >
-              {post.title}
-            </p>
-            {post.caption && (
-              <p
-                className={`line-clamp-2 text-[13px] ${
-                  isLight ? "text-[#6B7280]" : "text-neutral-400"
-                }`}
-              >
-                {post.caption}
-              </p>
             )}
           </div>
         </div>
