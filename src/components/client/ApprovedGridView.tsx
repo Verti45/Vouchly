@@ -5,21 +5,23 @@ import { Image as ImageIcon } from "lucide-react";
 import type { DemoFeedItem } from "@/lib/demoContent";
 import { WebsiteThumbnail } from "@/components/client/WebsiteCapture";
 
-/** Instagram's grid corner icons: a reel for videos, stacked squares for carousels. */
+/** Instagram-style grid corner icons: reel (video), stacked squares (carousel), globe (website), none for single photos. */
 export function GridTileBadge({
   isVideo,
   isCarousel,
+  isWebsite = false,
 }: {
   isVideo: boolean;
   isCarousel: boolean;
+  isWebsite?: boolean;
 }) {
-  const maskId = useId();
-  if (!isVideo && !isCarousel) return null;
+  const maskId = useId().replace(/:/g, "");
+  if (!isVideo && !isCarousel && !isWebsite) return null;
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
-      className="pointer-events-none absolute top-2 right-2 z-10 h-[22px] w-[22px] drop-shadow-[0_1px_3px_rgba(0,0,0,0.55)]"
+      className="pointer-events-none absolute top-2 right-2 z-10 h-[20px] w-[20px] drop-shadow-[0_1px_4px_rgba(0,0,0,0.75)]"
     >
       {isVideo ? (
         <>
@@ -43,25 +45,31 @@ export function GridTileBadge({
             mask={`url(#${maskId})`}
           />
         </>
-      ) : (
+      ) : isCarousel ? (
         <>
-          <mask id={maskId}>
-            <rect width="24" height="24" fill="white" />
-            <rect x="1" y="6.5" width="16.5" height="16.5" rx="4.5" fill="black" />
-          </mask>
-          <rect
-            x="7.5"
-            y="1.5"
-            width="15"
-            height="15"
-            rx="4"
+          {/* Front solid white rounded square (top-left) */}
+          <rect x="2" y="2" width="15" height="15" rx="4.2" fill="white" />
+          {/* Curved second-layer edge (bottom-right) */}
+          <path
+            d="M20.5 7.5v7.5a5.5 5.5 0 0 1-5.5 5.5H7.5"
             fill="none"
             stroke="white"
-            strokeWidth="2"
-            mask={`url(#${maskId})`}
+            strokeWidth="2.2"
+            strokeLinecap="round"
           />
-          <rect x="2" y="7.5" width="14.5" height="14.5" rx="3.5" fill="white" />
         </>
+      ) : (
+        <g
+          fill="none"
+          stroke="white"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3.5 9h17M3.5 15h17" />
+          <path d="M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18" />
+        </g>
       )}
     </svg>
   );
@@ -178,7 +186,31 @@ export function ApprovedGridView({
             <GridTileBadge
               isVideo={item.media_type === "video"}
               isCarousel={(item.media_urls?.length ?? 0) > 1}
+              isWebsite={item.media_type === "website"}
             />
+            {(() => {
+              const rawDate = item.planned_post_date ?? item.created_at;
+              if (!rawDate) return null;
+              const dt = new Date(rawDate);
+              if (Number.isNaN(dt.getTime())) return null;
+              const month = dt.toLocaleDateString("en-US", { month: "short" });
+              const day = dt.getDate();
+              const time = dt.toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+              });
+              return (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/55 to-transparent"
+                  />
+                  <p className="pointer-events-none absolute bottom-1 left-1.5 text-[10px] font-semibold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+                    {`${month} ${day} ${time}`}
+                  </p>
+                </>
+              );
+            })()}
           </button>
         ))}
       </div>

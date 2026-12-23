@@ -1132,6 +1132,17 @@ export function ApprovedCalendar({
                   const isVid =
                     post.media_type === "video" ||
                     /\.(mp4|mov|webm)(\?|$)/i.test(post.media_url ?? "");
+                  const rawDate = post.planned_post_date ?? post.created_at;
+                  const dt = rawDate ? new Date(rawDate) : null;
+                  const dateTimeLabel =
+                    dt && !Number.isNaN(dt.getTime())
+                      ? `${dt.toLocaleDateString("en-US", {
+                          month: "short",
+                        })} ${dt.getDate()} ${dt.toLocaleTimeString("en-US", {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}`
+                      : null;
                   return (
                     <button
                       key={post.id}
@@ -1178,10 +1189,21 @@ export function ApprovedCalendar({
                           {post.title}
                         </div>
                       )}
+                      {/* Subtle bottom gradient for date/time readability */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/55 to-transparent"
+                      />
                       <GridTileBadge
                         isVideo={isVid}
                         isCarousel={(post.media_urls?.length ?? 0) > 1}
+                        isWebsite={post.media_type === "website"}
                       />
+                      {dateTimeLabel && (
+                        <p className="pointer-events-none absolute bottom-1 left-1.5 text-[10px] font-medium tracking-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.85)]">
+                          {dateTimeLabel}
+                        </p>
+                      )}
                     </button>
                   );
                 })}

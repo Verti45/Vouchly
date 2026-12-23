@@ -3591,6 +3591,7 @@ export function ClientFeedClient({
                   <GridTileBadge
                     isVideo={it.media_type === "video"}
                     isCarousel={(it.media_urls?.length ?? 0) > 1}
+                    isWebsite={it.media_type === "website"}
                   />
                 </button>
               ))}
