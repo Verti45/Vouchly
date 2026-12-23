@@ -212,9 +212,94 @@ export function ClientFeedClient({
   const searchInputRef = useRef<HTMLInputElement>(null);
   // The screen a post was opened from, so back and cancel can return there
   const feedOriginRef = useRef<ClientTab>("approved");
+  const lastTabRef = useRef<ClientTab>("approved");
+  const isPoppingRef = useRef(false);
+  const navDepthRef = useRef(0);
+
   useEffect(() => {
     if (activeTab !== "feed") feedOriginRef.current = activeTab;
   }, [activeTab]);
+
+  // Keep the phone's back button in sync with the in-app back button
+  // by recording every visited screen in browser history
+  useEffect(() => {
+    const current = window.history.state as {
+      vouchlyTab?: ClientTab;
+      vouchlyDepth?: number;
+    } | null;
+    if (!current?.vouchlyTab) {
+      window.history.replaceState(
+        {
+          ...window.history.state,
+          vouchlyTab: "approved",
+          vouchlyOrigin: "approved",
+          vouchlyDepth: 0,
+        },
+        ""
+      );
+      navDepthRef.current = 0;
+    } else {
+      navDepthRef.current = current.vouchlyDepth ?? 0;
+    }
+
+    function onPopState(event: PopStateEvent) {
+      const state = event.state as
+        | {
+            vouchlyTab?: ClientTab;
+            vouchlyOrigin?: ClientTab;
+            vouchlyDepth?: number;
+          }
+        | null;
+      const nextTab: ClientTab = state?.vouchlyTab ?? "approved";
+      const nextOrigin: ClientTab = state?.vouchlyOrigin ?? "approved";
+      navDepthRef.current = state?.vouchlyDepth ?? 0;
+      isPoppingRef.current = true;
+      feedOriginRef.current = nextOrigin;
+      setFocusedItemId(null);
+      setActiveTab(nextTab);
+    }
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (isPoppingRef.current) {
+      isPoppingRef.current = false;
+      lastTabRef.current = activeTab;
+      return;
+    }
+
+    const prevTab = lastTabRef.current;
+    if (prevTab === activeTab) return;
+    lastTabRef.current = activeTab;
+
+    const nextDepth = navDepthRef.current + 1;
+    navDepthRef.current = nextDepth;
+
+    window.history.pushState(
+      {
+        ...window.history.state,
+        vouchlyTab: activeTab,
+        vouchlyOrigin: activeTab === "feed" ? prevTab : "approved",
+        vouchlyDepth: nextDepth,
+      },
+      ""
+    );
+  }, [activeTab]);
+
+  function handleBack() {
+    const state = window.history.state as {
+      vouchlyTab?: ClientTab;
+      vouchlyDepth?: number;
+    } | null;
+    if (state?.vouchlyTab && (state.vouchlyDepth ?? 0) > 0) {
+      window.history.back();
+      return;
+    }
+    setFocusedItemId(null);
+    setActiveTab(activeTab === "feed" ? feedOriginRef.current : "approved");
+  }
   // Height of the on-screen keyboard, so the search bar can sit above it
   const [keyboardInset, setKeyboardInset] = useState(0);
 
@@ -1092,8 +1177,7 @@ export function ClientFeedClient({
       }
       voice.stop();
       clearInlineDraft();
-      setFocusedItemId(null);
-      setActiveTab(feedOriginRef.current);
+      handleBack();
     }
   }
 
@@ -1556,10 +1640,7 @@ export function ClientFeedClient({
         >
           <button
             type="button"
-            onClick={() => {
-              setFocusedItemId(null);
-              setActiveTab(activeTab === "feed" ? feedOriginRef.current : "approved");
-            }}
+            onClick={handleBack}
             aria-label="Back"
             className={`pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full backdrop-blur-md transition cursor-pointer ${
               isLight
@@ -3376,10 +3457,7 @@ export function ClientFeedClient({
             <div className="relative z-10 flex items-center gap-3 pr-[132px]">
               <button
                 type="button"
-                onClick={() => {
-                  setFocusedItemId(null);
-                  setActiveTab("approved");
-                }}
+                onClick={handleBack}
                 aria-label="Back"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-md transition hover:bg-white/25 cursor-pointer"
               >
