@@ -1451,10 +1451,10 @@ export function ClientFeedClient({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between bg-[#1D3457] px-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] pb-[calc(clamp(2rem,7.5dvh,4rem)+env(safe-area-inset-bottom,0px))] font-[family-name:var(--font-quicksand)]"
+            className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col items-center justify-center bg-[#1D3457] px-4 font-[family-name:var(--font-quicksand)]"
           >
-            {/* Top Mascot + Floating Sparkles */}
-            <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
+            {/* Mascot, Copy & Button grouped with fixed spacing across all phones */}
+            <div className="flex w-full flex-col items-center">
               <div className="relative flex items-center justify-center">
                 {/* Top-left medium 4-point white sparkle */}
                 <motion.svg
@@ -1577,55 +1577,51 @@ export function ClientFeedClient({
                   initial={{ scale: 0.9, y: 12 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ type: "spring", stiffness: 280, damping: 22 }}
-                  style={{ width: "min(100vw, 28rem, 46dvh)" }}
-                  className="relative z-10 h-auto max-w-none object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
+                  className="relative z-10 h-auto w-[300px] max-w-none object-contain select-none drop-shadow-[0_14px_24px_rgba(10,20,38,0.28)]"
                 />
               </div>
 
               {/* Centered Copy */}
-              <div
-                className="text-center"
-                style={{ marginTop: "calc(min(100vw, 28rem, 46dvh) * -0.092)" }}
-              >
-                <p className="text-[clamp(18px,2.6dvh,22px)] font-medium tracking-tight text-white">
+              <div className="-mt-2 text-center">
+                <p className="text-[20px] font-semibold tracking-tight text-white">
                   You have
                 </p>
                 {isLoadingFeed && (knownPendingCount === null || knownPendingCount === 0) ? (
-                  <div className="mx-auto my-[clamp(10px,2.4dvh,20px)] h-[clamp(64px,13.3dvh,112px)] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
+                  <div className="mx-auto my-5 h-[92px] w-16 animate-pulse rounded-2xl bg-[#F97216]/25" />
                 ) : (
                   <motion.p
                     key={isLoadingFeed ? knownPendingCount : allPendingItems.length}
                     initial={{ scale: 0.85, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                    className="my-[clamp(10px,2.4dvh,20px)] text-[clamp(64px,13.3dvh,112px)] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
+                    className="my-5 text-[92px] leading-none font-bold tracking-tight text-[#F97216] tabular-nums"
                   >
                     {isLoadingFeed ? knownPendingCount : allPendingItems.length}
                   </motion.p>
                 )}
-                <p className="text-[clamp(19px,2.85dvh,24px)] leading-[1.25] font-semibold tracking-tight text-white">
+                <p className="text-[22px] leading-[1.3] font-semibold tracking-tight text-white">
                   creative{(isLoadingFeed ? knownPendingCount : allPendingItems.length) === 1 ? "" : "s"} needed
                   <br />
                   for approval
                 </p>
               </div>
-            </div>
 
-            {/* Full-Width Vibrant Orange Pill Continue Button */}
-            <button
-              type="button"
-              onClick={() => {
-                try {
-                  window.sessionStorage.setItem("vouchly_welcome_seen", "1");
-                } catch {
-                  // ignore
-                }
-                setShowWelcomeScreen(false);
-              }}
-              className="h-[clamp(48px,6.9dvh,58px)] w-full shrink-0 rounded-full bg-[#F97216] text-[clamp(16px,2.2dvh,18px)] font-bold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
-            >
-              Continue
-            </button>
+              {/* Full-Width Vibrant Orange Pill Continue Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem("vouchly_welcome_seen", "1");
+                  } catch {
+                    // ignore
+                  }
+                  setShowWelcomeScreen(false);
+                }}
+                className="mt-14 h-[54px] w-full shrink-0 rounded-full bg-[#F97216] text-[17px] font-bold text-white shadow-[0_10px_24px_rgba(249,114,22,0.3)] transition hover:bg-[#ea580c] active:scale-[0.98] cursor-pointer"
+              >
+                Continue
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
