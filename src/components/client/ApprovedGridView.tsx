@@ -48,14 +48,15 @@ export function GridTileBadge({
       ) : isCarousel ? (
         <>
           {/* Front solid white rounded square (top-left) */}
-          <rect x="2" y="2" width="15" height="15" rx="4.2" fill="white" />
+          <rect x="2" y="2" width="15" height="15" rx="4" fill="white" />
           {/* Curved second-layer edge (bottom-right) */}
           <path
-            d="M20.5 7.5v7.5a5.5 5.5 0 0 1-5.5 5.5H7.5"
+            d="M20.8 7v7.8a6 6 0 0 1-6 6H7"
             fill="none"
             stroke="white"
-            strokeWidth="2.2"
+            strokeWidth="2.4"
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
         </>
       ) : (

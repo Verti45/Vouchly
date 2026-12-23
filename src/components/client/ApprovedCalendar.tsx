@@ -213,12 +213,6 @@ function SwipeableCalendarCard({
           x,
           rotate,
           willChange: "transform",
-          ...(isLight
-            ? {
-                boxShadow:
-                  "0 12px 32px rgba(124, 45, 18, 0.12), 0 3px 8px rgba(124, 45, 18, 0.06)",
-              }
-            : {}),
         }}
         whileHover={{ y: -2 }}
         whileTap={{ scale: 0.98 }}
@@ -240,7 +234,7 @@ function SwipeableCalendarCard({
         }}
         className={`relative cursor-pointer overflow-hidden rounded-[24px] p-2 transition-colors select-none ${
           isLight
-            ? "bg-white/30 shadow-[0_18px_42px_rgba(15,23,42,0.22),0_4px_12px_rgba(15,23,42,0.12)] backdrop-blur-2xl"
+            ? "bg-white ring-1 ring-black/[0.06]"
             : "bg-[#121214] ring-1 ring-white/[0.09] hover:ring-white/[0.18]"
         }`}
       >
@@ -1220,14 +1214,14 @@ export function ApprovedCalendar({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-          className="screen-in mx-auto flex min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden px-4"
+          className="screen-in mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden px-4"
         >
           <motion.div
             layout
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
-            className={`shrink-0 overflow-hidden rounded-[24px] p-4 ${
+            className={`relative z-10 mb-3 shrink-0 overflow-hidden rounded-[24px] p-4 ${
               isLight
-                ? "bg-white/30 shadow-[0_14px_34px_rgba(15,23,42,0.2),0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-xl"
+                ? "bg-white ring-1 ring-black/[0.06]"
                 : "bg-[#121212] ring-1 ring-white/[0.08]"
             }`}
           >
