@@ -18,6 +18,11 @@ export async function GET(request: NextRequest) {
   ]);
 
   if (profileRes.error || agencyRes.error || clientRes.error) {
+    console.error("[api/me] failed to load user context", {
+      profile: profileRes.error,
+      agency: agencyRes.error,
+      client: clientRes.error,
+    });
     return NextResponse.json(
       { error: "Failed to load user context" },
       { status: 500 }
