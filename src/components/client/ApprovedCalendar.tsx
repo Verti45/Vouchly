@@ -875,7 +875,7 @@ export function ApprovedCalendar({
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
           {!hideDayStrip && (
-          <div className="mx-4 mb-0 shrink-0">
+          <div className="mx-4 mb-3 shrink-0">
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -1030,7 +1030,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-[26px] pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div

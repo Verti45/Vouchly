@@ -2508,7 +2508,8 @@ export function ClientFeedClient({
                   )}
 
                   {/* Top-left compact stacked voice memos (saved VMs + active VM below) */}
-                  {!captionExpanded &&
+                  {feedViewMode === "standard" &&
+                    !captionExpanded &&
                     (savedVoiceMemos.length > 0 ||
                       voice.isListening ||
                       voice.isPaused ||
