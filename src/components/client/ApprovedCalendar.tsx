@@ -725,7 +725,7 @@ export function ApprovedCalendar({
     >
       {/* 1. Deep Navy Okapi Hero Approval Count Banner */}
       {!hideBanner && (
-        <div className="relative isolate mb-5 flex min-h-[124px] shrink-0 transform-gpu items-center overflow-hidden rounded-b-[32px] bg-[linear-gradient(125deg,#15253E_0%,#1D3457_55%,#2B4B7C_100%)] px-5 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] pb-7">
+        <div className="relative isolate mb-4 flex min-h-[124px] shrink-0 transform-gpu items-center overflow-hidden rounded-b-[32px] bg-[linear-gradient(125deg,#15253E_0%,#1D3457_55%,#2B4B7C_100%)] px-5 pt-[max(2rem,calc(env(safe-area-inset-top)+1rem))] pb-7">
           {/* Subtle atmospheric navy highlight */}
           <div
             aria-hidden="true"
@@ -835,7 +835,7 @@ export function ApprovedCalendar({
       )}
 
       {/* Month Header: <  December 2026  > (right above the day strip) */}
-      <div className="relative z-10 mb-1.5 flex shrink-0 items-center justify-between px-4">
+      <div className="relative z-10 mb-3 flex shrink-0 items-center justify-between px-4">
         <button
           type="button"
           onClick={() => shiftMonth(-1)}
@@ -881,7 +881,7 @@ export function ApprovedCalendar({
         <>
           {/* 4. Horizontally Scrollable Day Strip (aligned to 22px gutter) */}
           {!hideDayStrip && (
-          <div className="mx-4 mb-1.5 shrink-0">
+          <div className="mx-4 mb-0 shrink-0">
             <div
               ref={dayStripRef}
               onScroll={(e) => {
@@ -1036,7 +1036,7 @@ export function ApprovedCalendar({
           <div
             ref={verticalScrollRef}
             onScroll={handleVerticalScroll}
-            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-3 pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="screen-in flex min-h-0 flex-1 flex-col gap-[26px] overflow-y-auto scroll-smooth px-4 pt-[26px] pb-[var(--nav-clearance,max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem)))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {pendingMonthPosts.length === 0 ? (
               <div

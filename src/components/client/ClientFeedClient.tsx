@@ -2602,6 +2602,19 @@ export function ClientFeedClient({
                                 <span className="shrink-0 font-semibold tabular-nums text-white">
                                   {voice.formattedDuration}
                                 </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    voiceAudioRef.current?.pause();
+                                    setIsPlayingVoice(false);
+                                    setVoicePlayProgress(0);
+                                    voice.reset();
+                                  }}
+                                  aria-label="Cancel voice note"
+                                  className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
+                                >
+                                  ×
+                                </button>
                               </div>
                             ) : (
                               <div className="flex items-center gap-2">
@@ -2665,6 +2678,19 @@ export function ClientFeedClient({
                                 <span className="shrink-0 font-semibold tabular-nums text-white">
                                   {voice.formattedDuration}
                                 </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    voiceAudioRef.current?.pause();
+                                    setIsPlayingVoice(false);
+                                    setVoicePlayProgress(0);
+                                    voice.reset();
+                                  }}
+                                  aria-label="Delete voice note"
+                                  className="ml-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/15 text-[10px] text-white/80 hover:bg-white/30 cursor-pointer"
+                                >
+                                  ×
+                                </button>
                               </div>
                             )}
                           </div>
@@ -2675,7 +2701,6 @@ export function ClientFeedClient({
                           const hasActive =
                             voice.isListening || voice.isPaused || Boolean(voice.audioUrl);
                           const depthFromTop = revIdx + (hasActive ? 1 : 0);
-                          const stackScale = Math.max(0.88, 1 - depthFromTop * 0.04);
                           const stackOpacity = Math.max(0.55, 1 - depthFromTop * 0.14);
                           return (
                             <motion.div
@@ -2685,7 +2710,7 @@ export function ClientFeedClient({
                               animate={{
                                 opacity: stackOpacity,
                                 y: 0,
-                                scale: stackScale,
+                                scale: 1,
                               }}
                               transition={{ type: "spring", stiffness: 420, damping: 28 }}
                               style={{ transformOrigin: "left center" }}

@@ -49,10 +49,10 @@ export function AgencyClientPicker({
     const list = !q
       ? clients
       : clients.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            (c.slug && c.slug.toLowerCase().includes(q))
-        );
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.slug && c.slug.toLowerCase().includes(q))
+      );
     return [...list].sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
     );
